@@ -74,7 +74,6 @@ function handleCancel() {
         <input
           v-model="searchQuery"
           type="text"
-          data-dialog-focus
           :aria-label="t('common.select.searchPlaceholder')"
           :placeholder="t('common.select.searchPlaceholder')"
           class="selection-search w-full rounded-md border px-3 py-2 text-sm"
@@ -84,7 +83,7 @@ function handleCancel() {
       <!-- Options List -->
       <div class="max-h-64 overflow-y-auto overscroll-contain">
         <label
-          v-for="(option, index) in filteredOptions"
+          v-for="option in filteredOptions"
           :key="option.value"
           class="selection-option flex min-h-9 cursor-pointer items-center gap-3 px-2 py-1.5"
         >
@@ -92,7 +91,6 @@ function handleCancel() {
             v-model="selectedValues"
             type="checkbox"
             :value="option.value"
-            :data-dialog-focus="(!searchable && index === 0) || undefined"
             class="size-4 shrink-0 accent-accent"
           />
 
@@ -158,7 +156,7 @@ function handleCancel() {
   border-top: 1px solid var(--overlay-line);
 }
 
-.selection-option:is(:hover, :focus-within, :has(:checked)) {
+.selection-option:is(:hover, :has(:checked)) {
   background-color: var(--overlay-hover);
 }
 

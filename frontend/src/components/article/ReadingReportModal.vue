@@ -303,7 +303,7 @@ async function copyReport() {
       <section v-if="result" class="report-result space-y-5" data-testid="report-result">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="min-w-0">
-            <h4 ref="resultTitle" tabindex="-1" class="text-xl font-semibold tracking-tight">
+            <h4 ref="resultTitle" tabindex="-1" class="overlay-focus-anchor text-xl font-semibold tracking-tight">
               {{ t('article.report.result') }}
             </h4>
             <p class="text-xs text-text-secondary">

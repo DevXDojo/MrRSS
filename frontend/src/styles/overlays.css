@@ -51,6 +51,10 @@
   box-shadow: var(--overlay-dialog-shadow);
 }
 
+:is(.overlay-dialog, .overlay-popover, .settings-window, .feed-drawer-wrapper, .overlay-focus-anchor)[tabindex='-1']:focus {
+  outline: none;
+}
+
 .overlay-heading {
   position: relative;
   background-image: radial-gradient(
@@ -145,11 +149,7 @@
 }
 
 :is(.overlay-icon-button, .overlay-button, .overlay-menu-item):not(:disabled):hover,
-.overlay-menu-item:not(:disabled):is(
-    :focus-visible,
-    [aria-pressed='true'],
-    [aria-expanded='true']
-  ) {
+.overlay-menu-item:not(:disabled):is([aria-pressed='true'], [aria-expanded='true']) {
   background-color: var(--overlay-hover);
 }
 
@@ -161,12 +161,8 @@
   background-color: var(--overlay-danger-hover);
 }
 
-.overlay-menu-item.is-danger:not(:disabled):is(:hover, :focus-visible) {
+.overlay-menu-item.is-danger:not(:disabled):hover {
   background-color: color-mix(in srgb, var(--overlay-danger) 11%, var(--overlay-paper));
-}
-
-.overlay-menu-item:focus-visible {
-  outline-offset: -2px;
 }
 
 .overlay-divider {
@@ -184,11 +180,14 @@
   border-radius: var(--overlay-radius);
 }
 
-.overlay-viewer button:focus-visible {
-  background-color: #fff;
-  color: #000;
-  outline: none;
-  box-shadow: 0 0 0 2px var(--overlay-viewer), 0 0 0 4px #fff;
+:is(.overlay-icon-button, .overlay-button, .overlay-menu-item, .overlay-viewer button, .date-picker-panel button):focus-visible {
+  outline: 1px solid currentColor !important;
+  outline-offset: -2px;
+}
+
+:is(.overlay-dialog, .settings-window) input[type='checkbox']:not(.toggle):focus-visible {
+  outline: 1px solid var(--accent-color) !important;
+  outline-offset: 2px;
 }
 
 @media (min-width: 640px) {

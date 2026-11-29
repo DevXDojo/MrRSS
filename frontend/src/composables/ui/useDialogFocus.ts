@@ -6,8 +6,7 @@ export function useDialogFocus(scope: Ref<HTMLElement | null>, isTop: () => bool
   let opener: HTMLElement | undefined;
   let restore = false;
 
-  const defaultTarget = (root: HTMLElement) =>
-    root.querySelector<HTMLElement>('[data-dialog-focus]') ??
+  const dialogTarget = (root: HTMLElement) =>
     root.querySelector<HTMLElement>('[role="dialog"][tabindex="-1"]');
 
   function onTab(event: KeyboardEvent) {
@@ -32,7 +31,7 @@ export function useDialogFocus(scope: Ref<HTMLElement | null>, isTop: () => bool
     const atEdge = event.shiftKey ? index === 0 : index === controls.length - 1;
     if (index === -1 || atEdge) {
       event.preventDefault();
-      (next ?? defaultTarget(root))?.focus();
+      (next ?? dialogTarget(root))?.focus();
     }
   }
 
@@ -43,7 +42,7 @@ export function useDialogFocus(scope: Ref<HTMLElement | null>, isTop: () => bool
   onMounted(() => {
     const root = scope.value;
     if (root && isTop() && !root.contains(document.activeElement)) {
-      defaultTarget(root)?.focus({ preventScroll: true });
+      dialogTarget(root)?.focus({ preventScroll: true });
     }
     document.addEventListener('keydown', onTab);
   });

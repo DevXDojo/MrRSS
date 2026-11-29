@@ -167,7 +167,6 @@ function openReleasePage() {
         :secondary-button="{
           label: t('setting.update.notNow'),
           disabled: busy,
-          initialFocus: true,
           onClick: handleClose,
         }"
       >

@@ -247,6 +247,9 @@ function open(): void {
   updatePosition();
   isOpen.value = true;
   addListeners();
+}
+
+function focusDay(): void {
   void nextTick(() => {
     const panel = panelRef.value;
     const choice = panel?.querySelector<HTMLElement>('.is-selected:not(:disabled)') ??
@@ -262,7 +265,7 @@ function close(): void {
   removeListeners();
 }
 
-function toggle(): void {
+function toggle(event: MouseEvent): void {
   if (isOpen.value) {
     // Keep whatever the user typed before closing the panel
     commit();
@@ -270,6 +273,7 @@ function toggle(): void {
     return;
   }
   open();
+  if (event.detail === 0) focusDay();
 }
 
 function onPointerDown(event: PointerEvent): void {
@@ -290,6 +294,12 @@ function onKeydown(event: KeyboardEvent): void {
     event.stopPropagation();
     cancelEdit();
     if (inPanel) triggerRef.value?.focus({ preventScroll: true });
+    return;
+  }
+  if (event.key === 'ArrowDown' && target === triggerRef.value && !props.disabled) {
+    event.preventDefault();
+    open();
+    focusDay();
     return;
   }
   if (!isOpen.value || target === inputRef.value) return;

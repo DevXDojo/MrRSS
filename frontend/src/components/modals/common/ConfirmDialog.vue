@@ -64,13 +64,11 @@ function handleCancel() {
       <ModalFooter
         :secondary-button="{
           label: getCancelText(cancelText),
-          initialFocus: isDanger,
           onClick: handleCancel,
         }"
         :primary-button="{
           label: getConfirmText(confirmText),
           type: isDanger ? 'danger' : 'primary',
-          initialFocus: !isDanger,
           onClick: handleConfirm,
         }"
       />

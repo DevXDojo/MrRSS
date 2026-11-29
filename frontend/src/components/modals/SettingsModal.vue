@@ -559,7 +559,7 @@ function handleDiscoverAll() {
         <!-- Content Area -->
         <div
           ref="settingsContentRef"
-          class="settings-content min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 sm:px-6 sm:py-5 scroll-smooth overscroll-contain"
+          class="overlay-focus-anchor settings-content min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 sm:px-6 sm:py-5 scroll-smooth overscroll-contain"
           :class="{ 'settings-content-glow': activeTab === 'search' || activeTab === 'about' }"
           tabindex="-1"
           data-settings-content

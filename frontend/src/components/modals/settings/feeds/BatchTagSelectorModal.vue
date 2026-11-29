@@ -116,7 +116,6 @@ function handleClose() {
         v-if="availableTags.length"
         v-model="search"
         type="search"
-        data-dialog-focus
         :aria-label="t('modal.tag.searchTags')"
         :placeholder="t('modal.tag.searchTags')"
         class="tag-search w-full rounded-md border px-3 py-2 text-sm"
@@ -202,7 +201,7 @@ function handleClose() {
   background-color: var(--overlay-inset);
 }
 
-.tag-option:is(:hover, :focus-within, :has(:checked)) {
+.tag-option:is(:hover, :has(:checked)) {
   background-color: var(--overlay-hover);
 }
 </style>

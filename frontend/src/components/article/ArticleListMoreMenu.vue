@@ -26,7 +26,7 @@ const emit = defineEmits<{
   group: [value: ArticleGroupBy];
   filter: [];
   report: [];
-  select: [];
+  select: [keyboard: boolean];
 }>();
 const { t } = useI18n();
 const id = useId();
@@ -70,12 +70,13 @@ function placePanel() {
   };
 }
 
-async function show() {
+async function show(keyboard = false) {
   open.value = true;
   await nextTick();
   if (!open.value) return;
   placePanel();
-  panel.value?.querySelector<HTMLInputElement>('input:checked')?.focus({ preventScroll: true });
+  const target = keyboard ? panel.value?.querySelector<HTMLInputElement>('input:checked') : null;
+  (target ?? panel.value)?.focus({ preventScroll: true });
 }
 
 function viewportChanged(event: Event) {
@@ -105,7 +106,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div @keydown.esc.stop.prevent="close(true)">
+  <div @keydown.esc.stop.prevent="close(true)" @keydown.enter.stop @keydown.space.stop>
     <button
       ref="trigger"
       type="button"
@@ -116,8 +117,8 @@ onBeforeUnmount(() => {
       :aria-expanded="open"
       :aria-controls="open ? id : undefined"
       aria-haspopup="dialog"
-      @click="open ? close() : show()"
-      @keydown.down.prevent="show()"
+      @click="open ? close() : show($event.detail === 0)"
+      @keydown.down.prevent="show(true)"
     >
       <PhDotsThree :size="18" class="sm:h-5 sm:w-5" weight="bold" />
     </button>
@@ -127,10 +128,13 @@ onBeforeUnmount(() => {
         :id="id"
         ref="panel"
         role="dialog"
+        tabindex="-1"
         :aria-labelledby="`${id}-title`"
         class="overlay-popover fixed z-50 w-72 max-w-[calc(100vw-1rem)] overflow-x-hidden overflow-y-auto overscroll-contain"
         :style="position"
         @keydown.esc.stop.prevent="close(true)"
+        @keydown.enter.stop
+        @keydown.space.stop
       >
         <div
           class="overlay-heading overlay-heading--soft flex flex-wrap items-center justify-between gap-x-2 px-3 py-2.5"
@@ -209,7 +213,7 @@ onBeforeUnmount(() => {
             :disabled="selectionDisabled && !selectionActive"
             @click="
               close(true);
-              emit('select');
+              emit('select', $event.detail === 0);
             "
           >
             <PhCheckSquare
@@ -279,8 +283,9 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 .peer:focus-visible + .more-choice {
-  outline: 2px solid var(--accent-color);
-  outline-offset: -2px;
+  border-radius: 0.2rem;
+  outline: 1px solid var(--accent-color);
+  outline-offset: -1px;
 }
 @media (pointer: coarse) {
   .more-choice {

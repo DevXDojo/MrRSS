@@ -25,7 +25,7 @@ const { t } = useI18n();
         @close="$emit('close')"
       >
         <template #header>
-          <h3 :id="titleId" class="text-base font-semibold tracking-tight sm:text-lg" tabindex="-1" data-dialog-focus>
+          <h3 :id="titleId" class="text-base font-semibold tracking-tight sm:text-lg">
             {{ title }}
           </h3>
         </template>

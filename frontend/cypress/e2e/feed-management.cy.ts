@@ -20,7 +20,8 @@ describe('Feed Management', () => {
       .filter('[title^="Add Feed"], [title^="添加订阅"]')
       .click();
     const dialog = '[role="dialog"].overlay-dialog';
-    cy.get(dialog).find('input[inputmode="url"]').should('be.focused').type(url);
+    cy.get(dialog).should('be.focused').and('have.css', 'outline-style', 'none');
+    cy.get(dialog).find('input[inputmode="url"]').click().type(url);
     cy.contains(dialog + ' button', /Add Subscription|添加订阅/).click();
     cy.wait('@submitFeed').its('request.body.url').should('equal', url);
     cy.get(dialog).should('not.exist');
@@ -428,12 +429,17 @@ describe('Feed Management settings list', () => {
     openFeedSettings();
     cy.contains('button', /Manage Tags|管理标签/).click();
     cy.get('button.tag-edit').click();
-    cy.get('[role="dialog"].overlay-dialog input[data-dialog-focus]').should('be.focused').clear().type('Notes');
+    cy.get('[role="dialog"].overlay-dialog').last().should('be.focused');
+    cy.get('[role="dialog"].overlay-dialog').last().find('input[type="text"]').click().clear().type('Notes');
     cy.get('[role="dialog"].overlay-dialog').last().contains('button', /^Save$|^保存$/).click();
     cy.wait('@saveTag').its('request.body.name').should('equal', 'Notes');
     cy.get('[role="dialog"].overlay-dialog').last().find('[role="alert"]').should('be.visible');
     cy.get('[role="dialog"].overlay-dialog').last().contains('button', /^Cancel$|^取消$/).click();
     cy.get('button.tag-delete').click();
+    cy.contains('h3', /^Delete Research$|^删除「Research」$/)
+      .closest('[role="dialog"]')
+      .should('be.focused');
+    cy.press(Cypress.Keyboard.Keys.TAB);
     cy.contains('h3', /^Delete Research$|^删除「Research」$/)
       .closest('[role="dialog"]')
       .contains('button', /^Cancel$|^取消$/)

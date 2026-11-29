@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Update the suggested questions in Settings search and keep feed bulk actions accessible on narrow screens.
 - Show reading activity over time in Statistics using counts of articles marked as read. The All Time view shows totals.
 - Show the installed version and update actions together on the About page, alongside links for feedback and sponsorship.
-- Bring a consistent layout and keyboard behavior to dialogs, menus, and pickers. Tab stays in the active dialog, and closing it returns focus to the control that opened it when available.
+- Use a consistent layout for dialogs, menus, and pickers. Dialogs open with focus on the container, and keyboard navigation shows a thin outline around the focused control. Tab stays in the active dialog, and closing it returns focus to the opener when available.
 - Apply article-list sorting and grouping immediately, preview and reorder article toolbar actions, and show which list will be affected before marking articles as read in bulk.
 - Group subscription editing, AI profile settings, and rule editing into tabs. Highlight incomplete filter or rule conditions, keep a subscription address after a failed preview, and keep a failed tag edit open for retry.
 

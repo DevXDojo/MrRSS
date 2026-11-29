@@ -201,6 +201,8 @@ describe('Reading interactions', () => {
     setup({ translation_enabled: 'false' }, 'global', false, { FeedListExpanded: 'false' });
     cy.get('button[aria-label="More"]').click();
     const menu = '[role="dialog"].overlay-popover';
+    cy.get(menu).should('be.focused').and('have.css', 'outline-style', 'none');
+    cy.get(menu).find('input:checked + span').should('have.css', 'outline-style', 'none');
     cy.get(menu).find('button').first().should('contain.text', 'Filter');
     cy.contains(menu + ' label', 'Oldest first').click();
     cy.get(menu).find('input[value="oldest"]').should('be.checked');
@@ -230,6 +232,9 @@ describe('Reading interactions', () => {
     cy.contains('.select-option', 'Published On/After').click();
     const calendar = dialog + ' [aria-label="Open calendar"]';
     cy.get(calendar).click();
+    cy.get(calendar).should('be.focused');
+    cy.get('.date-picker-panel .is-today').should('not.be.focused');
+    cy.press(Cypress.Keyboard.Keys.DOWN);
     cy.get('.date-picker-panel .is-today').should('be.focused');
     cy.press(Cypress.Keyboard.Keys.ESC);
     cy.get('.date-picker-panel').should('not.exist');
@@ -247,11 +252,16 @@ describe('Reading interactions', () => {
     const trigger = 'button[aria-label="More"]';
     cy.get(trigger).click();
     cy.contains('.overlay-popover button', 'Select articles').click();
-    cy.contains('button', 'Select all visible articles').should('be.focused').click();
+    cy.get(trigger).should('be.focused');
+    cy.contains('button', 'Select all visible articles').click();
     cy.contains('[role="status"]', '1 selected').should('be.visible');
     cy.contains('button', 'Deselect All').should('have.attr', 'aria-pressed', 'true');
     cy.get('button[aria-label="Cancel"]').click();
     cy.get(trigger).should('be.focused');
+    cy.press(Cypress.Keyboard.Keys.DOWN);
+    cy.get('.overlay-popover input:checked').first().should('be.focused');
+    cy.contains('.overlay-popover button', 'Select articles').focus().type('{enter}');
+    cy.contains('button', 'Select all visible articles').should('be.focused');
   });
 
   it('names the current list and the action in the mark-all confirmation', () => {
@@ -921,13 +931,16 @@ describe('Reading interactions', () => {
       cy.wait('@images');
       cy.contains('English title').click();
       cy.get('[data-image-viewer="true"]').should('be.visible');
+      const close = cy.get('[data-image-viewer="true"] button[aria-label="Close"]');
+      close.should('have.css', 'outline-style', 'none');
       cy.press(Cypress.Keyboard.Keys.TAB);
       cy.get('[data-image-viewer="true"] button[aria-label="Close"]')
         .focus()
-        .should('have.css', 'background-color', 'rgb(255, 255, 255)')
-        .and('have.css', 'color', 'rgb(0, 0, 0)')
+        .should('have.css', 'outline-width', '1px')
         .should(($button) => {
-          expect(getComputedStyle($button[0]).boxShadow).not.to.equal('none');
+          const style = getComputedStyle($button[0]);
+          expect(style.backgroundColor).not.to.equal('rgb(255, 255, 255)');
+          expect(style.boxShadow).to.equal('none');
         })
         .click();
       cy.get('[data-image-viewer="true"]').should('not.exist');

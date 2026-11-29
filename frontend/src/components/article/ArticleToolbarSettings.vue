@@ -71,6 +71,7 @@ async function move(index: number, direction: number, event: MouseEvent) {
   if (target < 0 || target >= items.value.length) return;
   const button = event.currentTarget as HTMLButtonElement;
   [items.value[index], items.value[target]] = [items.value[target], items.value[index]];
+  if (event.detail !== 0) return;
   await nextTick();
   const focus = button.disabled
     ? button.parentElement?.querySelector<HTMLButtonElement>('button:not(:disabled)')
@@ -266,10 +267,6 @@ async function save() {
   gap: 0.5rem;
   min-height: 2.375rem;
   border-top: 1px solid var(--overlay-line);
-}
-
-.toolbar-action:focus-within {
-  background: var(--overlay-hover);
 }
 
 @media (pointer: coarse) {

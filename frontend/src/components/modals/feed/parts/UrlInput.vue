@@ -57,7 +57,6 @@ function handleInput(event: Event) {
       ref="input"
       type="text"
       inputmode="url"
-      :data-dialog-focus="mode === 'add' || undefined"
       required
       :placeholder="inputPlaceholder"
       class="input-field"

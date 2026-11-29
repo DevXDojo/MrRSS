@@ -7,7 +7,6 @@ interface ButtonAction {
   type?: 'primary' | 'secondary' | 'danger' | 'ghost';
   disabled?: boolean;
   loading?: boolean;
-  initialFocus?: boolean;
   onClick?: () => void;
 }
 
@@ -94,7 +93,6 @@ function handleDangerClick() {
       type="button"
       :class="getButtonClasses(secondaryButton.type || 'secondary')"
       :disabled="secondaryButton.disabled || secondaryButton.loading"
-      :data-dialog-focus="secondaryButton.initialFocus || undefined"
       @click="handleSecondaryClick"
     >
       <PhSpinnerGap v-if="secondaryButton.loading" :size="18" class="animate-spin" aria-hidden="true" />
@@ -118,7 +116,6 @@ function handleDangerClick() {
       type="button"
       :class="getButtonClasses(primaryButton.type || 'primary')"
       :disabled="primaryButton.disabled || primaryButton.loading"
-      :data-dialog-focus="primaryButton.initialFocus || undefined"
       @click="handlePrimaryClick"
     >
       <PhSpinnerGap v-if="primaryButton.loading" :size="18" class="animate-spin" aria-hidden="true" />

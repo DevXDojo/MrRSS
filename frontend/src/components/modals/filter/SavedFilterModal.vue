@@ -141,7 +141,6 @@ function save() {
           :id="filterNameId"
           ref="filterNameInput"
           type="text"
-          data-dialog-focus
           :aria-invalid="(attemptedSave && !filterName.trim()) || undefined"
           class="filter-name w-full rounded-md border px-3 py-2 text-sm"
           :placeholder="t('sidebar.savedFilters.filterNamePlaceholder')"

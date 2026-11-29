@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, useId, type Ref } from 'vue';
+import { ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import BaseModal from '@/components/common/BaseModal.vue';
 import ModalFooter from '@/components/common/ModalFooter.vue';
@@ -37,16 +37,7 @@ const emit = defineEmits<{
 }>();
 
 const inputValue = ref(props.defaultValue);
-const inputRef: Ref<HTMLInputElement | null> = ref(null);
 const suggestionsId = useId();
-
-onMounted(() => {
-  // Focus the input when dialog opens
-  if (inputRef.value) {
-    inputRef.value.focus();
-    inputRef.value.select();
-  }
-});
 
 function handleConfirm() {
   emit('confirm', inputValue.value);
@@ -79,7 +70,6 @@ function handleKeyDown(e: KeyboardEvent) {
         {{ message }}
       </p>
       <input
-        ref="inputRef"
         v-model="inputValue"
         type="text"
         :aria-label="placeholder || title"
@@ -113,6 +103,6 @@ function handleKeyDown(e: KeyboardEvent) {
 @reference "../../../style.css";
 .input-field {
   @apply px-3 py-2 rounded-lg border border-border bg-bg-secondary text-text-primary;
-  @apply focus:outline-none focus:ring-2 focus:ring-accent;
+  @apply focus:border-accent;
 }
 </style>

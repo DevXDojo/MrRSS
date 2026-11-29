@@ -193,14 +193,22 @@ function handleSortMenuClickOutside(event: MouseEvent) {
 
 function closeSidebarSortMenu() {
   showSortMenu.value = false;
-  sortMenuRef.value?.querySelector('button')?.focus();
+  sortMenuRef.value?.querySelector('button')?.focus({ preventScroll: true });
 }
 
-async function toggleSidebarSortMenu() {
+function dismissSidebarSortMenu(event: KeyboardEvent) {
+  if (!showSortMenu.value) return;
+  event.stopPropagation();
+  event.preventDefault();
+  closeSidebarSortMenu();
+}
+
+async function toggleSidebarSortMenu(event: MouseEvent) {
   if (showSortMenu.value) return closeSidebarSortMenu();
   showSortMenu.value = true;
+  if (event.detail !== 0) return;
   await nextTick();
-  sortMenuRef.value?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+  sortMenuRef.value?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
 }
 
 function selectSidebarSortMode(mode: string) {
@@ -668,7 +676,14 @@ function handleFilterDragEnd() {
             <PhPushPinSlash v-if="isPinned" :size="18" class="sm:w-5 sm:h-5" />
             <PhPushPin v-else :size="18" class="sm:w-5 sm:h-5" />
           </button>
-          <div ref="sortMenuRef" v-if="drawerType === 'feeds'" class="relative">
+          <div
+            ref="sortMenuRef"
+            v-if="drawerType === 'feeds'"
+            class="relative"
+            @keydown.esc="dismissSidebarSortMenu"
+            @keydown.enter.stop
+            @keydown.space.stop
+          >
             <button
               type="button"
               class="text-text-secondary hover:text-text-primary hover:bg-bg-tertiary p-1 sm:p-1.5 rounded transition-colors"
@@ -690,7 +705,6 @@ function handleFilterDragEnd() {
               <div
                 v-if="showSortMenu"
                 class="overlay-popover absolute right-0 top-full z-30 w-48 p-1.5"
-                @keydown.esc.stop.prevent="closeSidebarSortMenu"
               >
                 <button
                   v-for="mode in sidebarSortModes"

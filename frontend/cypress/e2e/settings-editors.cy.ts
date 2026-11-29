@@ -88,7 +88,7 @@ describe('Settings editor dialogs', () => {
     }).as('testConfig');
     cy.contains(`${modal} nav button`, /^AI$/).click();
     cy.get(`${modal} [aria-label="Edit Profile"]`).click();
-    cy.get(`${editor} h3`).should('be.focused');
+    cy.get(`${editor} [role="dialog"]`).should('be.focused').and('have.css', 'outline-style', 'none');
     cy.contains(`${editor} [role="tab"]`, 'Custom Headers').click();
     cy.contains(`${editor} button`, 'Add Header').click();
     cy.get(`${editor} .key-value-pair input`).eq(0).type('X-Client');
@@ -100,11 +100,12 @@ describe('Settings editor dialogs', () => {
     });
 
     cy.get(`${editor} [aria-label="Close"]`).click();
+    cy.contains('h3', 'Unsaved Changes').closest('[role="dialog"]').should('be.focused');
+    cy.press(Cypress.Keyboard.Keys.TAB);
     cy.contains('h3', 'Unsaved Changes')
-      .closest('[data-modal-open]')
+      .closest('[role="dialog"]')
       .contains('button', 'Cancel')
       .should('be.focused')
-      .trigger('keydown', { key: 'Enter' })
       .click();
     cy.contains('h3', 'Unsaved Changes').should('not.exist');
     cy.get(`${editor} .key-value-pair input`).eq(1).should('have.value', 'MrRSS');

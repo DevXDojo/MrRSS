@@ -342,9 +342,9 @@ const allVisibleArticlesSelected = computed(
     visibleArticles.value.every((article) => selectedArticleIds.value.has(article.id))
 );
 
-function enterSelectionMode(): void {
+function enterSelectionMode(keyboard: boolean): void {
   selectionMode.value = true;
-  void nextTick(() => selectVisibleButton.value?.focus({ preventScroll: true }));
+  if (keyboard) void nextTick(() => selectVisibleButton.value?.focus({ preventScroll: true }));
 }
 
 function exitSelectionMode(): void {
@@ -1406,7 +1406,7 @@ async function reloadArticleOrder(): Promise<void> {
             @group="changeArticleGrouping"
             @filter="showFilterModal = true"
             @report="reportArticles = [...visibleArticles]"
-            @select="selectionMode ? exitSelectionMode() : enterSelectionMode()"
+            @select="selectionMode ? exitSelectionMode() : enterSelectionMode($event)"
           />
           <div
             class="relative"
@@ -1558,6 +1558,8 @@ async function reloadArticleOrder(): Promise<void> {
       <div
         v-if="selectionMode"
         class="overlay-divider mt-2 flex flex-wrap items-center gap-x-2 border-t pt-2"
+        @keydown.enter.stop
+        @keydown.space.stop
       >
         <button
           ref="selectVisibleButton"

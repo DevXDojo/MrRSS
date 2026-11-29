@@ -110,7 +110,6 @@ const saveButtonText = computed(() => {
           v-model="newTagName"
           :id="nameId"
           :disabled="saving"
-          data-dialog-focus
           type="text"
           class="input-field w-full"
           :placeholder="t('modal.tag.name')"

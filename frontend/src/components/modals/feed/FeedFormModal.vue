@@ -407,7 +407,7 @@ const submitButtonText = computed(() => {
     @close="close"
   >
     <template #header>
-      <h3 ref="previewHeading" tabindex="-1" class="text-base font-semibold sm:text-lg">
+      <h3 ref="previewHeading" tabindex="-1" class="overlay-focus-anchor text-base font-semibold sm:text-lg">
         {{ modalTitle }}
       </h3>
     </template>

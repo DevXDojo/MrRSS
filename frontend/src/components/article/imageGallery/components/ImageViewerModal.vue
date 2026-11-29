@@ -591,7 +591,7 @@ onBeforeUnmount(() => {
   border-radius: var(--ui-radius-control);
 }
 
-.viewer-toolbar-action:not(:disabled, :focus-visible):hover {
+.viewer-toolbar-action:not(:disabled):hover {
   background: var(--overlay-viewer-control);
 }
 
