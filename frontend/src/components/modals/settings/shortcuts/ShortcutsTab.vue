@@ -27,6 +27,7 @@ import {
 } from '@phosphor-icons/vue';
 import ShortcutItem from './ShortcutItem.vue';
 import type { SettingsData } from '@/types/settings';
+import { shortcutSearchLabels } from '@/config/settingsSearch';
 import { useSettingsAutoSave } from '@/composables/core/useSettingsAutoSave';
 import { ButtonControl, SettingWithToggle, TipBox } from '@/components/settings';
 import { defaultShortcuts, type KeyboardShortcuts } from '@/composables/ui/shortcutBindings';
@@ -84,20 +85,20 @@ const shortcutGroups = computed<Array<{ label: string; items: ShortcutItemData[]
   {
     label: t('shortcut.category.navigation'),
     items: [
-      { key: 'nextArticle', label: t('article.navigation.nextArticle'), icon: PhArrowDown },
-      { key: 'previousArticle', label: t('article.navigation.previousArticle'), icon: PhArrowUp },
-      { key: 'openArticle', label: t('article.action.openArticle'), icon: PhArrowRight },
-      { key: 'closeArticle', label: t('article.action.closeArticle'), icon: PhX },
+      { key: 'nextArticle', label: t(shortcutSearchLabels.nextArticle), icon: PhArrowDown },
+      { key: 'previousArticle', label: t(shortcutSearchLabels.previousArticle), icon: PhArrowUp },
+      { key: 'openArticle', label: t(shortcutSearchLabels.openArticle), icon: PhArrowRight },
+      { key: 'closeArticle', label: t(shortcutSearchLabels.closeArticle), icon: PhX },
       {
         key: 'goToAllArticles',
-        label: t('article.navigation.goToAllArticles'),
+        label: t(shortcutSearchLabels.goToAllArticles),
         icon: PhSquaresFour,
       },
-      { key: 'goToUnread', label: t('article.navigation.goToUnread'), icon: PhTray },
-      { key: 'goToFavorites', label: t('article.navigation.goToFavorites'), icon: PhStar },
+      { key: 'goToUnread', label: t(shortcutSearchLabels.goToUnread), icon: PhTray },
+      { key: 'goToFavorites', label: t(shortcutSearchLabels.goToFavorites), icon: PhStar },
       {
         key: 'goToReadLater',
-        label: t('article.navigation.goToReadLater'),
+        label: t(shortcutSearchLabels.goToReadLater),
         icon: PhClockCountdown,
       },
     ],
@@ -105,23 +106,23 @@ const shortcutGroups = computed<Array<{ label: string; items: ShortcutItemData[]
   {
     label: t('shortcut.category.articles'),
     items: [
-      { key: 'toggleReadStatus', label: t('shortcut.toggle.readStatus'), icon: PhCircle },
+      { key: 'toggleReadStatus', label: t(shortcutSearchLabels.toggleReadStatus), icon: PhCircle },
       {
         key: 'toggleFavoriteStatus',
-        label: t('article.action.toggleFavoriteStatus'),
+        label: t(shortcutSearchLabels.toggleFavoriteStatus),
         icon: PhStar,
       },
       {
         key: 'toggleReadLaterStatus',
-        label: t('shortcut.toggle.readLaterStatus'),
+        label: t(shortcutSearchLabels.toggleReadLaterStatus),
         icon: PhClockCountdown,
       },
       {
         key: 'openInBrowser',
-        label: t('article.action.openInBrowserShortcut'),
+        label: t(shortcutSearchLabels.openInBrowser),
         icon: PhArrowSquareOut,
       },
-      { key: 'toggleContentView', label: t('shortcut.toggle.contentView'), icon: PhArticle },
+      { key: 'toggleContentView', label: t(shortcutSearchLabels.toggleContentView), icon: PhArticle },
     ],
   },
   {
@@ -129,23 +130,23 @@ const shortcutGroups = computed<Array<{ label: string; items: ShortcutItemData[]
     items: [
       {
         key: 'refreshFeeds',
-        label: t('article.action.refreshFeedsShortcut'),
+        label: t(shortcutSearchLabels.refreshFeeds),
         icon: PhArrowClockwise,
       },
-      { key: 'markAllRead', label: t('article.action.markAllReadShortcut'), icon: PhCheckCircle },
-      { key: 'openSettings', label: t('setting.shortcut.openSettingsShortcut'), icon: PhGear },
-      { key: 'addFeed', label: t('setting.shortcut.addFeedShortcut'), icon: PhPlus },
-      { key: 'toggleFeedList', label: t('shortcut.toggle.feedList'), icon: PhSidebar },
+      { key: 'markAllRead', label: t(shortcutSearchLabels.markAllRead), icon: PhCheckCircle },
+      { key: 'openSettings', label: t(shortcutSearchLabels.openSettings), icon: PhGear },
+      { key: 'addFeed', label: t(shortcutSearchLabels.addFeed), icon: PhPlus },
+      { key: 'toggleFeedList', label: t(shortcutSearchLabels.toggleFeedList), icon: PhSidebar },
       ...(System.IsDesktop()
-        ? [{ key: 'toggleTicker' as const, label: t('setting.ticker.toggleVisibility'), icon: PhRss }]
+        ? [{ key: 'toggleTicker' as const, label: t(shortcutSearchLabels.toggleTicker), icon: PhRss }]
         : []),
-      { key: 'focusSearch', label: t('setting.shortcut.focusFeedSearch'), icon: PhMagnifyingGlass },
-      { key: 'toggleFilter', label: t('shortcut.toggle.filter'), icon: PhFunnel },
-      { key: 'toggleUnreadFilter', label: t('shortcut.toggle.unreadFilter'), icon: PhCircle },
-      { key: 'toggleFavoritesFilter', label: t('shortcut.toggle.favoritesFilter'), icon: PhStar },
+      { key: 'focusSearch', label: t(shortcutSearchLabels.focusSearch), icon: PhMagnifyingGlass },
+      { key: 'toggleFilter', label: t(shortcutSearchLabels.toggleFilter), icon: PhFunnel },
+      { key: 'toggleUnreadFilter', label: t(shortcutSearchLabels.toggleUnreadFilter), icon: PhCircle },
+      { key: 'toggleFavoritesFilter', label: t(shortcutSearchLabels.toggleFavoritesFilter), icon: PhStar },
       {
         key: 'toggleReadLaterFilter',
-        label: t('shortcut.toggle.readLaterFilter'),
+        label: t(shortcutSearchLabels.toggleReadLaterFilter),
         icon: PhClockCountdown,
       },
     ],
@@ -300,6 +301,7 @@ watch(
         </div>
       </div>
       <ButtonControl
+        data-setting-id="common.action.resetToDefault"
         :label="t('common.action.resetToDefault')"
         :icon="PhArrowCounterClockwise"
         type="secondary"
@@ -309,6 +311,7 @@ watch(
 
     <!-- Enable/Disable Shortcuts Toggle -->
     <SettingWithToggle
+      data-setting-id="setting.shortcut.shortcutsEnabled"
       :icon="PhKeyboard"
       :title="t('setting.shortcut.shortcutsEnabled')"
       :description="t('setting.shortcut.shortcutsEnabledDesc')"
@@ -330,6 +333,7 @@ watch(
         <ShortcutItem
           v-for="item in group.items"
           :key="item.key"
+          :data-setting-id="'shortcut.' + item.key"
           :item="item"
           :shortcut-value="shortcuts[item.key]"
           :is-editing="editingShortcut === item.key"

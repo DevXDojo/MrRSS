@@ -93,6 +93,7 @@ async function cancel() {
 
 <template>
   <SettingItem
+    data-setting-id="setting.database.dataDirectory"
     v-if="status"
     :icon="PhFolderOpen"
     :title="t('setting.database.dataDirectory')"

@@ -148,6 +148,7 @@ type Defaults struct {
 	TencentSecretId string              `json:"tencent_secret_id"`
 	TencentSecretKey string             `json:"tencent_secret_key"`
 	Theme string                        `json:"theme"`
+	ThemeColor string                   `json:"theme_color"`
 	TickerAlwaysOnTop bool              `json:"ticker_always_on_top"`
 	TickerBackgroundColor string        `json:"ticker_background_color"`
 	TickerBackgroundColorEnd string     `json:"ticker_background_color_end"`
@@ -464,6 +465,8 @@ func GetString(key string) string {
 		return defaults.TencentSecretKey
 	case "theme":
 		return defaults.Theme
+	case "theme_color":
+		return defaults.ThemeColor
 	case "ticker_always_on_top":
 		return strconv.FormatBool(defaults.TickerAlwaysOnTop)
 	case "ticker_background_color":

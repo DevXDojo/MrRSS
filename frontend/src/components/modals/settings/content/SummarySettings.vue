@@ -74,8 +74,9 @@ const isClearingCache = ref(false);
 </script>
 
 <template>
-  <SettingGroup :icon="PhTextAlignLeft" :title="t('setting.content.summary')">
+  <SettingGroup data-setting-id="setting.content.summary" :icon="PhTextAlignLeft" :title="t('setting.content.summary')">
     <SettingWithToggle
+      data-setting-id="setting.content.enableSummary"
       :icon="PhTextT"
       :title="t('setting.content.enableSummary')"
       :description="t('setting.content.enableSummaryDesc')"
@@ -85,6 +86,7 @@ const isClearingCache = ref(false);
 
     <NestedSettingsContainer v-if="settings.summary_enabled">
       <SubSettingItem
+        data-setting-id="setting.content.summaryProvider"
         :icon="PhPackage"
         :title="t('setting.content.summaryProvider')"
         :description="t('setting.content.summaryProviderDesc')"
@@ -105,6 +107,7 @@ const isClearingCache = ref(false);
       <template v-if="settings.summary_provider === 'ai'">
         <!-- AI Profile Selection -->
         <SubSettingItem
+          data-setting-id="summaryProfile"
           :icon="PhRobot"
           :title="t('setting.ai.selectProfile')"
           :description="t('setting.ai.selectProfileForSummary')"
@@ -115,7 +118,7 @@ const isClearingCache = ref(false);
           />
         </SubSettingItem>
 
-        <div class="sub-setting-item-col">
+        <div data-setting-id="setting.content.aiSummaryPrompt" class="sub-setting-item-col">
           <div class="flex items-center sm:items-start gap-2 sm:gap-3 min-w-0">
             <PhRobot :size="20" class="text-text-secondary mt-0.5 shrink-0 sm:w-6 sm:h-6" />
             <div class="flex-1 min-w-0">
@@ -136,6 +139,7 @@ const isClearingCache = ref(false);
         </div>
 
         <SubSettingItem
+          data-setting-id="setting.content.summaryTriggerMode"
           :icon="PhRobot"
           :title="t('setting.content.summaryTriggerMode')"
           :description="t('setting.content.summaryTriggerModeDesc')"
@@ -153,6 +157,7 @@ const isClearingCache = ref(false);
       </template>
 
       <SubSettingItem
+        data-setting-id="setting.content.summaryLength"
         :icon="PhTextAlignLeft"
         :title="t('setting.content.summaryLength')"
         :description="t('setting.content.summaryLengthDesc')"
@@ -171,6 +176,7 @@ const isClearingCache = ref(false);
 
       <!-- Cache Management -->
       <SubSettingItem
+        data-setting-id="setting.content.clearSummaryCache"
         :icon="PhTrash"
         :title="t('setting.content.clearSummaryCache')"
         :description="t('setting.content.clearSummaryCacheDesc')"

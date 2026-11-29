@@ -6,6 +6,7 @@ import type { Article } from '@/types/models';
 import ArticleTitle from './parts/ArticleTitle.vue';
 import ArticleSummary from './parts/ArticleSummary.vue';
 import ArticleBody from './parts/ArticleBody.vue';
+import RelatedArticles from './parts/RelatedArticles.vue';
 import FloatingToc from './parts/FloatingToc.vue';
 import AudioPlayer from './parts/AudioPlayer.vue';
 import VideoPlayer from './parts/VideoPlayer.vue';
@@ -50,6 +51,13 @@ interface TranslationResult {
   alreadyTarget?: boolean;
 }
 
+interface ArticleTranslationBatch {
+  entries: { element: HTMLElement; text: string }[];
+  heading: string;
+  previous: string;
+  results?: Map<HTMLElement, TranslationResult> | null;
+}
+
 interface ContentTranslationOptions {
   force?: boolean;
   interactive?: boolean;
@@ -74,6 +82,7 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const emit = defineEmits<{
+  related: [article: Article];
   retryLoadContent: [];
   previous: [];
   next: [];
@@ -219,6 +228,17 @@ const translationOnlyMode = computed(
     (props.translationOnlyOverride ?? appSettings.value.translation_only_mode)
 );
 const targetLanguage = computed(() => translationSettings.value.targetLang);
+const relatedTitleTranslation = computed(() =>
+  titleTranslationEnabled.value
+    ? {
+        visible: props.showTranslations,
+        translationOnly: translationOnlyMode.value,
+        manual: manualTranslation.value,
+        targetLanguage: targetLanguage.value,
+        provider: translationSettings.value.provider,
+      }
+    : undefined
+);
 
 // Current article summary
 const summaryResult = ref<SummaryResult | null>(null);
@@ -393,6 +413,62 @@ async function translateText(
     if (interactive && requestIsCurrent()) notifyTranslationError(t('common.errors.translating'));
   }
   return { text: '', html: '', failed: true };
+}
+
+function clipTranslationContext(text: string, length: number): string {
+  return Array.from(text.replace(/\s+/g, ' ').trim()).slice(0, length).join('');
+}
+
+async function translateBatch(
+  batch: ArticleTranslationBatch,
+  previousTranslation: string,
+  force: boolean,
+  requestIsCurrent: () => boolean
+): Promise<Map<HTMLElement, TranslationResult> | null> {
+  try {
+    const response = await requestTranslation(
+      '/api/articles/translate-text',
+      {
+        segments: batch.entries.map(({ text }) => text),
+        target_language: targetLanguage.value,
+        force,
+        article_context: {
+          title: clipTranslationContext(props.article.title, 220),
+          heading: batch.heading,
+          previous: batch.previous,
+          previous_translation: clipTranslationContext(previousTranslation, 180),
+        },
+      },
+      requestIsCurrent
+    );
+    if (!requestIsCurrent() || response.status === 204) return new Map();
+    if (!response.ok) return new Map();
+    const data: {
+      use_single?: boolean;
+      segments?: { translated_text: string; failed?: boolean; already_target_language?: boolean }[];
+    } = await response.json();
+    if (data.use_single) return null;
+    return new Map(
+      batch.entries.flatMap(({ element }, index) => {
+        const result = data.segments?.[index];
+        return result
+          ? [
+              [
+                element,
+                {
+                  text: result.translated_text,
+                  html: '',
+                  failed: result.failed === true,
+                  alreadyTarget: result.already_target_language,
+                },
+              ] as const,
+            ]
+          : [];
+      })
+    );
+  } catch {
+    return new Map();
+  }
 }
 
 function clearTranslatedSummary() {
@@ -685,21 +761,72 @@ async function translateContentParagraphs(
   // First, get all elements and sort them by depth (shallowest first)
   const allElements = paragraph
     ? [paragraph]
-    : Array.from(proseContainer.querySelectorAll(textTags.join(',')));
+    : Array.from(proseContainer.querySelectorAll<HTMLElement>(textTags.join(',')));
+
+  const useContextualTranslation = translationSettings.value.provider === 'ai';
+  const batchFor = new Map<Element, ArticleTranslationBatch>();
+  const prepared = new Map<Element, ReturnType<typeof extractTextWithPlaceholders>>();
+  let previousTranslation = '';
+  function isTechnicalContent(element: HTMLElement): boolean {
+    return (
+      !!element.closest('pre,kbd') ||
+      element.tagName === 'CODE' ||
+      element.matches('.katex,.katex-display,.katex-inline') ||
+      hasOnlyPreservedContent(element)
+    );
+  }
+
+  if (useContextualTranslation) {
+    // Collect in article order before inserting translations into the DOM.
+    let heading = '';
+    if (paragraph) {
+      for (const title of proseContainer.querySelectorAll('h1,h2,h3,h4,h5,h6')) {
+        if (!(title.compareDocumentPosition(paragraph) & Node.DOCUMENT_POSITION_FOLLOWING)) break;
+        heading = clipTranslationContext(title.textContent || '', 160);
+      }
+    }
+    let previous = '';
+    let batch: ArticleTranslationBatch | undefined;
+    let batchSize = 0;
+    for (const element of allElements) {
+      if (/^H[1-6]$/.test(element.tagName)) {
+        heading = clipTranslationContext(element.textContent || '', 160);
+        batch = undefined;
+      }
+      if (isTechnicalContent(element)) continue;
+      const source = extractTextWithPlaceholders(element);
+      if (source.text.length < 2) continue;
+      prepared.set(element, source);
+      const size = Array.from(source.text).length;
+      if (size > 2450) {
+        batch = undefined;
+      } else {
+        if (!batch || batch.entries.length === 8 || batchSize + size > 2450) {
+          batch = { entries: [], heading, previous };
+          batchSize = 0;
+        }
+        batch.entries.push({ element, text: source.text });
+        batchSize += size;
+        batchFor.set(element, batch);
+      }
+      previous = clipTranslationContext(source.text, 180);
+    }
+  }
 
   // Sort by depth (number of ancestors) to process outermost elements first
-  allElements.sort((a, b) => {
-    const getDepth = (el: Element): number => {
-      let depth = 0;
-      let parent = el.parentElement;
-      while (parent && parent !== proseContainer) {
-        depth++;
-        parent = parent.parentElement;
-      }
-      return depth;
-    };
-    return getDepth(a) - getDepth(b);
-  });
+  if (!useContextualTranslation)
+    allElements.sort((a, b) => {
+      const getDepth = (el: Element): number => {
+        let depth = 0;
+        let parent = el.parentElement;
+        while (parent && parent !== proseContainer) {
+          depth++;
+          parent = parent.parentElement;
+        }
+        return depth;
+      };
+      return getDepth(a) - getDepth(b);
+    });
 
   // Helper function to check if an element can contain nested translatable content
   const canContainNestedTranslatableElements = (el: HTMLElement): boolean => {
@@ -713,9 +840,7 @@ async function translateContentParagraphs(
     return Array.from(el.children).filter((child) => textTags.includes(child.tagName));
   };
 
-  for (const el of allElements) {
-    const htmlEl = el as HTMLElement;
-
+  for (const htmlEl of allElements) {
     // Skip if inside a translation element
     if (htmlEl.closest('.translation-text')) continue;
 
@@ -749,46 +874,37 @@ async function translateContentParagraphs(
     if (hasTranslatedAncestor) continue;
 
     // Skip elements that are entirely technical content (no translatable text)
-    if (
-      htmlEl.closest('pre') ||
-      htmlEl.tagName === 'CODE' ||
-      htmlEl.closest('kbd') ||
-      htmlEl.classList.contains('katex') ||
-      htmlEl.classList.contains('katex-display') ||
-      htmlEl.classList.contains('katex-inline')
-    ) {
-      continue;
-    }
-
-    // Skip elements that only contain preserved content (no translatable text)
-    if (hasOnlyPreservedContent(htmlEl)) {
-      continue;
-    }
+    if (isTechnicalContent(htmlEl)) continue;
 
     // Extract text with placeholders for inline elements (formulas, code, images) and hyperlinks
     const {
       text: textWithPlaceholders,
       preservedElements,
       hyperlinks,
-    } = extractTextWithPlaceholders(htmlEl);
+    } = prepared.get(htmlEl) || extractTextWithPlaceholders(htmlEl);
 
     if (!textWithPlaceholders || textWithPlaceholders.length < 2) continue;
 
     // Translate the text (with placeholders and link markers)
-    const translation = await translateText(
-      textWithPlaceholders,
-      force,
-      requestIsCurrent,
-      interactive
-    );
+    const batch = batchFor.get(htmlEl);
+    if (batch && batch.results === undefined) {
+      batch.results = await translateBatch(batch, previousTranslation, force, requestIsCurrent);
+    }
+    const translation = batch?.results
+      ? (batch.results.get(htmlEl) ?? { text: '', html: '', failed: true })
+      : await translateText(textWithPlaceholders, force, requestIsCurrent, interactive);
     if (!requestIsCurrent()) return false;
     checkedParagraphs++;
     if (translation.alreadyTarget) alreadyTargetParagraphs++;
     if (translation.failed) {
       translationFailed = true;
+      previousTranslation = '';
+      if (batch?.results && interactive)
+        notifyTranslationError(t('common.errors.translatingContent'));
       continue;
     }
     const translatedText = translation.text;
+    previousTranslation = translatedText;
 
     // Skip if translation is same as original or empty
     if (!translatedText || translatedText === textWithPlaceholders) {
@@ -1377,6 +1493,13 @@ onBeforeUnmount(() => {
             }}</span>
           </button>
         </div>
+        <RelatedArticles
+          v-if="!isLoadingContent"
+          :key="article.id"
+          :article-id="article.id"
+          :title-translation="relatedTitleTranslation"
+          @open="emit('related', $event)"
+        />
       </div>
     </div>
 
@@ -1413,7 +1536,7 @@ onBeforeUnmount(() => {
     <ArticleChatPanel
       v-if="isChatPanelOpen"
       :article="article"
-      :article-content="articleContent"
+      :article-content="fullArticleContent || articleContent"
       :settings="{
         ai_chat_enabled: appSettings.ai_chat_enabled,
         ai_chat_profile_id: appSettings.ai_chat_profile_id,

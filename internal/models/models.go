@@ -77,6 +77,13 @@ type Article struct {
 	FreshRSSItemID        string    `json:"freshrss_item_id"` // FreshRSS/Google Reader item ID for API operations
 }
 
+// DiscoveryArticle holds the stored article fields used during feed discovery.
+type DiscoveryArticle struct {
+	Title string
+	URL   string
+	HTML  string
+}
+
 // SavedFilter represents a user-saved article filter
 type SavedFilter struct {
 	ID         int64     `json:"id"`

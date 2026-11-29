@@ -135,6 +135,7 @@ export interface SettingsData {
   tencent_secret_id: string;
   tencent_secret_key: string;
   theme: string;
+  theme_color: string;
   ticker_always_on_top: boolean;
   ticker_background_color: string;
   ticker_background_color_end: string;

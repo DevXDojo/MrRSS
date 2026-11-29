@@ -156,7 +156,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <SettingGroup :icon="PhChartLine" :title="t('setting.ai.aiUsage')">
+  <SettingGroup data-setting-id="setting.ai.aiUsage" :icon="PhChartLine" :title="t('setting.ai.aiUsage')">
     <!-- AI Usage Display -->
     <StatusBoxGroup
       data-testid="ai-usage-status"
@@ -183,9 +183,11 @@ onUnmounted(() => {
           : undefined
       "
     />
+    <p class="text-xs text-text-secondary">{{ t('setting.ai.aiUsageCounting') }}</p>
 
     <!-- Set AI Usage Limit -->
     <SettingItem
+      data-setting-id="setting.ai.setUsageLimit"
       :icon="PhChartLine"
       :title="t('setting.ai.setUsageLimit')"
       :description="t('setting.ai.setUsageLimitDesc')"

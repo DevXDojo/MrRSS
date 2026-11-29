@@ -105,6 +105,50 @@ const canPreview = computed(
   () =>
     props.mode === 'add' && feedType.value === 'url' && !!url.value.trim() && !isUrlInvalid.value
 );
+const suggestedCategory = ref('');
+const categoryRequest = computed(() => {
+  if (
+    props.mode !== 'add' || category.value || showCustomCategory.value ||
+    isSubmitting.value || existingCategories.value.length === 0
+  ) return null;
+
+  if (feedType.value === 'url') {
+    if (!canPreview.value || url.value.trim() === 'rsshub://') return null;
+    return {
+      url: url.value.trim(),
+      proxy_enabled: proxyMode.value !== 'none',
+      proxy_url: proxyMode.value === 'custom' ? buildProxyUrl() : '',
+    };
+  }
+  return title.value.trim().length >= 2 ? { title: title.value.trim() } : null;
+});
+
+watch(categoryRequest, (input, _, onCleanup) => {
+  suggestedCategory.value = '';
+  if (!input) return;
+  const request = new AbortController();
+  const timer = setTimeout(async () => {
+    try {
+      const response = await fetch('/api/feeds/suggest-category', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+        signal: request.signal,
+      });
+      if (!response.ok) return;
+      const result: { category: string } = await response.json();
+      if (!request.signal.aborted && existingCategories.value.includes(result.category)) {
+        suggestedCategory.value = result.category;
+      }
+    } catch {
+      // Classification is optional and must never interrupt subscription setup.
+    }
+  }, 850);
+  onCleanup(() => {
+    clearTimeout(timer);
+    request.abort();
+  });
+}, { immediate: true });
 
 watch(
   [url, feedType, proxyMode, proxyType, proxyHost, proxyPort, proxyUsername, proxyPassword],
@@ -628,6 +672,15 @@ const submitButtonText = computed(() => {
         @update:show-custom-category="showCustomCategory = $event"
         @handle-category-change="handleCategoryChange"
       />
+      <button
+        v-if="suggestedCategory && !category"
+        type="button"
+        class="-mt-2 mb-3 block text-left text-xs text-accent hover:underline"
+        data-testid="suggested-feed-category"
+        @click="handleCategoryChange(suggestedCategory)"
+      >
+        {{ t('modal.feed.suggestedCategory', { category: suggestedCategory }) }}
+      </button>
 
       <TagSelector :selected-tags="selectedTags" @update:selected-tags="selectedTags = $event" />
 

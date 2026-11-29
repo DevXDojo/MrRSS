@@ -1,44 +1,7 @@
 import { ref, computed, onUnmounted, type Ref } from 'vue';
 import { useAppStore } from '@/stores/app';
 import { useI18n } from 'vue-i18n';
-
-export interface DiscoveredFeed {
-  name: string;
-  homepage: string;
-  rss_feed: string;
-  icon_url?: string;
-  recent_articles?: Array<{
-    title: string;
-    date?: string;
-  }>;
-}
-
-interface ProgressCounts {
-  current: number;
-  total: number;
-  found: number;
-}
-
-interface StartResult {
-  status: string;
-  message?: string;
-  total?: number;
-}
-
-interface ProgressState {
-  is_complete: boolean;
-  error?: string;
-  feeds?: DiscoveredFeed[];
-  progress?: {
-    stage: string;
-    message?: string;
-    detail?: string;
-    current?: number;
-    total?: number;
-    found_count?: number;
-    feed_name?: string;
-  };
-}
+import type { DiscoveredFeed, ProgressCounts, ProgressState, StartResult } from '@/types/discovery';
 
 export function useDiscoverAllFeeds() {
   const store = useAppStore();
@@ -63,7 +26,7 @@ export function useDiscoverAllFeeds() {
     }
   }
 
-  async function startDiscovery() {
+  async function startDiscovery(rescan = false) {
     isDiscovering.value = true;
     errorMessage.value = '';
     infoMessage.value = '';
@@ -84,9 +47,12 @@ export function useDiscoverAllFeeds() {
       await fetch('/api/feeds/discover-all/clear', { method: 'POST' });
 
       // Start batch discovery in background
-      const startResponse = await fetch('/api/feeds/discover-all/start', {
-        method: 'POST',
-      });
+      const startResponse = await fetch(
+        '/api/feeds/discover-all/start' + (rescan ? '?rescan=true' : ''),
+        {
+          method: 'POST',
+        }
+      );
 
       if (!startResponse.ok) {
         const errorText = await startResponse.text();

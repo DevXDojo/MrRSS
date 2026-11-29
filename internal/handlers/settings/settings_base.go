@@ -147,6 +147,7 @@ var AllSettings = []SettingDef{
 	{Key: "tencent_secret_id", Encrypted: false},
 	{Key: "tencent_secret_key", Encrypted: true},
 	{Key: "theme", Encrypted: false},
+	{Key: "theme_color", Encrypted: false},
 	{Key: "ticker_always_on_top", Encrypted: false},
 	{Key: "ticker_background_color", Encrypted: false},
 	{Key: "ticker_background_color_end", Encrypted: false},

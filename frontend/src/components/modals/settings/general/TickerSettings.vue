@@ -157,6 +157,7 @@ onUnmounted(() => {
 
 <template>
   <SubSettingItem
+    data-setting-id="setting.ticker.preview"
     :icon="PhEye"
     :title="t('setting.ticker.preview')"
     :description="t('setting.ticker.previewHint')"
@@ -171,6 +172,7 @@ onUnmounted(() => {
     </div>
   </SubSettingItem>
   <SubSettingItem
+    data-setting-id="setting.ticker.feed"
     :icon="PhRss"
     :title="t('setting.ticker.feed')"
     :description="t('setting.ticker.localRefreshHint')"
@@ -196,6 +198,7 @@ onUnmounted(() => {
     </button>
   </SubSettingItem>
   <SubSettingItem
+    data-setting-id="setting.ticker.onlyUnread"
     :icon="PhFunnel"
     :title="t('setting.ticker.onlyUnread')"
     :description="t('setting.ticker.onlyUnreadHint')"
@@ -206,6 +209,7 @@ onUnmounted(() => {
     />
   </SubSettingItem>
   <SubSettingItem
+    data-setting-id="setting.ticker.appearance"
     :icon="PhPalette"
     :title="t('setting.ticker.appearance')"
     :description="t('setting.ticker.appearanceHint')"
@@ -217,6 +221,7 @@ onUnmounted(() => {
     />
   </SubSettingItem>
   <SubSettingItem
+    data-setting-id="setting.ticker.speed"
     :icon="PhSlidersHorizontal"
     :title="t('setting.ticker.speed')"
     :description="t('setting.ticker.speedHint')"
@@ -230,6 +235,7 @@ onUnmounted(() => {
     />
   </SubSettingItem>
   <SubSettingItem
+    data-setting-id="setting.ticker.fontSize"
     :icon="PhTextT"
     :title="t('setting.ticker.fontSize')"
     :description="t('setting.ticker.fontSizeHint')"
@@ -243,6 +249,7 @@ onUnmounted(() => {
     />
   </SubSettingItem>
   <SubSettingItem
+    data-setting-id="setting.ticker.position"
     :icon="PhMonitor"
     :title="t('setting.ticker.position')"
     :description="t(`setting.ticker.placementHints.${position}`)"
@@ -255,6 +262,7 @@ onUnmounted(() => {
     />
   </SubSettingItem>
   <SubSettingItem
+    data-setting-id="setting.ticker.display"
     v-if="displays.length > 1"
     :icon="PhMonitor"
     :title="t('setting.ticker.display')"
@@ -269,6 +277,7 @@ onUnmounted(() => {
   </SubSettingItem>
   <SubSettingItem
     v-for="item in behavior"
+    :data-setting-id="item.key"
     :key="item.key"
     :icon="item.icon"
     :title="t(`setting.ticker.${item.label}`)"
@@ -280,6 +289,7 @@ onUnmounted(() => {
     />
   </SubSettingItem>
   <SubSettingItem
+    data-setting-id="setting.ticker.openArticle"
     :icon="PhArrowSquareOut"
     :title="t('setting.ticker.openArticle')"
     :description="t('setting.ticker.openArticleHint')"

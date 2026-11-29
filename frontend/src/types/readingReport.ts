@@ -15,8 +15,15 @@ export interface ReadingReportResult {
   sources: ReportSource[];
   report: {
     overview: string;
-    topics: { title: string; summary: string; source_ids: number[] }[];
+    topics: { title: string; summary: string; source_ids: number[]; citations: ReportCitation[] }[];
     reading_order: { source_id: number; reason: string }[];
     caveats: string[];
   };
+}
+
+export interface ReportCitation {
+  source_id: number;
+  passage_id: number;
+  quote: string;
+  heading?: string;
 }

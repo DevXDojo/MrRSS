@@ -12,7 +12,7 @@
             "name": "GPL-3.0",
             "url": "https://www.gnu.org/licenses/gpl-3.0.en.html"
         },
-        "version": "1.3.45"
+        "version": "1.4.0-beta.1"
     },
     "host": "localhost:1234",
     "basePath": "/api",
@@ -250,7 +250,7 @@
         },
         "/ai/profiles/test-config": {
             "post": {
-                "description": "Test an AI configuration without creating/saving a profile",
+                "description": "Test draft settings without saving them. To reuse an existing API key, supply profile_id and omit api_key. The endpoint must be on the saved origin.",
                 "consumes": [
                     "application/json"
                 ],
@@ -566,7 +566,7 @@
         },
         "/ai/search": {
             "post": {
-                "description": "Use AI to expand keywords and search articles with relevance ranking",
+                "description": "Expand search terms with AI and rank locally. When AI is unavailable or over quota, return local matches with a fallback code.",
                 "consumes": [
                     "application/json"
                 ],
@@ -602,6 +602,12 @@
                             "additionalProperties": {
                                 "type": "string"
                             }
+                        }
+                    },
+                    "403": {
+                        "description": "AI search is disabled",
+                        "schema": {
+                            "$ref": "#/definitions/handlers.AISearchResponse"
                         }
                     },
                     "500": {
@@ -671,9 +677,9 @@
                 }
             }
         },
-        "/ai/usage": {
+        "/ai-usage": {
             "get": {
-                "description": "Get current AI usage (tokens used, limit, and whether limit is reached)",
+                "description": "Get tracked AI tokens, the configured limit, and whether it has been reached. Uses provider counts when available.",
                 "consumes": [
                     "application/json"
                 ],
@@ -695,7 +701,7 @@
                 }
             }
         },
-        "/ai/usage/reset": {
+        "/ai-usage/reset": {
             "post": {
                 "description": "Reset the AI usage token counter to zero",
                 "consumes": [
@@ -5844,7 +5850,7 @@
         },
         "/ai/reading-report": {
             "post": {
-                "description": "Generate a transient report from 1-20 selected local articles, with optional AI profile and focus (500 characters maximum). Honors AI usage limits, proxy settings and request cancellation. Does not mark articles read or save reports.",
+                "description": "Generate a transient report with verified passage quotations from 1-20 selected articles. An AI profile and focus of up to 500 characters are optional.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5899,7 +5905,7 @@
         },
         "/ai/reading-report/preview": {
             "post": {
-                "description": "Inspect local content coverage for 1-20 distinct article IDs; no external requests or reading-state changes.",
+                "description": "Preview local evidence for 1-20 distinct article IDs and an optional focus. This operation uses local data only.",
                 "consumes": [
                     "application/json"
                 ],
@@ -6325,12 +6331,23 @@
                 "articles": {
                     "type": "array",
                     "items": {
-                        "type": "object",
-                        "additionalProperties": {}
+                        "$ref": "#/definitions/handlers.aiSearchArticle"
                     }
                 },
                 "error": {
                     "type": "string"
+                },
+                "error_code": {
+                    "type": "string"
+                },
+                "expanded_terms": {
+                    "$ref": "#/definitions/handlers.SearchTerms"
+                },
+                "fallback_code": {
+                    "type": "string"
+                },
+                "local": {
+                    "type": "boolean"
                 },
                 "search_terms": {
                     "type": "string"
@@ -6380,6 +6397,9 @@
                 },
                 "model": {
                     "type": "string"
+                },
+                "profile_id": {
+                    "type": "integer"
                 }
             }
         },
@@ -7148,6 +7168,12 @@
         "readingreport.Topic": {
             "type": "object",
             "properties": {
+                "citations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/readingreport.Citation"
+                    }
+                },
                 "source_ids": {
                     "type": "array",
                     "items": {
@@ -7159,6 +7185,136 @@
                 },
                 "title": {
                     "type": "string"
+                }
+            }
+        },
+        "handlers.SearchTerms": {
+            "type": "object",
+            "properties": {
+                "optional": {
+                    "description": "Boost relevance if matched",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "patterns": {
+                    "description": "LIKE patterns like \"详解%llm\"",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "required": {
+                    "description": "Must match at least one",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "handlers.aiSearchArticle": {
+            "type": "object",
+            "properties": {
+                "audio_url": {
+                    "type": "string"
+                },
+                "author": {
+                    "description": "Article author",
+                    "type": "string"
+                },
+                "excerpt": {
+                    "type": "string"
+                },
+                "feed_id": {
+                    "type": "integer"
+                },
+                "feed_title": {
+                    "description": "Joined field",
+                    "type": "string"
+                },
+                "freshrss_item_id": {
+                    "description": "FreshRSS/Google Reader item ID for API operations",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "image_url": {
+                    "type": "string"
+                },
+                "is_favorite": {
+                    "type": "boolean"
+                },
+                "is_hidden": {
+                    "type": "boolean"
+                },
+                "is_read": {
+                    "type": "boolean"
+                },
+                "is_read_later": {
+                    "type": "boolean"
+                },
+                "matched_fields": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "matched_terms": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "original_summary": {
+                    "description": "Summary/description provided by the RSS item",
+                    "type": "string"
+                },
+                "published_at": {
+                    "type": "string"
+                },
+                "relevance_score": {
+                    "type": "number"
+                },
+                "summary": {
+                    "description": "Cached AI-generated summary",
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "translated_title": {
+                    "type": "string"
+                },
+                "unique_id": {
+                    "description": "Feed-scoped provider item ID or normalized URL identity",
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "video_url": {
+                    "description": "YouTube video URL for embedded player",
+                    "type": "string"
+                }
+            }
+        },
+        "readingreport.Citation": {
+            "type": "object",
+            "properties": {
+                "heading": {
+                    "type": "string"
+                },
+                "passage_id": {
+                    "type": "integer"
+                },
+                "quote": {
+                    "type": "string"
+                },
+                "source_id": {
+                    "type": "integer"
                 }
             }
         }

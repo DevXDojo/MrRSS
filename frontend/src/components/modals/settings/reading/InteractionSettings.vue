@@ -48,8 +48,9 @@ const autoReadOptions = computed(() => [
 </script>
 
 <template>
-  <SettingGroup :icon="PhCursorClick" :title="t('setting.tab.interactionSettings')">
+  <SettingGroup data-setting-id="setting.tab.interactionSettings" :icon="PhCursorClick" :title="t('setting.tab.interactionSettings')">
     <SettingWithToggle
+      data-setting-id="setting.reading.hoverMarkAsRead"
       :icon="PhCursorClick"
       :title="t('setting.reading.hoverMarkAsRead')"
       :description="t('setting.reading.hoverMarkAsReadDesc')"
@@ -58,6 +59,7 @@ const autoReadOptions = computed(() => [
     />
 
     <SettingWithToggle
+      data-setting-id="setting.reading.confirmMarkAsRead"
       :icon="PhCheckCircle"
       :title="t('setting.reading.confirmMarkAsRead')"
       :description="t('setting.reading.confirmMarkAsReadDesc')"
@@ -66,6 +68,7 @@ const autoReadOptions = computed(() => [
     />
 
     <SettingWithToggle
+      data-setting-id="setting.reading.scrollMarkAsRead"
       :icon="PhCursorClick"
       :title="t('setting.reading.scrollMarkAsRead')"
       :description="t('setting.reading.scrollMarkAsReadDesc')"
@@ -74,6 +77,7 @@ const autoReadOptions = computed(() => [
     />
 
     <SettingWithToggle
+      data-setting-id="setting.reading.autoMarkRead"
       :icon="PhCalendarCheck"
       :title="t('setting.reading.autoMarkRead')"
       :description="t('setting.reading.autoMarkReadDesc')"
@@ -82,6 +86,7 @@ const autoReadOptions = computed(() => [
     />
     <NestedSettingsContainer v-if="settings.auto_mark_read_enabled">
       <SettingWithSelect
+        data-setting-id="setting.reading.autoMarkReadAfter"
         :icon="PhCalendarCheck"
         :title="t('setting.reading.autoMarkReadAfter')"
         :model-value="autoReadPresetDays"
@@ -89,6 +94,7 @@ const autoReadOptions = computed(() => [
         @update:model-value="autoReadPresetDays = $event"
       />
       <SubSettingItem
+        data-setting-id="setting.reading.autoMarkReadCustomDays"
         v-if="autoReadPresetDays === 'custom'"
         :title="t('setting.reading.autoMarkReadCustomDays')"
         :description="t('setting.reading.autoMarkReadCustomDaysDesc')"
@@ -104,6 +110,7 @@ const autoReadOptions = computed(() => [
     </NestedSettingsContainer>
 
     <SettingWithToggle
+      data-setting-id="setting.reading.rememberArticlePosition"
       :icon="PhBookmarkSimple"
       :title="t('setting.reading.rememberArticlePosition')"
       :description="t('setting.reading.rememberArticlePositionDesc')"
@@ -112,6 +119,7 @@ const autoReadOptions = computed(() => [
     />
 
     <SettingWithToggle
+      data-setting-id="setting.reading.showHiddenArticles"
       :icon="PhEyeSlash"
       :title="t('setting.reading.showHiddenArticles')"
       :description="t('setting.reading.showHiddenArticlesDesc')"

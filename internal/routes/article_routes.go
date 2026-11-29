@@ -13,6 +13,8 @@ import (
 func registerArticleRoutes(mux *http.ServeMux, h *core.Handler) {
 	// Article CRUD and status
 	mux.HandleFunc("/api/articles", func(w http.ResponseWriter, r *http.Request) { article.HandleArticles(h, w, r) })
+	mux.HandleFunc("/api/articles/search", func(w http.ResponseWriter, r *http.Request) { article.HandleLocalArticleSearch(h, w, r) })
+	mux.HandleFunc("/api/articles/related", func(w http.ResponseWriter, r *http.Request) { article.HandleRelatedArticles(h, w, r) })
 	mux.HandleFunc("/api/articles/images", func(w http.ResponseWriter, r *http.Request) { article.HandleImageGalleryArticles(h, w, r) })
 	mux.HandleFunc("/api/articles/filter", func(w http.ResponseWriter, r *http.Request) { article.HandleFilteredArticles(h, w, r) })
 	mux.HandleFunc("/api/articles/read", func(w http.ResponseWriter, r *http.Request) { article.HandleMarkReadWithImmediateSync(h, w, r) })

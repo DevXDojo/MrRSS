@@ -6,36 +6,39 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
+	"time"
 
+	"MrRSS/internal/localtext"
+	"MrRSS/internal/utils/textutil"
 	"github.com/PuerkitoBio/goquery"
+	"github.com/mmcdole/gofeed"
 )
 
 // discoverRSSFeedsWithProgress discovers RSS feeds with progress updates
-func (s *Service) discoverRSSFeedsWithProgress(ctx context.Context, blogURLs []string, progressCb ProgressCallback) []DiscoveredBlog {
+func (s *Service) discoverRSSFeedsWithProgress(ctx context.Context, candidates []discoveryCandidate, progressCb ProgressCallback) []DiscoveredBlog {
 	var wg sync.WaitGroup
-	results := make(chan DiscoveredBlog, len(blogURLs))
+	results := make(chan DiscoveredBlog, len(candidates))
 	sem := make(chan struct{}, MaxConcurrentRSSChecks)
 
 	// Track progress
 	var progressMu sync.Mutex
 	processed := 0
 	foundCount := 0
-	total := len(blogURLs)
+	total := len(candidates)
 
 OuterLoop:
-	for _, blogURL := range blogURLs {
+	for _, candidate := range candidates {
 		select {
 		case <-ctx.Done():
 			break OuterLoop
-		default:
+		case sem <- struct{}{}:
 		}
 
 		wg.Add(1)
-		sem <- struct{}{}
-
-		go func(u string) {
+		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
 
@@ -43,27 +46,28 @@ OuterLoop:
 			if progressCb != nil {
 				progressMu.Lock()
 				processed++
-				currentProcessed := processed
-				currentFound := foundCount
-				progressMu.Unlock()
-
 				progressCb(Progress{
 					Stage:      "checking_rss",
 					Message:    "Checking RSS feed",
-					Detail:     u,
-					Current:    currentProcessed,
+					Detail:     candidate.URL,
+					Current:    processed,
 					Total:      total,
-					FoundCount: currentFound,
+					FoundCount: foundCount,
 				})
+				progressMu.Unlock()
 			}
 
-			if blog, err := s.discoverBlogRSS(ctx, u); err == nil {
+			probe := s.discoverBlogRSS
+			if candidate.fromArticle {
+				probe = s.discoverArticleLinkRSS
+			}
+			if blog, err := probe(ctx, candidate.URL); err == nil {
 				progressMu.Lock()
 				foundCount++
 				progressMu.Unlock()
 				results <- blog
 			}
-		}(blogURL)
+		}()
 	}
 
 	go func() {
@@ -93,14 +97,15 @@ func (s *Service) discoverBlogRSS(ctx context.Context, blogURL string) (Discover
 		return DiscoveredBlog{}, err
 	}
 
-	// Extract recent articles (max 3)
+	return buildDiscoveredBlog(feed, blogURL, rssURL, s.getFavicon(blogURL)), nil
+}
+
+func buildDiscoveredBlog(feed *gofeed.Feed, blogURL, rssURL, iconURL string) DiscoveredBlog {
 	var recentArticles []RecentArticle
-	for i := 0; i < len(feed.Items) && i < 3; i++ {
-		item := feed.Items[i]
+	for _, item := range recentFeedItems(feed.Items, 3) {
 		dateStr := ""
-		if item.PublishedParsed != nil {
-			// Format as relative time or date
-			dateStr = item.PublishedParsed.Format("2006-01-02")
+		if date := itemDate(item); !date.IsZero() {
+			dateStr = date.Format("2006-01-02")
 		}
 		recentArticles = append(recentArticles, RecentArticle{
 			Title: item.Title,
@@ -108,16 +113,32 @@ func (s *Service) discoverBlogRSS(ctx context.Context, blogURL string) (Discover
 		})
 	}
 
-	// Get favicon
-	iconURL := s.getFavicon(blogURL)
-
 	return DiscoveredBlog{
 		Name:           feed.Title,
 		Homepage:       blogURL,
 		RSSFeed:        rssURL,
 		IconURL:        iconURL,
 		RecentArticles: recentArticles,
-	}, nil
+		description:    textutil.ArticlePlainText(localtext.Limit(feed.Description, 4096)),
+	}
+}
+
+func recentFeedItems(items []*gofeed.Item, limit int) []*gofeed.Item {
+	ordered := slices.Clone(items)
+	slices.SortStableFunc(ordered, func(a, b *gofeed.Item) int {
+		return itemDate(b).Compare(itemDate(a))
+	})
+	return ordered[:min(len(ordered), limit)]
+}
+
+func itemDate(item *gofeed.Item) time.Time {
+	if item.PublishedParsed != nil {
+		return *item.PublishedParsed
+	}
+	if item.UpdatedParsed != nil {
+		return *item.UpdatedParsed
+	}
+	return time.Time{}
 }
 
 // findRSSFeed finds the RSS feed URL for a blog

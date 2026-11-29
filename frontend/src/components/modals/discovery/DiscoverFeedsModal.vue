@@ -154,7 +154,7 @@ onUnmounted(() => {
         <div class="space-y-2 sm:space-y-3">
           <DiscoveredFeedItem
             v-for="(discoveredFeed, index) in discoveredFeeds"
-            :key="index"
+            :key="discoveredFeed.rss_feed"
             :feed="discoveredFeed"
             :is-selected="selectedFeeds.has(index)"
             @toggle="toggleFeedSelection(index)"

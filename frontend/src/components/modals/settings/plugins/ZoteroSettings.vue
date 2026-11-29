@@ -31,7 +31,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
 <template>
   <!-- Enable Zotero Integration -->
-  <div class="setting-item">
+  <div data-setting-id="setting.plugins.zotero.integration" class="setting-item">
     <div class="flex-1 flex items-center sm:items-start gap-2 sm:gap-3 min-w-0">
       <img
         src="/assets/plugin_icons/zotero.png"
@@ -68,6 +68,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
     <!-- User ID -->
     <SubSettingItem
+      data-setting-id="setting.plugins.zotero.userId"
       :icon="PhIdentificationCard"
       :title="t('setting.plugins.zotero.userId')"
       :description="t('setting.plugins.zotero.userIdDesc')"
@@ -83,6 +84,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
     <!-- API Key -->
     <SubSettingItem
+      data-setting-id="setting.plugins.zotero.apiKey"
       :icon="PhKey"
       :title="t('setting.plugins.zotero.apiKey')"
       :description="t('setting.plugins.zotero.apiKeyDesc')"

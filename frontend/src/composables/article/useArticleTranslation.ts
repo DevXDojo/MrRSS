@@ -10,6 +10,7 @@ import {
 interface TranslationSettings {
   enabled: boolean;
   targetLang: string;
+  provider: string;
   triggerMode: 'auto' | 'manual';
 }
 
@@ -37,6 +38,7 @@ export function useArticleTranslation(titlesEnabled = () => true) {
   const translationSettings = ref<TranslationSettings>({
     enabled: false,
     targetLang: 'en',
+    provider: '',
     triggerMode: 'auto',
   });
   const translatingArticles: Ref<Set<number>> = ref(new Set());
@@ -101,6 +103,7 @@ export function useArticleTranslation(titlesEnabled = () => true) {
       translationSettings.value = {
         enabled: data.translation_enabled === 'true',
         targetLang: data.target_language || 'en',
+        provider: data.translation_provider || '',
         triggerMode: data.translation_trigger_mode === 'manual' ? 'manual' : 'auto',
       };
     } catch (e) {
@@ -294,6 +297,7 @@ export function useArticleTranslation(titlesEnabled = () => true) {
     resetTranslationCooldown();
     attempts.clear();
     translationSettings.value = {
+      ...translationSettings.value,
       enabled,
       targetLang,
       triggerMode: triggerMode === 'manual' ? 'manual' : 'auto',

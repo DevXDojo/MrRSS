@@ -503,7 +503,7 @@ async function sendMessage() {
   activeRequest = run;
   ++viewVersion;
   const article = { ...boundArticle.value };
-  const articleContent = boundArticleContent.value.slice(0, 50000);
+  const articleContent = boundArticleContent.value;
   isLoading.value = true;
 
   try {
@@ -543,7 +543,7 @@ async function sendMessage() {
         request_id: saveHistory.value ? run.id : undefined,
         session_id: saveHistory.value ? run.sessionId : undefined,
         article_id: run.articleId,
-        messages: messages.value.slice(-10),
+        messages: messages.value.slice(-24),
         is_first_message: isFirstMessage.value,
         article_title: article.title,
         article_url: article.url,

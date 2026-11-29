@@ -90,10 +90,11 @@ async function clearAllChatSessions() {
 </script>
 
 <template>
-  <SettingGroup :icon="PhRobot" :title="t('setting.ai.aiFeatures')">
+  <SettingGroup data-setting-id="setting.ai.aiFeatures" :icon="PhRobot" :title="t('setting.ai.aiFeatures')">
     <!-- AI Search -->
     <TipBox type="info" :title="t('setting.ai.isBeta')" />
     <SettingWithToggle
+      data-setting-id="setting.ai.aiSearchEnabled"
       :icon="PhMagnifyingGlass"
       :title="t('setting.ai.aiSearchEnabled')"
       :description="t('setting.ai.aiSearchEnabledDesc')"
@@ -103,6 +104,7 @@ async function clearAllChatSessions() {
 
     <NestedSettingsContainer v-if="props.settings.ai_search_enabled">
       <SubSettingItem
+        data-setting-id="aiSearchProfile"
         :icon="PhRobot"
         :title="t('setting.ai.selectProfile')"
         :description="t('setting.ai.selectProfileForSearch')"
@@ -116,6 +118,7 @@ async function clearAllChatSessions() {
 
     <!-- AI Chat -->
     <SettingWithToggle
+      data-setting-id="setting.ai.aiChatEnabled"
       :icon="PhChatCircleText"
       :title="t('setting.ai.aiChatEnabled')"
       :description="t('setting.ai.aiChatEnabledDesc')"
@@ -125,6 +128,7 @@ async function clearAllChatSessions() {
 
     <NestedSettingsContainer v-if="props.settings.ai_chat_enabled">
       <SubSettingItem
+        data-setting-id="setting.ai.saveChatHistory"
         :icon="PhFloppyDisk"
         :title="t('setting.ai.saveChatHistory')"
         :description="t('setting.ai.saveChatHistoryDesc')"
@@ -136,6 +140,7 @@ async function clearAllChatSessions() {
       </SubSettingItem>
 
       <SubSettingItem
+        data-setting-id="aiChatProfile"
         :icon="PhRobot"
         :title="t('setting.ai.selectProfile')"
         :description="t('setting.ai.selectProfileForChat')"
@@ -147,6 +152,7 @@ async function clearAllChatSessions() {
       </SubSettingItem>
 
       <SubSettingItem
+        data-setting-id="setting.ai.responsePreferences"
         :icon="PhChatDots"
         :title="t('setting.ai.responsePreferences')"
         :description="t('setting.ai.responsePreferencesDesc')"
@@ -162,6 +168,7 @@ async function clearAllChatSessions() {
       </SubSettingItem>
 
       <SubSettingItem
+        data-setting-id="setting.ai.quickPrompts"
         :icon="PhLightning"
         :title="t('setting.ai.quickPrompts')"
         :description="t('setting.ai.quickPromptsDesc')"
@@ -173,6 +180,7 @@ async function clearAllChatSessions() {
       </SubSettingItem>
 
       <SubSettingItem
+        data-setting-id="setting.ai.clearAllChats"
         v-if="props.settings.ai_chat_save_history"
         :icon="PhTrash"
         :title="t('setting.ai.clearAllChats')"

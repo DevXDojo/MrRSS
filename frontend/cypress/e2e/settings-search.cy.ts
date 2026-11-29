@@ -1,0 +1,140 @@
+describe('Settings search', () => {
+  const modal = '[data-settings-modal="true"]';
+  const content = modal + ' [data-settings-content]';
+
+  function openSettings() {
+    cy.window().then((win) => win.dispatchEvent(new win.CustomEvent('show-settings')));
+    cy.get(modal).should('be.visible');
+  }
+
+  function openSearch() {
+    cy.get(modal).find('nav button').first().should('have.text', 'Search').click();
+  }
+
+  beforeEach(() => {
+    cy.intercept('GET', '/api/settings', {
+      body: { language: 'en-US', theme: 'dark', proxy_enabled: 'false' },
+    });
+    cy.intercept('GET', '/api/settings/data-directory', { statusCode: 501 });
+    cy.intercept('POST', '/api/settings', { body: { success: true } }).as('saveSettings');
+    cy.visit('/');
+    cy.get('#app').children().should('have.length.greaterThan', 0);
+    openSettings();
+  });
+
+  it('moves search to the content panel and jumps to the selected control on a narrow screen', () => {
+    cy.viewport(390, 740);
+    cy.get(modal).find('nav button').first().should('have.attr', 'aria-current', 'page');
+    cy.get(modal).find('.settings-header .settings-search').should('not.exist');
+    cy.get(content).find('[role="combobox"]').should('be.visible');
+    cy.contains(modal + ' nav button', 'General').click();
+    cy.get(modal).find('.settings-header .settings-search').should('be.visible').click();
+    cy.get(modal).find('.settings-header .settings-search').should('not.exist');
+    cy.get(content).find('[role="combobox"]').should('be.focused');
+    cy.contains(content + ' button', 'Can I make the text bigger?').click();
+    cy.get(content).find('[role="option"]').first().should('contain.text', 'Content Font Size');
+    cy.get(content).find('[role="combobox"]').type('{downarrow}{enter}');
+    cy.get(content)
+      .find('[data-setting-id="setting.typography.contentFontSize"]')
+      .should('have.attr', 'data-settings-search-match', 'true')
+      .and('be.focused');
+  });
+
+  it('points to a hidden setting prerequisite without making one edit a frequent setting', () => {
+    openSearch();
+    cy.get(content).then(($panel) => {
+      const panel = $panel[0].getBoundingClientRect();
+      const field = $panel.find('[role="combobox"]')[0].getBoundingClientRect();
+      const introduction = $panel.find('.settings-search-main')[0].getBoundingClientRect();
+      expect(field.x + field.width / 2).to.be.closeTo(panel.x + panel.width / 2, 2);
+      expect(introduction.y + introduction.height / 2).to.be.lessThan(panel.y + panel.height / 2);
+    });
+    cy.get(content).find('[role="combobox"]').type('porxy host{enter}');
+    cy.get(content).find('[role="status"]').should('contain.text', 'Proxy');
+    cy.get(content)
+      .find('[data-setting-id="setting.network.enableProxy"]')
+      .should('have.attr', 'data-settings-search-match', 'true');
+    cy.get(content).find('[data-setting-id="setting.network.proxyHost"]').should('not.exist');
+
+    cy.get(content).find('[data-setting-id="setting.network.enableProxy"] input').check();
+    cy.get(content).find('[data-setting-id="setting.network.proxyHost"]').should('be.visible');
+    cy.wait('@saveSettings');
+
+    cy.get(modal).find('button[aria-label="Close"]').first().click();
+    openSettings();
+    openSearch();
+    cy.get(content).should('not.contain.text', 'Frequently used settings');
+    cy.contains(content + ' button', 'Some feeds are unreachable').should('not.exist');
+    cy.contains(content + ' button', 'Can I make the text bigger?').should('be.visible');
+  });
+
+  it('suggests daily scenarios and direct shortcuts after recurring use', () => {
+    cy.window().then((win) => {
+      const lastVisitAt = Date.now() - 60 * 60 * 1000;
+      const usage = { count: 5, visits: 3, lastUsed: lastVisitAt, lastVisitAt };
+      win.localStorage.setItem(
+        'mrrss.settingsUsage.v1',
+        JSON.stringify({
+          'general:setting.database.mediaCacheEnabled': usage,
+          'general:setting.general.language': usage,
+        })
+      );
+    });
+    cy.get(modal).find('button[aria-label="Close"]').first().click();
+    openSettings();
+    cy.contains(
+      content + ' button',
+      'Can I see article pictures on the train with no signal?'
+    ).should('be.visible');
+    cy.contains(content + ' button', 'I found a site I like').should('be.visible');
+    cy.get(content).should('contain.text', 'Frequently used settings');
+    cy.contains(content + ' button', 'Language').click();
+    cy.get(content)
+      .find('[data-setting-id="setting.general.language"]')
+      .should('have.attr', 'data-settings-search-match', 'true');
+    cy.get(content).find('[role="option"]').should('not.exist');
+  });
+
+  it('opens a control found by the local model from a conversational query', () => {
+    const match = 'general:setting.general.closeToTray';
+    const query = '点窗口右上角的叉之后别退出，能留在系统里吗';
+    cy.intercept('POST', '/api/settings/search/similarity', (request) => {
+      expect(request.body.query).to.equal(query);
+      expect(request.body.candidates.map((candidate: { id: string }) => candidate.id)).to.include(
+        match
+      );
+      request.reply({ body: { match } });
+    }).as('settingSimilarity');
+
+    openSearch();
+    cy.get(content).find('[role="combobox"]').type(query, { delay: 0 });
+    cy.wait('@settingSimilarity');
+    cy.get(content).find('[role="option"]').should('have.length', 1).click();
+    cy.get(content)
+      .find('[data-setting-id="setting.general.closeToTray"]')
+      .should('have.attr', 'data-settings-search-match', 'true');
+  });
+
+  it('shows translation, proxy and AI settings for a translation error with AI enabled', () => {
+    cy.intercept('GET', '/api/settings', {
+      body: {
+        language: 'en-US',
+        translation_enabled: 'true',
+        translation_provider: 'ai',
+        proxy_enabled: 'true',
+      },
+    }).as('aiTranslationSettings');
+    cy.get(modal).find('button[aria-label="Close"]').first().click();
+    openSettings();
+    cy.wait('@aiTranslationSettings');
+    openSearch();
+    cy.get(content).find('[role="combobox"]').type('翻译报错');
+    cy.get(content).find('[role="option"]').should('have.length', 5);
+    cy.get(content).find('[role="option"]').eq(1).should('contain.text', 'Proxy Host');
+    cy.get(content).find('[role="option"]').eq(4).should('contain.text', 'Test All');
+    cy.get(content).find('[role="option"]').eq(2).click();
+    cy.get(content)
+      .find('[data-setting-id="translationProfile"]')
+      .should('have.attr', 'data-settings-search-match', 'true');
+  });
+});

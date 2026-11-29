@@ -158,10 +158,11 @@ watch(
 </script>
 
 <template>
-  <SettingGroup :icon="PhDatabase" :title="t('setting.database.dataManagement')">
+  <SettingGroup data-setting-id="setting.database.dataManagement" :icon="PhDatabase" :title="t('setting.database.dataManagement')">
     <DataDirectorySettings />
     <!-- Article Cleanup -->
     <SettingWithToggle
+      data-setting-id="setting.database.autoCleanup"
       :icon="PhBroom"
       :title="t('setting.database.autoCleanup')"
       :description="t('setting.database.autoCleanupDesc')"
@@ -171,6 +172,7 @@ watch(
 
     <NestedSettingsContainer v-if="settings.auto_cleanup_enabled">
       <SubSettingItem
+        data-setting-id="setting.database.maxCacheSize"
         :icon="PhHardDrive"
         :title="t('setting.database.maxCacheSize')"
         :description="t('setting.database.maxCacheSizeDesc')"
@@ -185,6 +187,7 @@ watch(
       </SubSettingItem>
 
       <SubSettingItem
+        data-setting-id="setting.database.maxArticleAge"
         :icon="PhCalendarX"
         :title="t('setting.database.maxArticleAge')"
         :description="t('setting.database.maxArticleAgeDesc')"
@@ -199,6 +202,7 @@ watch(
       </SubSettingItem>
 
       <SubSettingItem
+        data-setting-id="setting.database.articleContentCacheCleanup"
         :icon="PhTrash"
         :title="t('setting.database.articleContentCacheCleanup')"
         :description="t('setting.database.articleContentCacheCleanupDesc')"
@@ -226,6 +230,7 @@ watch(
 
     <!-- Media Cache -->
     <SettingWithToggle
+      data-setting-id="setting.database.mediaCacheEnabled"
       :icon="PhImage"
       :title="t('setting.database.mediaCacheEnabled')"
       :description="t('setting.database.mediaCacheEnabledDesc')"
@@ -235,6 +240,7 @@ watch(
 
     <NestedSettingsContainer v-if="settings.media_cache_enabled">
       <SubSettingItem
+        data-setting-id="setting.database.mediaCacheMaxSize"
         :icon="PhHardDrive"
         :title="t('setting.database.mediaCacheMaxSize')"
         :description="t('setting.database.mediaCacheMaxSizeDesc')"
@@ -249,6 +255,7 @@ watch(
       </SubSettingItem>
 
       <SubSettingItem
+        data-setting-id="setting.database.mediaCacheMaxAge"
         :icon="PhCalendarX"
         :title="t('setting.database.mediaCacheMaxAge')"
         :description="t('setting.database.mediaCacheMaxAgeDesc')"
@@ -263,6 +270,7 @@ watch(
       </SubSettingItem>
 
       <SubSettingItem
+        data-setting-id="setting.database.mediaCacheCleanup"
         :icon="PhTrash"
         :title="t('setting.database.mediaCacheCleanup')"
         :description="t('setting.database.mediaCacheCleanupDesc')"

@@ -434,7 +434,15 @@ func (db *DB) GetArticleByIDContext(ctx context.Context, id int64) (*models.Arti
 
 // GetArticlesByIDs retrieves multiple articles by their IDs
 func (db *DB) GetArticlesByIDs(ids []int64) ([]models.Article, error) {
-	db.WaitForReady()
+	return db.getArticlesByIDs(context.Background(), ids, false)
+}
+
+func (db *DB) getArticlesByIDs(ctx context.Context, ids []int64, includeOriginalSummary bool) ([]models.Article, error) {
+	select {
+	case <-db.ready:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 	if len(ids) == 0 {
 		return []models.Article{}, nil
 	}
@@ -447,14 +455,18 @@ func (db *DB) GetArticlesByIDs(ids []int64) ([]models.Article, error) {
 		args[i] = id
 	}
 
+	originalSummary := "NULL"
+	if includeOriginalSummary {
+		originalSummary = "a.original_summary"
+	}
 	query := `
-		SELECT a.id, a.feed_id, a.title, a.url, a.image_url, a.audio_url, a.video_url, a.published_at, a.is_read, a.is_favorite, a.is_hidden, a.is_read_later, a.translated_title, a.summary, a.freshrss_item_id, f.title, a.author
+		SELECT a.id, a.feed_id, a.title, a.url, a.image_url, a.audio_url, a.video_url, a.published_at, a.is_read, a.is_favorite, a.is_hidden, a.is_read_later, a.translated_title, a.summary, a.freshrss_item_id, f.title, a.author, ` + originalSummary + `
 		FROM articles a
 		JOIN feeds f ON a.feed_id = f.id
 		WHERE a.id IN (` + strings.Join(placeholders, ",") + `)
 	`
 
-	rows, err := db.Query(query, args...)
+	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -463,10 +475,10 @@ func (db *DB) GetArticlesByIDs(ids []int64) ([]models.Article, error) {
 	articles := []models.Article{}
 	for rows.Next() {
 		var a models.Article
-		var imageURL, audioURL, videoURL, translatedTitle, summary, freshrssItemID, author sql.NullString
+		var imageURL, audioURL, videoURL, translatedTitle, summary, freshrssItemID, author, original sql.NullString
 		var publishedAt sql.NullTime
 
-		err := rows.Scan(&a.ID, &a.FeedID, &a.Title, &a.URL, &imageURL, &audioURL, &videoURL, &publishedAt, &a.IsRead, &a.IsFavorite, &a.IsHidden, &a.IsReadLater, &translatedTitle, &summary, &freshrssItemID, &a.FeedTitle, &author)
+		err := rows.Scan(&a.ID, &a.FeedID, &a.Title, &a.URL, &imageURL, &audioURL, &videoURL, &publishedAt, &a.IsRead, &a.IsFavorite, &a.IsHidden, &a.IsReadLater, &translatedTitle, &summary, &freshrssItemID, &a.FeedTitle, &author, &original)
 		if err != nil {
 			return nil, err
 		}
@@ -483,6 +495,7 @@ func (db *DB) GetArticlesByIDs(ids []int64) ([]models.Article, error) {
 		a.Summary = summary.String
 		a.FreshRSSItemID = freshrssItemID.String
 		a.Author = author.String
+		a.OriginalSummary = original.String
 
 		articles = append(articles, a)
 	}

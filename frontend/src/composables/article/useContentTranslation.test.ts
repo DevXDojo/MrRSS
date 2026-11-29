@@ -112,6 +112,18 @@ describe('useContentTranslation', () => {
       expect(hyperlinks[0].href).toBe('https://example.com');
       expect(hyperlinks[1].href).toBe('https://test.com');
     });
+
+    it('keeps code inside a translated link and treats the translated label as text', () => {
+      container.innerHTML =
+        '<p>Read <a href="https://example.com"><code>setup()</code> now</a></p>';
+      const { text, preservedElements, hyperlinks } = extractTextWithPlaceholders(
+        container.querySelector('p')!
+      );
+      expect(text).toContain('⟪0⟦0⟧ now0⟫');
+      expect(
+        restorePreservedElements('阅读 ⟪0⟦0⟧ <example>0⟫', preservedElements, hyperlinks)
+      ).toContain('<a href="https://example.com"><code>setup()</code> &lt;example&gt;</a>');
+    });
   });
 
   describe('restorePreservedElements', () => {

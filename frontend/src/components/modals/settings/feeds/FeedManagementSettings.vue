@@ -247,10 +247,11 @@ onUnmounted(() =>
 </script>
 
 <template>
-  <SettingGroup :icon="PhRss" :title="t('modal.feed.manageFeeds')">
+  <SettingGroup data-setting-id="modal.feed.manageFeeds" :icon="PhRss" :title="t('modal.feed.manageFeeds')">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap gap-2">
         <ButtonControl
+          data-setting-id="setting.feed.addFeed"
           :label="t('setting.feed.addFeed')"
           :icon="PhPlus"
           type="secondary"
@@ -258,6 +259,7 @@ onUnmounted(() =>
           @click="emit('add-feed')"
         />
         <ButtonControl
+          data-setting-id="common.action.deleteSelected"
           :label="t('common.action.deleteSelected')"
           :icon="PhTrash"
           :disabled="selectedFeeds.length === 0"
@@ -265,7 +267,7 @@ onUnmounted(() =>
           class="px-3 py-1.5"
           @click="handleBatchDelete"
         />
-        <BatchActionsDropdown
+        <BatchActionsDropdown data-setting-id="batchFeedActions"
           :disabled="selectedFeeds.length === 0"
           @move="handleBatchMove"
           @add-tags="handleBatchAddTags"
@@ -274,6 +276,7 @@ onUnmounted(() =>
         />
       </div>
       <ButtonControl
+        data-setting-id="modal.tag.manageTags"
         :label="t('modal.tag.manageTags')"
         :icon="PhTag"
         type="secondary"

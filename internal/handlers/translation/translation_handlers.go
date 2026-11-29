@@ -141,17 +141,12 @@ func HandleTranslateArticle(h *core.Handler, w http.ResponseWriter, r *http.Requ
 			}
 
 			// Use markdown-preserving translation for better list structure
-			translatedTitle, translateErr = translation.TranslateMarkdownPreservingStructureContext(r.Context(), req.Title, h.Translator, req.TargetLang)
+			translatedTitle, translateErr = translation.TranslateMarkdownPreservingStructureContext(ai.WithUsageTracking(r.Context(), h.AITracker), req.Title, h.Translator, req.TargetLang)
 
 			// If AI fails, fallback to Google Translate
 			if translateErr != nil && r.Context().Err() == nil && !translation.IsRateLimited(translateErr) {
 				googleTranslator := translation.NewGoogleFreeTranslatorWithDB(h.DB)
 				translatedTitle, translateErr = translation.TranslateMarkdownPreservingStructureContext(r.Context(), req.Title, googleTranslator, req.TargetLang)
-			}
-
-			// Track AI usage only on success (whether AI or fallback)
-			if translateErr == nil {
-				h.AITracker.TrackTranslation(req.Title, translatedTitle)
 			}
 		}
 	} else {
@@ -247,15 +242,22 @@ func HandleTranslateText(h *core.Handler, w http.ResponseWriter, r *http.Request
 	}
 
 	var req struct {
-		Text       string `json:"text"`
-		TargetLang string `json:"target_language"`
-		Force      bool   `json:"force"`
-		CacheOnly  bool   `json:"cache_only"`
+		Text       string                   `json:"text"`
+		TargetLang string                   `json:"target_language"`
+		Force      bool                     `json:"force"`
+		CacheOnly  bool                     `json:"cache_only"`
+		Segments   []string                 `json:"segments,omitempty"`
+		Article    translation.BatchContext `json:"article_context,omitempty"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20)).Decode(&req); err != nil {
 		log.Printf("Error decoding translation request: %v", err)
 		response.Error(w, err, http.StatusBadRequest)
+		return
+	}
+
+	if req.Segments != nil {
+		handleTranslateBatch(h, w, r, req.Article, req.Segments, req.TargetLang, req.Force, req.CacheOnly)
 		return
 	}
 
@@ -324,7 +326,7 @@ func HandleTranslateText(h *core.Handler, w http.ResponseWriter, r *http.Request
 			}
 
 			// Use markdown-preserving translation for better list structure
-			translatedText, err = translation.TranslateMarkdownPreservingStructureContext(r.Context(), req.Text, h.Translator, req.TargetLang)
+			translatedText, err = translation.TranslateMarkdownPreservingStructureContext(ai.WithUsageTracking(r.Context(), h.AITracker), req.Text, h.Translator, req.TargetLang)
 
 			// If AI fails, fallback to Google Translate
 			if err != nil && r.Context().Err() == nil && !translation.IsRateLimited(err) {
@@ -332,11 +334,6 @@ func HandleTranslateText(h *core.Handler, w http.ResponseWriter, r *http.Request
 				log.Printf("AI translation failed code=%s status=%d; using Google Translate fallback", publicErr.Code, publicErr.HTTPStatus)
 				googleTranslator := translation.NewGoogleFreeTranslatorWithDB(h.DB)
 				translatedText, err = translation.TranslateMarkdownPreservingStructureContext(r.Context(), req.Text, googleTranslator, req.TargetLang)
-			}
-
-			// Track AI usage only on success (whether AI or fallback)
-			if err == nil {
-				h.AITracker.TrackTranslation(req.Text, translatedText)
 			}
 		}
 	} else {
@@ -380,7 +377,7 @@ func HandleTranslateText(h *core.Handler, w http.ResponseWriter, r *http.Request
 // @Produce      json
 // @Success      200  {object}  map[string]bool  "Success status"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /ai/usage/reset [post]
+// @Router       /ai-usage/reset [post]
 func HandleResetAIUsage(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.Error(w, nil, http.StatusMethodNotAllowed)
@@ -398,12 +395,12 @@ func HandleResetAIUsage(h *core.Handler, w http.ResponseWriter, r *http.Request)
 
 // HandleGetAIUsage returns the current AI usage statistics.
 // @Summary      Get AI usage statistics
-// @Description  Get current AI usage (tokens used, limit, and whether limit is reached)
+// @Description  Get tracked AI tokens, the configured limit, and whether it has been reached. Uses provider counts when available.
 // @Tags         translation
 // @Accept       json
 // @Produce      json
 // @Success      200  {object}  map[string]interface{}  "AI usage stats (usage, limit, limit_reached)"
-// @Router       /ai/usage [get]
+// @Router       /ai-usage [get]
 func HandleGetAIUsage(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		response.Error(w, nil, http.StatusMethodNotAllowed)

@@ -15,16 +15,18 @@ function handleDiscoverAll() {
 </script>
 
 <template>
-  <SettingGroup :icon="PhBinoculars" :title="t('modal.feed.feedDiscovery')">
+  <SettingGroup data-setting-id="modal.feed.feedDiscovery" :icon="PhBinoculars" :title="t('modal.feed.feedDiscovery')">
     <TipBox type="info" :title="t('modal.discovery.discoveryLongRunningWarning')" />
 
     <!-- Discover All Feeds -->
     <SettingItem
+      data-setting-id="modal.discovery.discoverAllFeeds"
       :icon="PhBinoculars"
       :title="t('modal.discovery.discoverAllFeeds')"
       :description="t('modal.discovery.discoverAllFeedsDesc')"
     >
       <ButtonControl
+        data-setting-id="modal.discovery.startDiscovery"
         :label="t('modal.discovery.startDiscovery')"
         :icon="PhPlay"
         type="secondary"

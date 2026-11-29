@@ -140,10 +140,10 @@ function getTestError(profileId: number): string {
 </script>
 
 <template>
-  <SettingGroup :icon="PhRobot" :title="t('setting.ai.aiProfiles')">
+  <SettingGroup data-setting-id="setting.ai.aiProfiles" :icon="PhRobot" :title="t('setting.ai.aiProfiles')">
     <!-- Action Buttons -->
     <div class="flex flex-wrap items-center gap-2">
-      <button type="button" class="btn-secondary" @click="openAddModal">
+      <button data-setting-id="setting.ai.addProfile" type="button" class="btn-secondary" @click="openAddModal">
         <PhPlus :size="16" />
         {{ t('setting.ai.addProfile') }}
       </button>
@@ -151,6 +151,7 @@ function getTestError(profileId: number): string {
       <button
         type="button"
         class="btn-secondary"
+        data-setting-id="setting.ai.testAllProfiles"
         :disabled="isTestingAll || profiles.length === 0"
         @click="handleTestAllProfiles"
       >

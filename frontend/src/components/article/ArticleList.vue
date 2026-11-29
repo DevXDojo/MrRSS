@@ -147,6 +147,8 @@ const { activeFilters, resetFilterState, fetchFilteredArticles, loadMoreFiltered
 // AI Search state
 const aiSearchResults = ref<Article[]>([]);
 const isAISearchActive = ref(false);
+const isLocalSearch = ref(false);
+const resultGroupBy = computed(() => (isLocalSearch.value ? 'none' : store.articleGroupBy));
 
 // AI Search enabled from settings
 const isAISearchEnabled = computed(() => settings.value.ai_search_enabled);
@@ -165,12 +167,15 @@ const filteredArticles = computed(() => {
 
   // If AI search is active, use AI search results
   if (isAISearchActive.value) {
-    let articles = [...aiSearchResults.value].sort((left, right) => {
-      const delta = new Date(left.published_at).getTime() - new Date(right.published_at).getTime();
-      return store.articleSortOrder === 'oldest'
-        ? delta || left.id - right.id
-        : -delta || right.id - left.id;
-    });
+    let articles = [...aiSearchResults.value];
+    if (!isLocalSearch.value) {
+      articles.sort((left, right) => {
+        const delta = new Date(left.published_at).getTime() - new Date(right.published_at).getTime();
+        return store.articleSortOrder === 'oldest'
+          ? delta || left.id - right.id
+          : -delta || right.id - left.id;
+      });
+    }
     if (applyUnreadFilter.value) {
       articles = articles.filter(
         (article) =>
@@ -204,9 +209,10 @@ const filteredArticles = computed(() => {
 });
 
 // AI Search handlers
-function handleAISearchResults(articles: Article[]) {
+function handleAISearchResults(articles: Article[], local = false) {
   temporarilyKeepArticles.value.clear();
   aiSearchResults.value = articles;
+  isLocalSearch.value = local;
   isAISearchActive.value = true;
   store.setArticleNavigationContext(articles);
 }
@@ -215,6 +221,7 @@ function handleAISearchClear() {
   temporarilyKeepArticles.value.clear();
   aiSearchResults.value = [];
   isAISearchActive.value = false;
+  isLocalSearch.value = false;
   store.setArticleNavigationContext(null);
   if (
     store.currentArticleId !== null &&
@@ -321,7 +328,9 @@ async function preserveRelativeReadPosition(
 }
 
 const visibleArticles = computed(() =>
-  orderGroupedArticles(filteredArticles.value, store.articleGroupBy, store.articleSortOrder)
+  isLocalSearch.value
+    ? filteredArticles.value
+    : orderGroupedArticles(filteredArticles.value, store.articleGroupBy, store.articleSortOrder)
 );
 const selectedArticleCount = computed(() => selectedArticleIds.value.size);
 const allVisibleArticlesSelected = computed(
@@ -412,12 +421,12 @@ const {
   // Grid row boundaries and grouped/table headers need layout-specific
   // virtualization. Preserve those layouts until that support is available.
   enabled: computed(
-    () => !isCardMode.value && !isTableMode.value && store.articleGroupBy === 'none'
+    () => !isCardMode.value && !isTableMode.value && resultGroupBy.value === 'none'
   ),
   layoutKey: layoutMode,
 });
 const groupStarts = computed(() =>
-  articleGroupStarts(displayedArticles.value, store.articleGroupBy)
+  articleGroupStarts(displayedArticles.value, resultGroupBy.value)
 );
 
 const resettingListScroll = useArticleListScrollReset(
@@ -1565,7 +1574,7 @@ async function reloadArticleOrder(): Promise<void> {
     <TranslationQueueStatus v-if="translationSettings.enabled" class="px-3 py-2" />
 
     <AISearchBar
-      v-if="isAISearchEnabled"
+      :cloud-enabled="isAISearchEnabled"
       @search="handleAISearchResults"
       @clear="handleAISearchClear"
     />
@@ -1863,6 +1872,7 @@ async function reloadArticleOrder(): Promise<void> {
     @toggle-read-later="cardModalToggleReadLater"
     @retry-load-content="cardModalRetryLoadContent"
     @reload-content="cardModalReloadContent"
+    @related="openCardModal"
   />
 
   <!-- Filter Modal - Teleported to body to avoid positioning constraints -->
@@ -1870,6 +1880,7 @@ async function reloadArticleOrder(): Promise<void> {
     <ReadingReportModal
       v-if="reportArticles"
       :articles="reportArticles"
+      :initial-selection="[...selectedArticleIds]"
       @close="reportArticles = null"
     />
     <ArticleFilterModal

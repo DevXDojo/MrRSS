@@ -131,8 +131,9 @@ async function clearTranslationCache() {
 </script>
 
 <template>
-  <SettingGroup :icon="PhGlobe" :title="t('setting.content.translation')">
+  <SettingGroup data-setting-id="setting.content.translation" :icon="PhGlobe" :title="t('setting.content.translation')">
     <SettingWithToggle
+      data-setting-id="setting.content.enableTranslation"
       :icon="PhTranslate"
       :title="t('setting.content.enableTranslation')"
       :description="t('setting.content.enableTranslationDesc')"
@@ -142,6 +143,7 @@ async function clearTranslationCache() {
 
     <NestedSettingsContainer v-if="settings.translation_enabled">
       <SubSettingItem
+        data-setting-id="setting.content.translationTriggerMode"
         :icon="PhTranslate"
         :title="t('setting.content.translationTriggerMode')"
         :description="t('setting.content.translationTriggerModeDesc')"
@@ -156,6 +158,7 @@ async function clearTranslationCache() {
         />
       </SubSettingItem>
       <SubSettingItem
+        data-setting-id="setting.content.translationKeepOriginalTitles"
         :icon="PhTranslate"
         :title="t('setting.content.translationKeepOriginalTitles')"
         :description="t('setting.content.translationKeepOriginalTitlesDesc')"
@@ -166,6 +169,7 @@ async function clearTranslationCache() {
         />
       </SubSettingItem>
       <SubSettingItem
+        data-setting-id="setting.content.translationOnlyMode"
         :icon="PhTranslate"
         :title="t('setting.content.translationOnlyMode')"
         :description="t('setting.content.translationOnlyModeDesc')"
@@ -177,6 +181,7 @@ async function clearTranslationCache() {
       </SubSettingItem>
 
       <SubSettingItem
+        data-setting-id="setting.content.translationProvider"
         :icon="PhPackage"
         :title="t('setting.content.translationProvider')"
         :description="t('setting.content.translationProviderDesc')"
@@ -208,6 +213,7 @@ async function clearTranslationCache() {
 
       <!-- Google Translate Endpoint -->
       <SubSettingItem
+        data-setting-id="setting.content.googleTranslateEndpoint"
         v-if="settings.translation_provider === 'google'"
         :icon="PhLink"
         :title="t('setting.content.googleTranslateEndpoint')"
@@ -232,6 +238,7 @@ async function clearTranslationCache() {
 
       <!-- DeepL API Key -->
       <SubSettingItem
+        data-setting-id="setting.content.deeplApiKey"
         v-if="settings.translation_provider === 'deepl'"
         :icon="PhKey"
         :title="t('setting.content.deeplApiKey')"
@@ -254,6 +261,7 @@ async function clearTranslationCache() {
 
       <!-- DeepL Custom Endpoint (deeplx) -->
       <SubSettingItem
+        data-setting-id="setting.content.deeplEndpoint"
         v-if="settings.translation_provider === 'deepl'"
         :icon="PhLink"
         :title="t('setting.content.deeplEndpoint')"
@@ -271,6 +279,7 @@ async function clearTranslationCache() {
       <!-- Baidu Translate Settings -->
       <template v-if="settings.translation_provider === 'baidu'">
         <SubSettingItem
+          data-setting-id="setting.content.baiduAppId"
           :icon="PhKey"
           :title="t('setting.content.baiduAppId')"
           :description="t('setting.content.baiduAppIdDesc')"
@@ -287,6 +296,7 @@ async function clearTranslationCache() {
         </SubSettingItem>
 
         <SubSettingItem
+          data-setting-id="setting.content.baiduSecretKey"
           :icon="PhKey"
           :title="t('setting.content.baiduSecretKey')"
           :description="t('setting.content.baiduSecretKeyDesc')"
@@ -306,6 +316,7 @@ async function clearTranslationCache() {
       <!-- Microsoft Translate Settings -->
       <template v-if="settings.translation_provider === 'microsoft'">
         <SubSettingItem
+          data-setting-id="setting.content.microsoftApiKey"
           :icon="PhKey"
           :title="t('setting.content.microsoftApiKey')"
           :description="t('setting.content.microsoftApiKeyDesc')"
@@ -324,6 +335,7 @@ async function clearTranslationCache() {
         </SubSettingItem>
 
         <SubSettingItem
+          data-setting-id="setting.content.microsoftRegion"
           :icon="PhLink"
           :title="t('setting.content.microsoftRegion')"
           :description="t('setting.content.microsoftRegionDesc')"
@@ -338,6 +350,7 @@ async function clearTranslationCache() {
         </SubSettingItem>
 
         <SubSettingItem
+          data-setting-id="setting.content.microsoftEndpoint"
           :icon="PhLink"
           :title="t('setting.content.microsoftEndpoint')"
           :description="t('setting.content.microsoftEndpointDesc')"
@@ -355,6 +368,7 @@ async function clearTranslationCache() {
       <!-- Tencent Translate Settings -->
       <template v-if="settings.translation_provider === 'tencent'">
         <SubSettingItem
+          data-setting-id="setting.content.tencentSecretId"
           :icon="PhKey"
           :title="t('setting.content.tencentSecretId')"
           :description="t('setting.content.tencentSecretIdDesc')"
@@ -373,6 +387,7 @@ async function clearTranslationCache() {
         </SubSettingItem>
 
         <SubSettingItem
+          data-setting-id="setting.content.tencentSecretKey"
           :icon="PhKey"
           :title="t('setting.content.tencentSecretKey')"
           :description="t('setting.content.tencentSecretKeyDesc')"
@@ -391,6 +406,7 @@ async function clearTranslationCache() {
         </SubSettingItem>
 
         <SubSettingItem
+          data-setting-id="setting.content.tencentRegion"
           :icon="PhGlobe"
           :title="t('setting.content.tencentRegion')"
           :description="t('setting.content.tencentRegionDesc')"
@@ -420,6 +436,7 @@ async function clearTranslationCache() {
       <template v-if="settings.translation_provider === 'ai'">
         <!-- AI Profile Selection -->
         <SubSettingItem
+          data-setting-id="translationProfile"
           :icon="PhRobot"
           :title="t('setting.ai.selectProfile')"
           :description="t('setting.ai.selectProfileForTranslation')"
@@ -430,7 +447,7 @@ async function clearTranslationCache() {
           />
         </SubSettingItem>
 
-        <div class="sub-setting-item-col">
+        <div data-setting-id="setting.content.aiTranslationPrompt" class="sub-setting-item-col">
           <div class="flex items-center sm:items-start gap-2 sm:gap-3 min-w-0">
             <PhRobot :size="20" class="text-text-secondary mt-0.5 shrink-0 sm:w-6 sm:h-6" />
             <div class="flex-1 min-w-0">
@@ -454,7 +471,7 @@ async function clearTranslationCache() {
       <!-- Custom Translation Provider -->
       <template v-if="settings.translation_provider === 'custom'">
         <!-- Template Selection -->
-        <div class="sub-setting-item">
+        <div data-setting-id="setting.translation.custom.template" class="sub-setting-item">
           <div class="flex items-center sm:items-start justify-between gap-2 sm:gap-4 w-full">
             <div class="flex-1 flex items-center sm:items-start gap-2 sm:gap-3 min-w-0">
               <PhList :size="20" class="text-text-secondary mt-0.5 shrink-0 sm:w-6 sm:h-6" />
@@ -495,6 +512,7 @@ async function clearTranslationCache() {
 
         <!-- Custom Translation Endpoint -->
         <SubSettingItem
+          data-setting-id="setting.translation.custom.endpoint"
           :icon="PhLink"
           :title="t('setting.translation.custom.endpoint')"
           :description="t('setting.translation.custom.endpointDesc')"
@@ -515,6 +533,7 @@ async function clearTranslationCache() {
 
         <!-- Custom Translation Method -->
         <SubSettingItem
+          data-setting-id="setting.translation.custom.method"
           :icon="PhCode"
           :title="t('setting.translation.custom.method')"
           :description="t('setting.translation.custom.methodDesc')"
@@ -531,7 +550,7 @@ async function clearTranslationCache() {
         </SubSettingItem>
 
         <!-- Custom Translation Headers -->
-        <div class="sub-setting-item-col">
+        <div data-setting-id="setting.translation.custom.headers" class="sub-setting-item-col">
           <div class="flex items-center gap-2 sm:gap-3">
             <PhSliders :size="20" class="text-text-secondary shrink-0 sm:w-6 sm:h-6" />
             <div class="flex-1 min-w-0">
@@ -557,6 +576,7 @@ async function clearTranslationCache() {
 
         <!-- Custom Translation Body Template -->
         <div
+          data-setting-id="setting.translation.custom.bodyTemplate"
           v-if="(settings.custom_translation_method || 'POST') === 'POST'"
           class="sub-setting-item-col"
         >
@@ -587,6 +607,7 @@ async function clearTranslationCache() {
 
         <!-- Custom Translation Response Path -->
         <SubSettingItem
+          data-setting-id="setting.translation.custom.responsePath"
           :icon="PhCode"
           :title="t('setting.translation.custom.responsePath')"
           :description="t('setting.translation.custom.responsePathDesc')"
@@ -606,7 +627,7 @@ async function clearTranslationCache() {
         </SubSettingItem>
 
         <!-- Custom Translation Language Mapping -->
-        <div class="sub-setting-item-col">
+        <div data-setting-id="setting.translation.custom.langMapping" class="sub-setting-item-col">
           <div class="flex items-center gap-2 sm:gap-3">
             <PhGlobe :size="20" class="text-text-secondary shrink-0 sm:w-6 sm:h-6" />
             <div class="flex-1 min-w-0">
@@ -633,6 +654,7 @@ async function clearTranslationCache() {
 
         <!-- Custom Translation Timeout -->
         <SubSettingItem
+          data-setting-id="setting.translation.custom.timeout"
           :icon="PhTimer"
           :title="t('setting.translation.custom.timeout')"
           :description="t('setting.translation.custom.timeoutDesc')"
@@ -649,6 +671,7 @@ async function clearTranslationCache() {
       </template>
 
       <SubSettingItem
+        data-setting-id="setting.content.targetLanguage"
         :icon="PhGlobe"
         :title="t('setting.content.targetLanguage')"
         :description="t('setting.content.targetLanguageDesc')"
@@ -672,6 +695,7 @@ async function clearTranslationCache() {
 
       <!-- Cache Management -->
       <SubSettingItem
+        data-setting-id="setting.content.clearTranslationCache"
         :icon="PhTrash"
         :title="t('setting.content.clearTranslationCache')"
         :description="t('setting.content.clearTranslationCacheDesc')"

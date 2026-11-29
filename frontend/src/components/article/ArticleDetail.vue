@@ -22,6 +22,7 @@ const {
   hasPreviousArticle,
   hasNextArticle,
   close,
+  openRelatedArticle,
   toggleRead,
   toggleFavorite,
   toggleReadLater,
@@ -150,6 +151,7 @@ onBeforeUnmount(() => {
         :translation-only-override="translationOnlyOverride"
         :show-content="showContent"
         @retry-load-content="handleRetryLoadContent"
+        @related="openRelatedArticle"
         @previous="goToPreviousArticle"
         @next="goToNextArticle"
       />

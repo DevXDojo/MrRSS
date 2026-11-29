@@ -19,18 +19,24 @@ export function useReadingReport() {
     generating.value = false;
   }
 
-  async function preview(articleIDs: number[]) {
+  async function preview(articleIDs: number[], focus = '') {
     previewController?.abort();
-    const controller = new AbortController();
-    previewController = controller;
+    previewController = null;
+    cancel();
     sources.value = [];
     error.value = '';
+    if (!articleIDs.length) {
+      previewing.value = false;
+      return;
+    }
+    const controller = new AbortController();
+    previewController = controller;
     previewing.value = true;
     try {
       const response = await fetch('/api/ai/reading-report/preview', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ article_ids: articleIDs }),
+        body: JSON.stringify({ article_ids: articleIDs, focus }),
         signal: controller.signal,
       });
       if (!response.ok) throw new Error((await readAIError(response)).message);

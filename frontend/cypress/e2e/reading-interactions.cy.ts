@@ -175,18 +175,20 @@ describe('Reading interactions', () => {
     }).as('reportPreview');
     cy.intercept('POST', '/api/ai/reading-report', (req) => {
       expect(req.body.focus).to.equal('Practical implications');
-      req.reply({ sources, model: 'fixture', report: { overview: 'A useful overview', topics: [{ title: 'Main topic', summary: '<img src=x onerror=alert(1)> is displayed as text', source_ids: [1] }], reading_order: [{ source_id: 1, reason: 'Contains primary evidence' }], caveats: ['Only an excerpt was available'] } });
+      req.reply({ sources, model: 'fixture', report: { overview: 'A useful overview', topics: [{ title: 'Main topic', summary: '<img src=x onerror=alert(1)> is displayed as text', source_ids: [1], citations: [{ source_id: 1, passage_id: 3, quote: 'Article evidence' }] }], reading_order: [{ source_id: 1, reason: 'Contains primary evidence' }], caveats: ['Only an excerpt was available'] } });
     }).as('readingReport');
     cy.get('button[title="More"]').click();
     cy.contains('button', 'AI reading report').click();
     cy.wait('@reportPreview');
     cy.get('[data-testid="reading-report"]').should('contain', 'RSS excerpt').and('contain', 'Partial text');
     cy.get('[data-testid="report-focus"]').type('Practical implications');
+    cy.wait('@reportPreview').its('request.body.focus').should('equal', 'Practical implications');
     cy.contains('button', 'Generate report').click();
     cy.wait('@readingReport');
     cy.get('[data-testid="report-result"]').should('contain', 'A useful overview').and('contain', 'Contains primary evidence');
     cy.get('[data-testid="report-result"] img').should('not.exist');
-    cy.contains('[data-testid="report-result"] button', '[1]').first().click();
+    cy.contains('[data-testid="report-result"] blockquote', 'Article evidence').should('be.visible');
+    cy.contains('[data-testid="report-result"] button', '[1.3]').click();
     cy.wait('@openBrowser').its('request.body.url').should('equal', article.url);
   });
 
@@ -476,12 +478,12 @@ describe('Reading interactions', () => {
     }
     cy.get('.chat-panel').invoke('css', 'height', '600px');
     cy.get('[data-article-id="1"]').click();
-    cy.wait('@contextContent');
+    cy.get('.prose-content').should('contain', 'First article body');
     cy.get('input[placeholder="Type a message..."]')
       .should('be.enabled')
       .and('have.value', 'Draft for first article');
     cy.get('[data-article-id="2"]').click();
-    cy.wait('@contextContent');
+    cy.get('.prose-content').should('contain', 'Second article body');
     cy.get('[data-testid="chat-new-context"]').click();
     cy.get('@newContext.all').should('have.length', 0);
     cy.get('[data-testid="chat-context-article"]')
@@ -511,13 +513,14 @@ describe('Reading interactions', () => {
         req.reply({ translated_text: '翻译后的标题', skipped: false });
       } else {
         paragraphCalls++;
-        expect(req.body.text).to.contain('First paragraph');
-        expect(req.body.text).not.to.contain('Second paragraph');
+        expect(req.body.segments).to.have.length(1);
+        expect(req.body.segments[0]).to.contain('First paragraph');
+        expect(req.body.segments[0]).not.to.contain('Second paragraph');
         req.alias = 'paragraphTranslation';
         req.reply(
           paragraphCalls === 1
             ? { statusCode: 500, body: { error: 'temporary failure' } }
-            : { translated_text: '第一段已翻译', skipped: false }
+            : { segments: [{ translated_text: '第一段已翻译' }] }
         );
       }
     });

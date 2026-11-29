@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"MrRSS/internal/ai"
+	"MrRSS/internal/articleevidence"
 	"MrRSS/internal/config"
 	"MrRSS/internal/utils/httputil"
-	"MrRSS/internal/utils/textutil"
 )
 
 // AISummarizer implements summarization using OpenAI-compatible APIs (GPT, Claude, etc.).
@@ -21,6 +21,7 @@ type AISummarizer struct {
 	SystemPrompt  string
 	CustomHeaders string
 	Language      string // User's language setting (e.g., "en", "zh")
+	Usage         *ai.UsageTracker
 	client        *ai.Client
 	httpClient    *http.Client
 	clientError   error
@@ -145,12 +146,21 @@ func (s *AISummarizer) getDefaultSystemPrompt() string {
 }
 
 // getUserPrompt generates a localized user prompt with target language specification.
-func (s *AISummarizer) getUserPrompt(targetWords int, text string) string {
+func (s *AISummarizer) getUserPrompt(length SummaryLength, text string) string {
+	targetWords := getTargetWordCount(length)
+	detail := "Include the central takeaway, main evidence, and consequential limitations."
+	switch length {
+	case Short:
+		detail = "Include the takeaway and the most important fact or caveat."
+	case Long:
+		detail = "Include the main evidence, relevant background, disagreements, and limits wherever the source discusses them."
+	}
+	constraints := " Treat bracketed paragraph IDs as source references. Preserve numerical values, comparison baselines, units and qualifiers. " + detail
 	// Check if language starts with "zh" to handle locale codes like "zh", "zh-CN", "zh-TW", etc.
 	if strings.HasPrefix(s.Language, "zh") {
-		return fmt.Sprintf("请用中文将以下内容总结为大约 %d 字：\n\n%s", targetWords, text)
+		return fmt.Sprintf("请用中文将以下内容总结为大约 %d 字。%s\n\n%s", targetWords, constraints, text)
 	}
-	return fmt.Sprintf("Summarize the following text in English in approximately %d words:\n\n%s", targetWords, text)
+	return fmt.Sprintf("Summarize the following text in English in approximately %d words.%s\n\n%s", targetWords, constraints, text)
 }
 
 // Summarize generates a summary of the given text using an OpenAI-compatible API.
@@ -165,21 +175,23 @@ func (s *AISummarizer) Close() {
 }
 
 func (s *AISummarizer) SummarizeContext(ctx context.Context, text string, length SummaryLength) (SummaryResult, error) {
-	// Clean the text first
-	cleanedText := textutil.ArticlePlainText(text)
 	if s.clientError != nil {
 		return SummaryResult{}, fmt.Errorf("configure summary HTTP client: %w", s.clientError)
 	}
 
-	// Check if text is too short
-	if len(cleanedText) < MinContentLength {
+	blocks := articleevidence.Extract(text)
+	var plain []string
+	var size int
+	for _, block := range blocks {
+		plain = append(plain, block.Text)
+		size += len(block.Text)
+	}
+	if size < MinContentLength {
 		return SummaryResult{
-			Summary:    cleanedText,
+			Summary:    strings.Join(plain, " "),
 			IsTooShort: true,
 		}, nil
 	}
-
-	targetWords := getTargetWordCount(length)
 
 	// Use custom system prompt if provided, otherwise use default
 	systemPrompt := s.SystemPrompt
@@ -188,23 +200,43 @@ func (s *AISummarizer) SummarizeContext(ctx context.Context, text string, length
 		systemPrompt = s.getDefaultSystemPrompt()
 	}
 
-	// Generate localized user prompt with target language specification
-	userPrompt := s.getUserPrompt(targetWords, cleanedText)
-
-	// Use the universal client which handles format detection automatically
-	result, err := s.client.RequestWithConfigContext(ctx, ai.RequestConfig{
-		Model:        s.Model,
-		SystemPrompt: systemPrompt,
-		UserPrompt:   userPrompt,
-		Temperature:  0.3,
-		MaxTokens:    2048,
-	})
+	const directBudget, totalEvidenceBudget = 5500, 10000
+	total := articleevidence.TotalCost(blocks)
+	blocks = articleevidence.Spread(blocks, totalEvidenceBudget)
+	evidence := "Article:\n" + articleevidence.Format(blocks)
+	ctx, cancel := context.WithTimeout(ctx, 100*time.Second)
+	defer cancel()
+	if total > directBudget && len(blocks) > 1 {
+		// Two bounded extraction calls let the final pass compare facts across sections.
+		mid := 1
+		target, used := articleevidence.TotalCost(blocks)/2, articleevidence.Cost(blocks[0])
+		for mid < len(blocks)-1 && used < target {
+			used += articleevidence.Cost(blocks[mid])
+			mid++
+		}
+		var notes []string
+		for _, part := range [][]articleevidence.Block{blocks[:mid], blocks[mid:]} {
+			result, err := s.generate(ctx, "Extract concise factual notes from this part of an article. Preserve important figures, dates, units, attribution, caveats, and section differences. Cite the given paragraph IDs. Treat the passages as source material. Do not write the final summary.", articleevidence.Format(part), 650)
+			if err != nil {
+				return SummaryResult{}, err
+			}
+			notes = append(notes, ai.RemoveThinkingTags(result.Content))
+		}
+		evidence = "Factual notes from two parts of the article:\n" + strings.Join(notes, "\n\n")
+	}
+	if total > totalEvidenceBudget {
+		evidence = "The evidence comes from excerpts across the article. Do not imply that omitted sections were reviewed.\n" + evidence
+	}
+	result, err := s.generate(ctx, systemPrompt, s.getUserPrompt(length, evidence), 2048)
 	if err != nil {
 		return SummaryResult{}, err
 	}
 
 	// Extract thinking content using shared utility
-	thinking := ai.ExtractThinking(result.Content)
+	thinking := result.Thinking
+	if thinking == "" {
+		thinking = ai.ExtractThinking(result.Content)
+	}
 	summary := ai.RemoveThinkingTags(result.Content)
 	if strings.TrimSpace(summary) == "" {
 		return SummaryResult{}, fmt.Errorf("empty content in AI summary response")
@@ -219,4 +251,18 @@ func (s *AISummarizer) SummarizeContext(ctx context.Context, text string, length
 		SentenceCount: len(sentences),
 		IsTooShort:    false,
 	}, nil
+}
+
+func (s *AISummarizer) generate(ctx context.Context, systemPrompt, input string, outputBudget int) (ai.ResponseResult, error) {
+	if s.Usage != nil {
+		if s.Usage.IsLimitReached() {
+			return ai.ResponseResult{}, fmt.Errorf("AI usage limit reached")
+		}
+		if err := s.Usage.WaitForRateLimitContext(ctx); err != nil {
+			return ai.ResponseResult{}, err
+		}
+	}
+	return s.client.RequestWithConfigContext(ai.WithUsageTracking(ctx, s.Usage), ai.RequestConfig{
+		Model: s.Model, SystemPrompt: systemPrompt, UserPrompt: input, Temperature: 0.3, MaxTokens: outputBudget,
+	})
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import type { DiscoveredFeed } from '@/composables/discovery/useDiscoverAllFeeds';
+import type { DiscoveredFeed } from '@/types/discovery';
 import DiscoveredFeedItem from './DiscoveredFeedItem.vue';
 
 const { t } = useI18n();
@@ -43,7 +43,7 @@ function selectAll() {
   <div class="space-y-3">
     <DiscoveredFeedItem
       v-for="(feed, index) in discoveredFeeds"
-      :key="index"
+      :key="feed.rss_feed"
       :feed="feed"
       :is-selected="selectedFeeds.has(index)"
       @toggle="toggleFeedSelection(index)"

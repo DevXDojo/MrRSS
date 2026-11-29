@@ -47,11 +47,12 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
 <template>
   <!-- Proxy Settings -->
-  <SettingGroup :icon="PhWall" :title="t('setting.network.proxySettings')">
+  <SettingGroup data-setting-id="setting.network.proxySettings" :icon="PhWall" :title="t('setting.network.proxySettings')">
     <TipBox type="tip" :title="t('setting.network.systemProxyInfo')" />
 
     <!-- Enable Proxy Toggle -->
     <SettingWithToggle
+      data-setting-id="setting.network.enableProxy"
       :icon="PhGlobe"
       :title="t('setting.network.enableProxy')"
       :description="t('setting.network.enableProxyDesc')"
@@ -63,6 +64,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
     <NestedSettingsContainer v-if="props.settings.proxy_enabled">
       <!-- Proxy Type -->
       <SubSettingItem
+        data-setting-id="setting.network.proxyType"
         :icon="PhPlug"
         :title="t('setting.network.proxyType')"
         :description="t('setting.network.proxyTypeDesc')"
@@ -81,6 +83,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
       <!-- Proxy Host -->
       <SubSettingItem
+        data-setting-id="setting.network.proxyHost"
         :icon="PhLink"
         :title="t('setting.network.proxyHost')"
         :description="t('setting.network.proxyHostDesc')"
@@ -97,6 +100,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
       <!-- Proxy Port -->
       <SubSettingItem
+        data-setting-id="setting.network.proxyPort"
         :icon="PhUsb"
         :title="t('setting.network.proxyPort')"
         :description="t('setting.network.proxyPortDesc')"
@@ -114,6 +118,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
       <!-- Proxy Username -->
       <SubSettingItem
+        data-setting-id="setting.network.proxyUsername"
         :icon="PhUser"
         :title="t('setting.network.proxyUsername')"
         :description="t('setting.network.proxyUsernameDesc')"
@@ -128,6 +133,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
       <!-- Proxy Password -->
       <SubSettingItem
+        data-setting-id="setting.network.proxyPassword"
         :icon="PhKey"
         :title="t('setting.network.proxyPassword')"
         :description="t('setting.network.proxyPasswordDesc')"
@@ -144,8 +150,9 @@ function updateSetting(key: keyof SettingsData, value: any) {
   </SettingGroup>
 
   <!-- Retry Timeout Setting -->
-  <SettingGroup :icon="PhArrowClockwise" :title="t('modal.feed.refreshSettings')">
+  <SettingGroup data-setting-id="modal.feed.refreshSettings" :icon="PhArrowClockwise" :title="t('modal.feed.refreshSettings')">
     <SettingItem
+      data-setting-id="setting.feed.retryTimeout"
       :icon="PhTimer"
       :title="t('setting.feed.retryTimeout')"
       :description="t('setting.feed.retryTimeoutDesc')"

@@ -53,6 +53,13 @@
       "encrypted": false,
       "frontend_key": "theme"
     },
+    "theme_color": {
+      "type": "string",
+      "default": "blue",
+      "category": "general",
+      "encrypted": false,
+      "frontend_key": "theme_color"
+    },
     "default_view_mode": {
       "type": "string",
       "default": "rendered",

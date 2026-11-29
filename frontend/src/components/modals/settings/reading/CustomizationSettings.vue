@@ -127,9 +127,9 @@ const handleDeleteCSS = async () => {
 </script>
 
 <template>
-  <SettingGroup :icon="PhPalette" :title="t('setting.tab.customization')">
+  <SettingGroup data-setting-id="setting.tab.customization" :icon="PhPalette" :title="t('setting.tab.customization')">
     <!-- Custom CSS Setting -->
-    <SettingItem :icon="PhPalette" :title="t('setting.customization.css')">
+    <SettingItem data-setting-id="setting.customization.css" :icon="PhPalette" :title="t('setting.customization.css')">
       <template #description>
         <div class="text-xs text-text-secondary hidden sm:block">
           {{ t('setting.customization.cssDesc') }}

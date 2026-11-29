@@ -22,6 +22,7 @@ function updateSetting(key: keyof SettingsData, value: string | boolean) {
 <template>
   <div>
     <SettingWithToggle
+      data-setting-id="setting.plugins.siyuan.integration"
       :icon="SiYuanIcon"
       :title="t('setting.plugins.siyuan.integration')"
       :description="t('setting.plugins.siyuan.description')"
@@ -33,6 +34,7 @@ function updateSetting(key: keyof SettingsData, value: string | boolean) {
         <p>{{ t('setting.plugins.siyuan.instructions') }}</p>
       </TipBox>
       <SubSettingItem
+        data-setting-id="setting.plugins.siyuan.endpoint"
         :icon="PhGlobe"
         :title="t('setting.plugins.siyuan.endpoint')"
         :description="t('setting.plugins.siyuan.endpointDesc')"
@@ -46,7 +48,7 @@ function updateSetting(key: keyof SettingsData, value: string | boolean) {
           @update:model-value="updateSetting('siyuan_endpoint', $event)"
         />
       </SubSettingItem>
-      <SubSettingItem :icon="PhKey" :title="t('setting.plugins.siyuan.token')">
+      <SubSettingItem data-setting-id="setting.plugins.siyuan.token" :icon="PhKey" :title="t('setting.plugins.siyuan.token')">
         <InputControl
           :model-value="settings.siyuan_api_token"
           type="password"
@@ -55,6 +57,7 @@ function updateSetting(key: keyof SettingsData, value: string | boolean) {
         />
       </SubSettingItem>
       <SubSettingItem
+        data-setting-id="setting.plugins.siyuan.notebook"
         :icon="PhNotebook"
         :title="t('setting.plugins.siyuan.notebook')"
         :description="t('setting.plugins.siyuan.notebookDesc')"
@@ -67,6 +70,7 @@ function updateSetting(key: keyof SettingsData, value: string | boolean) {
         />
       </SubSettingItem>
       <SubSettingItem
+        data-setting-id="setting.plugins.siyuan.folder"
         :icon="PhFolder"
         :title="t('setting.plugins.siyuan.folder')"
         :description="t('setting.plugins.siyuan.folderDesc')"

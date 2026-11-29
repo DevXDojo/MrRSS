@@ -1,21 +1,10 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { PhCheck, PhGlobe, PhRss } from '@phosphor-icons/vue';
+import type { DiscoveredFeed } from '@/types/discovery';
 
 const { t } = useI18n();
-
-interface RecentArticle {
-  title: string;
-  date?: string;
-}
-
-interface DiscoveredFeed {
-  name: string;
-  homepage: string;
-  rss_feed: string;
-  icon_url?: string;
-  recent_articles?: Array<RecentArticle | string>;
-}
 
 interface Props {
   feed: DiscoveredFeed;
@@ -28,12 +17,7 @@ const emit = defineEmits<{
   toggle: [];
 }>();
 
-function handleImageError(event: Event): void {
-  const target = event.target as HTMLImageElement;
-  if (target) {
-    target.style.display = 'none';
-  }
-}
+const iconFailed = ref(false);
 </script>
 
 <template>
@@ -66,12 +50,13 @@ function handleImageError(event: Event): void {
             class="shrink-0 w-10 h-10 rounded-lg overflow-hidden bg-bg-primary border border-border flex items-center justify-center"
           >
             <img
-              v-if="feed.icon_url"
+              v-if="feed.icon_url && !iconFailed"
               :src="feed.icon_url"
               class="w-full h-full object-cover"
               :alt="feed.name"
-              @error="handleImageError"
+              @error="iconFailed = true"
             />
+            <PhRss v-else :size="20" class="text-text-tertiary" aria-hidden="true" />
           </div>
           <div class="flex-1 min-w-0">
             <h3 class="font-semibold text-text-primary truncate text-base">{{ feed.name }}</h3>
@@ -84,6 +69,12 @@ function handleImageError(event: Event): void {
               <PhGlobe :size="14" />
               <span class="truncate">{{ feed.homepage }}</span>
             </a>
+            <p v-if="feed.matched_feed" class="mt-1 text-xs text-text-secondary">
+              {{ t('modal.discovery.similarToFeed', { feed: feed.matched_feed }) }}
+            </p>
+            <p v-if="feed.from_article" class="mt-1 text-xs text-text-secondary">
+              {{ t('modal.discovery.fromRecentArticles') }}
+            </p>
           </div>
         </div>
 

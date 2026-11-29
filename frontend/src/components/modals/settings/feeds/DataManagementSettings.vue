@@ -26,9 +26,10 @@ function handleCleanupDatabase() {
 </script>
 
 <template>
-  <SettingGroup :icon="PhHardDrives" :title="t('setting.database.dataManagement')">
+  <SettingGroup data-setting-id="setting.database.dataManagement" :icon="PhHardDrives" :title="t('setting.database.dataManagement')">
     <div class="flex flex-col sm:flex-row gap-2 sm:gap-3">
       <ButtonControl
+        data-setting-id="modal.opml.import"
         :label="t('modal.opml.import')"
         :icon="PhDownload"
         type="secondary"
@@ -36,6 +37,7 @@ function handleCleanupDatabase() {
         @click="handleImportOPML"
       />
       <ButtonControl
+        data-setting-id="modal.opml.export"
         :label="t('modal.opml.export')"
         :icon="PhUpload"
         type="secondary"
@@ -44,6 +46,7 @@ function handleCleanupDatabase() {
       />
     </div>
     <ButtonControl
+      data-setting-id="setting.database.cleanDatabase"
       :label="t('setting.database.cleanDatabase')"
       :icon="PhBroom"
       type="danger"

@@ -6,7 +6,7 @@ Generated from `docs/SERVER_MODE/swagger.json`. Regenerate with:
 python skills/mrrss-assistant/scripts/generate_api_reference.py docs/SERVER_MODE/swagger.json skills/mrrss-assistant/references/api.md
 ```
 
-- API version: `1.3.45`
+- API version: `1.4.0-beta.1`
 - API root: `{base_url}/api`
 - Endpoint paths below are relative to the API root unless they already start with `/api/`.
 
@@ -128,14 +128,6 @@ Test AI configuration
 ### `GET /ai/test/info`
 
 Get AI test info
-
-### `GET /ai/usage`
-
-Get AI usage statistics
-
-### `POST /ai/usage/reset`
-
-Reset AI usage counter
 
 ## Articles
 
@@ -627,6 +619,16 @@ Parameters:
   - `request` (body, required): Request to cancel
 
 Request body: see the Swagger schema for full field details.
+
+## Ai Usage
+
+### `GET /ai-usage`
+
+Get AI usage statistics
+
+### `POST /ai-usage/reset`
+
+Reset AI usage counter
 
 ## Browser
 

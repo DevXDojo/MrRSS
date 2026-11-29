@@ -58,8 +58,9 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
 </script>
 
 <template>
-  <SettingGroup :icon="PhArticle" :title="t('setting.tab.articleDisplay')">
+  <SettingGroup data-setting-id="setting.tab.articleDisplay" :icon="PhArticle" :title="t('setting.tab.articleDisplay')">
     <SettingWithSelect
+      data-setting-id="setting.reading.dateFormat"
       :icon="PhCalendarBlank"
       :title="t('setting.reading.dateFormat')"
       :description="t('setting.reading.dateFormatDesc')"
@@ -75,6 +76,7 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
       @update:model-value="updateSetting('date_format', $event)"
     />
     <SettingWithSelect
+      data-setting-id="setting.reading.timeFormat"
       :icon="PhClock"
       :title="t('setting.reading.timeFormat')"
       :description="t('setting.reading.dateTimePreview', { value: datePreview })"
@@ -88,6 +90,7 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
       @update:model-value="updateSetting('time_format', $event)"
     />
     <SettingWithToggle
+      data-setting-id="setting.reading.relativeTime"
       :icon="PhTimer"
       :title="t('setting.reading.relativeTime')"
       :description="t('setting.reading.relativeTimeDesc')"
@@ -95,6 +98,7 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
       @update:model-value="updateSetting('relative_time', $event)"
     />
     <SettingWithSelect
+      data-setting-id="setting.reading.defaultViewMode"
       :icon="PhBrowser"
       :title="t('setting.reading.defaultViewMode')"
       :description="t('setting.reading.defaultViewModeDesc')"
@@ -109,6 +113,7 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
     />
 
     <SettingWithToggle
+      data-setting-id="setting.reading.showArticlePreviewImages"
       :icon="PhImage"
       :title="t('setting.reading.showArticlePreviewImages')"
       :description="t('setting.reading.showArticlePreviewImagesDesc')"
@@ -117,6 +122,7 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
     />
 
     <SettingWithToggle
+      data-setting-id="setting.reading.showFloatingToc"
       :icon="PhListNumbers"
       :title="t('setting.reading.showFloatingToc')"
       :description="t('setting.reading.showFloatingTocDesc')"
@@ -125,6 +131,7 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
     />
 
     <SettingWithToggle
+      data-setting-id="setting.reading.showUnreadCounts"
       :icon="PhEyeSlash"
       :title="t('setting.reading.showUnreadCounts')"
       :description="t('setting.reading.showUnreadCountsDesc')"
@@ -133,6 +140,7 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
     />
 
     <SettingWithSelect
+      data-setting-id="setting.typography.layoutMode"
       :icon="PhSquaresFour"
       :title="t('setting.typography.layoutMode')"
       :description="t('setting.typography.layoutModeDesc')"
@@ -148,6 +156,7 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
     />
     <template v-if="settings.layout_mode === 'table'">
       <SettingWithToggle
+        :data-setting-id="'tableColumn.' + column"
         v-for="column in articleTableColumns.filter((item) => item !== 'title')"
         :key="column"
         :icon="PhListNumbers"

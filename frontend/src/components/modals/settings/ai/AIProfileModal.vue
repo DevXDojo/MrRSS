@@ -21,7 +21,7 @@ import { getAIErrorMessage } from '@/utils/aiError';
 import { openInBrowser } from '@/utils/browser';
 
 const { t, locale } = useI18n();
-const { testProfile, testConfig, createProfile, updateProfile } = useAIProfiles();
+const { testConfig, createProfile, updateProfile } = useAIProfiles();
 
 interface Props {
   isOpen: boolean;
@@ -76,6 +76,15 @@ watch(
   { immediate: true }
 );
 
+watch(
+  formData,
+  () => {
+    testResult.value = null;
+    testError.value = null;
+  },
+  { deep: true }
+);
+
 // Test the current configuration
 async function testConfiguration() {
   if (!formData.value.endpoint || !formData.value.model) {
@@ -86,23 +95,26 @@ async function testConfiguration() {
   isTesting.value = true;
   testError.value = null;
   testResult.value = null;
+  const snapshot = JSON.stringify(formData.value);
+  const profileId = props.editProfileId;
 
   try {
-    let result: AIProfileTestResult | null;
+    const { api_key, endpoint, model, custom_headers } = formData.value;
+    const reuseKey = props.editProfileId && (!api_key || api_key === props.initialData?.api_key);
+    const result = await testConfig({
+      profile_id: reuseKey ? (props.editProfileId ?? undefined) : undefined,
+      api_key: reuseKey ? undefined : api_key,
+      endpoint: endpoint.trim(),
+      model: model.trim(),
+      custom_headers,
+    });
 
-    if (isEditMode.value && props.editProfileId && !formData.value.api_key.startsWith('****')) {
-      // For existing profiles with unchanged API key, test via profile ID
-      result = await testProfile(props.editProfileId);
-    } else {
-      // For new profiles or changed API keys, test the configuration directly
-      result = await testConfig({
-        api_key: formData.value.api_key,
-        endpoint: formData.value.endpoint,
-        model: formData.value.model,
-        custom_headers: formData.value.custom_headers,
-      });
-    }
-
+    if (
+      !props.isOpen ||
+      profileId !== props.editProfileId ||
+      snapshot !== JSON.stringify(formData.value)
+    )
+      return;
     if (result) {
       testResult.value = result;
       if (!result.config_valid || !result.connection_success) {

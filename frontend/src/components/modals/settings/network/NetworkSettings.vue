@@ -102,7 +102,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <SettingGroup :icon="PhNetwork" :title="t('setting.network.networkSettings')">
+  <SettingGroup data-setting-id="setting.network.networkSettings" :icon="PhNetwork" :title="t('setting.network.networkSettings')">
     <div class="text-xs sm:text-sm text-text-secondary mb-3 sm:mb-4">
       {{ t('setting.network.networkSettingsDescription') }}
     </div>
@@ -112,7 +112,7 @@ onMounted(() => {
     </TipBox>
 
     <!-- Network Status Display -->
-    <StatusBoxGroup
+    <StatusBoxGroup data-setting-id="setting.network.reDetectNetwork"
       :statuses="[
         {
           label: t('setting.network.bandwidthLabel'),

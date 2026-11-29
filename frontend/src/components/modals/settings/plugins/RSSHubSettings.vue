@@ -90,7 +90,7 @@ async function testConnection() {
 
 <template>
   <!-- Enable RSSHub -->
-  <div class="setting-item">
+  <div data-setting-id="setting.rsshub.enabled" class="setting-item">
     <div class="flex-1 flex items-center sm:items-start gap-2 sm:gap-3 min-w-0">
       <img
         src="/assets/plugin_icons/rsshub.svg"
@@ -119,6 +119,7 @@ async function testConnection() {
 
     <!-- Endpoint -->
     <SubSettingItem
+      data-setting-id="setting.rsshub.endpoint"
       :icon="PhLink"
       :title="t('setting.rsshub.endpoint')"
       :description="t('setting.rsshub.endpointDesc')"
@@ -134,6 +135,7 @@ async function testConnection() {
 
     <!-- API Key -->
     <SubSettingItem
+      data-setting-id="setting.rsshub.apiKey"
       :icon="PhKey"
       :title="t('setting.rsshub.apiKey')"
       :description="t('setting.rsshub.apiKeyDesc')"
@@ -149,6 +151,7 @@ async function testConnection() {
 
     <!-- Test Connection -->
     <SubSettingItem
+      data-setting-id="setting.rsshub.testConnection"
       :icon="PhTestTube"
       :title="t('setting.rsshub.testConnection')"
       :description="t('setting.rsshub.testConnectionDesc')"

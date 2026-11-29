@@ -99,7 +99,7 @@ function formatBytes(bytes: number): string {
   <div class="text-center py-6 sm:py-10 px-2">
     <img src="/assets/logo.svg" alt="Logo" class="h-12 sm:h-16 w-auto mb-3 sm:mb-4 mx-auto" />
     <h3 class="text-lg sm:text-xl font-bold mb-2">{{ t('appName') }}</h3>
-    <p class="text-text-secondary text-xs sm:text-sm">
+    <p data-setting-id="setting.about.version" class="text-text-secondary text-xs sm:text-sm">
       {{ t('setting.about.version') }}
       <span v-if="isLoadingVersion" class="inline-block animate-pulse">Loading...</span>
       <span v-else>{{ appVersion }}</span>
@@ -107,6 +107,7 @@ function formatBytes(bytes: number): string {
 
     <div class="mt-4 sm:mt-6 mb-4 sm:mb-6 flex justify-center">
       <button
+        data-setting-id="setting.update.checkForUpdates"
         :disabled="checkingUpdates"
         class="btn btn-secondary justify-center text-sm sm:text-base"
         @click="handleCheckUpdates"
@@ -208,7 +209,7 @@ function formatBytes(bytes: number): string {
     </div>
 
     <div class="mt-4 sm:mt-6">
-      <button
+      <button data-setting-id="setting.about.viewOnGitHub"
         type="button"
         class="inline-flex items-center gap-1.5 sm:gap-2 text-accent hover:text-accent-hover transition-colors text-xs sm:text-sm font-medium"
         @click="openGitHubRepo"

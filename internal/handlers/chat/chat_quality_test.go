@@ -26,21 +26,33 @@ func TestChatContextRetainsArticleOnFollowupAndResume(t *testing.T) {
 		messages = append(messages, ChatMessage{Role: role, Content: fmt.Sprint(i)})
 	}
 	original := append([]ChatMessage(nil), messages...)
-	for _, first := range []bool{true, false} {
-		got := optimizeChatContext(messages, "标题", "https://example.org/article", "原文依据", first)
-		if len(got) > 11 || got[0].Role != "system" || !strings.Contains(got[0].Content, "原文依据") || !strings.Contains(got[0].Content, "https://example.org/article") {
-			t.Fatalf("missing article context: %+v", got)
-		}
-		if got[1].Role != "user" || got[len(got)-1].Content != "12" {
-			t.Fatalf("lost latest user question or orphan reply: %+v", got)
-		}
+	got, passages := optimizeChatContext(messages, "标题", "https://example.org/article", "原文依据")
+	if len(got) > 11 || got[0].Role != "system" || !strings.Contains(got[0].Content, "原文依据") || !strings.Contains(got[0].Content, "https://example.org/article") || len(passages) != 1 {
+		t.Fatalf("missing article context: %+v", got)
+	}
+	if got[1].Role != "user" || got[len(got)-1].Content != "12" {
+		t.Fatalf("lost latest user question or orphan reply: %+v", got)
 	}
 	if !reflect.DeepEqual(messages, original) {
 		t.Fatal("mutated conversation history")
 	}
-	got := optimizeChatContext(messages[3:], "Title", "", "Evidence", false)
+	got, _ = optimizeChatContext(messages[3:], "Title", "", "Evidence")
 	if got[1].Role != "user" {
 		t.Fatal("frontend-trimmed history starts with orphan assistant")
+	}
+}
+
+func TestChatFindsLateEvidenceAndChecksQuotedPassages(t *testing.T) {
+	article := strings.Repeat("<p>"+strings.Repeat("Irrelevant article background. ", 30)+"</p>", 60)
+	article += "<h2>部署限制</h2><p>生产验证仅覆盖新加坡区域。</p>"
+	context, passages := optimizeChatContext([]ChatMessage{{Role: "user", Content: "部署限制是什么？"}}, "Release notes", "", article)
+	if !strings.Contains(context[0].Content, "生产验证仅覆盖新加坡区域") || estimateChatTokens(context, "") > 6000 {
+		t.Fatalf("late evidence missing or input over budget: %d tokens", estimateChatTokens(context, ""))
+	}
+	id := passages[len(passages)-1].ID
+	answer := fmt.Sprintf(`原文说 [P%d: "生产验证仅覆盖新加坡区域。"] [P%d: "覆盖所有区域"]`, id, id)
+	if got := verifyChatQuotes(answer, passages); got != "原文说 “生产验证仅覆盖新加坡区域。”" {
+		t.Fatalf("verified response: %q", got)
 	}
 }
 

@@ -24,6 +24,7 @@ const props = defineProps<Props>();
 
 const emit = defineEmits<{
   close: [];
+  related: [article: Article];
   previous: [];
   next: [];
   toggleRead: [];
@@ -371,6 +372,7 @@ function handleOverlayClick(e: MouseEvent) {
             :show-content="showContent"
             class="modal-prose-content"
             @retry-load-content="handleRetryLoadContent"
+            @related="emit('related', $event)"
             @previous="hasPreviousArticle && emit('previous')"
             @next="hasNextArticle && emit('next')"
           />

@@ -7,6 +7,26 @@ All notable changes to MrRSS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0-beta.1] - 2026-11-29
+
+### Added
+
+- Search saved articles locally with keywords or natural-language queries. The article reader also suggests related articles from your subscriptions. Both features work offline.
+- Find settings by name or by describing what you want to do. Results open the matching controls, and the search page surfaces frequently used settings.
+- Choose from five accent colors for buttons, links, and selected items in both light and dark modes.
+- Discover feeds from links in recent articles, rank candidates by topic similarity, and preview their recent posts. When adding a subscription, apply a suggestion from your existing categories.
+- Select the articles to include in an AI reading report, preview the passages it will use, and follow citations with quotes checked against the source text.
+
+### Changed
+
+- Use AI to expand article search queries and rank the results locally. If AI search is disabled, unavailable, or over quota, show local matches when available.
+- Keep more context in AI translations by translating neighboring passages together. Use relevant passages for article chat and preserve evidence from across long articles when generating summaries.
+- Count tokens using usage data returned by AI providers when available, and estimate usage for providers that omit it.
+
+### Fixed
+
+- Require a new API key when testing an AI profile against a different origin, so a key saved for one provider stays with that provider.
+
 ## [1.3.45] - 2026-11-27
 
 ### Added

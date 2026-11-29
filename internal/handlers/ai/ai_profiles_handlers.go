@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -30,6 +31,7 @@ type ProfileRequest struct {
 
 // ProfileTestRequest represents the request body for testing a configuration without saving
 type ProfileTestRequest struct {
+	ProfileID     int64  `json:"profile_id,omitempty"`
 	APIKey        string `json:"api_key"`
 	Endpoint      string `json:"endpoint"`
 	Model         string `json:"model"`
@@ -382,7 +384,7 @@ func HandleTestAIProfile(h *core.Handler, w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	result := testAIProfileConnection(h, profile)
+	result := testAIProfileConnection(r.Context(), h, profile)
 	response.JSON(w, result)
 }
 
@@ -420,7 +422,7 @@ func HandleTestAllAIProfiles(h *core.Handler, w http.ResponseWriter, r *http.Req
 		wg.Add(1)
 		go func(idx int, p models.AIProfile) {
 			defer wg.Done()
-			results[idx] = testAIProfileConnection(h, &p)
+			results[idx] = testAIProfileConnection(r.Context(), h, &p)
 		}(i, profile)
 	}
 
@@ -430,7 +432,7 @@ func HandleTestAllAIProfiles(h *core.Handler, w http.ResponseWriter, r *http.Req
 
 // HandleTestAIProfileConfig handles POST /api/ai/profiles/test-config
 // @Summary      Test AI configuration without saving
-// @Description  Test an AI configuration without creating/saving a profile
+// @Description  Test draft settings without saving them. To reuse an existing API key, supply profile_id and omit api_key. The endpoint must be on the saved origin.
 // @Tags         ai-profiles
 // @Accept       json
 // @Produce      json
@@ -446,7 +448,7 @@ func HandleTestAIProfileConfig(h *core.Handler, w http.ResponseWriter, r *http.R
 	}
 
 	var req ProfileTestRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req); err != nil {
 		response.Error(w, err, http.StatusBadRequest)
 		return
 	}
@@ -456,17 +458,48 @@ func HandleTestAIProfileConfig(h *core.Handler, w http.ResponseWriter, r *http.R
 		ID:            0,
 		Name:          "Test",
 		APIKey:        req.APIKey,
-		Endpoint:      req.Endpoint,
-		Model:         req.Model,
+		Endpoint:      strings.TrimSpace(req.Endpoint),
+		Model:         strings.TrimSpace(req.Model),
 		CustomHeaders: req.CustomHeaders,
 	}
 
-	result := testAIProfileConnection(h, tempProfile)
+	if req.ProfileID > 0 && req.APIKey == "" {
+		saved, err := h.DB.GetAIProfile(req.ProfileID)
+		if err != nil || saved == nil {
+			public := ai.UserFacingErrorForCode(ai.ErrorCodeConfigurationInvalid)
+			response.JSON(w, ProfileTestResult{ErrorCode: public.Code, ErrorMessage: public.Message})
+			return
+		}
+		if saved.APIKey != "" && !sameProfileOrigin(saved.Endpoint, tempProfile.Endpoint) {
+			response.JSON(w, ProfileTestResult{ErrorCode: "saved_key_endpoint_changed", ErrorMessage: "Enter the API key to test an endpoint on a different origin."})
+			return
+		}
+		tempProfile.APIKey = saved.APIKey
+	}
+	result := testAIProfileConnection(r.Context(), h, tempProfile)
 	response.JSON(w, result)
 }
 
+func sameProfileOrigin(oldEndpoint, newEndpoint string) bool {
+	oldURL, oldErr := url.Parse(oldEndpoint)
+	newURL, newErr := url.Parse(newEndpoint)
+	if oldErr != nil || newErr != nil || oldURL.Hostname() == "" || newURL.Hostname() == "" {
+		return false
+	}
+	port := func(u *url.URL) string {
+		if u.Port() != "" {
+			return u.Port()
+		}
+		if u.Scheme == "https" {
+			return "443"
+		}
+		return "80"
+	}
+	return oldURL.Scheme == newURL.Scheme && strings.EqualFold(oldURL.Hostname(), newURL.Hostname()) && port(oldURL) == port(newURL)
+}
+
 // testAIProfileConnection tests a single AI profile
-func testAIProfileConnection(h *core.Handler, profile *models.AIProfile) ProfileTestResult {
+func testAIProfileConnection(ctx context.Context, h *core.Handler, profile *models.AIProfile) ProfileTestResult {
 	result := ProfileTestResult{
 		ProfileID:   profile.ID,
 		ProfileName: profile.Name,
@@ -505,7 +538,7 @@ func testAIProfileConnection(h *core.Handler, profile *models.AIProfile) Profile
 		return result
 	}
 
-	if parsedURL.Scheme != "http" && parsedURL.Scheme != "https" {
+	if parsedURL.Hostname() == "" || (parsedURL.Scheme != "http" && parsedURL.Scheme != "https") {
 		result.ConfigValid = false
 		result.ErrorMessage = ai.UserFacingErrorForCode(ai.ErrorCodeConfigurationInvalid).Message
 		result.ErrorCode = ai.ErrorCodeConfigurationInvalid
@@ -524,7 +557,13 @@ func testAIProfileConnection(h *core.Handler, profile *models.AIProfile) Profile
 		result.ResponseTimeMs = time.Since(startTime).Milliseconds()
 		return result
 	}
-	httpClient.Timeout = 30 * time.Second
+	defer httpClient.CloseIdleConnections()
+	httpClient.CheckRedirect = func(req *http.Request, _ []*http.Request) error {
+		if !sameProfileOrigin(profile.Endpoint, req.URL.String()) {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}
 
 	// Create AI client for testing
 	clientConfig := ai.ClientConfig{
@@ -538,7 +577,9 @@ func testAIProfileConnection(h *core.Handler, profile *models.AIProfile) Profile
 	client := ai.NewClientWithHTTPClient(clientConfig, httpClient)
 
 	// Try a simple test request
-	_, err = client.Request("", "test")
+	_, err = client.RequestWithConfigContext(ai.WithUsageTracking(ctx, h.AITracker), ai.RequestConfig{
+		Model: profile.Model, UserPrompt: "Reply with OK.", MaxTokens: 256,
+	})
 
 	if err != nil {
 		publicErr := ai.ClassifyUserFacingError(err)

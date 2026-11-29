@@ -26,7 +26,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
 <template>
   <!-- Enable Obsidian Integration -->
-  <div class="setting-item">
+  <div data-setting-id="setting.plugins.obsidian.integration" class="setting-item">
     <div class="flex-1 flex items-center sm:items-start gap-2 sm:gap-3 min-w-0">
       <img
         src="/assets/plugin_icons/obsidian.svg"
@@ -53,6 +53,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
   <NestedSettingsContainer v-if="props.settings.obsidian_enabled">
     <!-- Vault Name -->
     <SubSettingItem
+      data-setting-id="setting.plugins.obsidian.vaultName"
       :icon="PhArchive"
       :title="t('setting.plugins.obsidian.vaultName')"
       :description="t('setting.plugins.obsidian.vaultNameDesc')"
@@ -67,6 +68,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
     <!-- Vault Path -->
     <SubSettingItem
+      data-setting-id="setting.plugins.obsidian.vaultPath"
       :icon="PhFolders"
       :title="t('setting.plugins.obsidian.vaultPath')"
       :description="t('setting.plugins.obsidian.vaultPathDesc')"

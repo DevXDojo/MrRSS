@@ -15,10 +15,6 @@ button[title] > img {
     --text-primary: #212529;
     --text-secondary: #6c757d;
     --text-tertiary: #868e96;
-    --accent-color: #007bff;
-    --accent-hover: #0056b3;
-    --accent-fill: #007bff;
-    --accent-fill-hover: #0056b3;
     --border-color: #dee2e6;
     --mark-bg-color: rgba(255, 220, 100, 0.4);
     --table-stripe-color: rgba(0, 0, 0, 0.04);
@@ -40,15 +36,79 @@ button[title] > img {
     --text-primary: #e0e0e0;
     --text-secondary: #a0a0a0;
     --text-tertiary: #808080;
-    --accent-color: #4daafc;
-    --accent-hover: #2b87d9;
-    --accent-fill: #347fbd;
-    --accent-fill-hover: #2b6c9f;
     --border-color: #3e3e42;
     --mark-bg-color: rgba(255, 220, 100, 0.25);
     --table-stripe-color: rgba(255, 255, 255, 0.06);
     --code-bg-color: #1e1e1e;
     --code-border-color: #3e3e42;
+  }
+
+  :root,
+  [data-theme-color='blue'] {
+    --accent-light: #007bff;
+    --accent-light-hover: #0056b3;
+    --accent-dark: #4daafc;
+    --accent-dark-hover: #2b87d9;
+    --accent-dark-fill: #347fbd;
+    --accent-dark-fill-hover: #2b6c9f;
+  }
+
+  [data-theme-color='green'] {
+    --accent-light: #166534;
+    --accent-light-hover: #14532d;
+    --accent-dark: #86efac;
+    --accent-dark-hover: #bbf7d0;
+    --accent-dark-fill: #288045;
+    --accent-dark-fill-hover: var(--accent-light);
+  }
+
+  [data-theme-color='purple'] {
+    --accent-light: #6d28d9;
+    --accent-light-hover: #5b21b6;
+    --accent-dark: #c4b5fd;
+    --accent-dark-hover: #ddd6fe;
+    --accent-dark-fill: #7959bf;
+    --accent-dark-fill-hover: var(--accent-light);
+  }
+
+  [data-theme-color='orange'] {
+    --accent-light: #9a4312;
+    --accent-light-hover: #7c2d12;
+    --accent-dark: #fb923c;
+    --accent-dark-hover: #fdba74;
+    --accent-dark-fill: #b45118;
+    --accent-dark-fill-hover: var(--accent-light);
+  }
+
+  [data-theme-color='graphite'] {
+    --accent-light: #30343b;
+    --accent-light-hover: #181a1f;
+    --accent-dark: #d1d5db;
+    --accent-dark-hover: #f3f4f6;
+    --accent-dark-fill: #646b76;
+    --accent-dark-fill-hover: var(--accent-light);
+  }
+
+  :root,
+  [data-theme-color] {
+    --accent-color: var(--accent-light);
+    --accent-hover: var(--accent-light-hover);
+  }
+
+  :root {
+    --accent-fill: var(--accent-light);
+    --accent-fill-hover: var(--accent-light-hover);
+  }
+
+  :root.dark-mode,
+  .dark-mode [data-theme-color] {
+    --accent-color: var(--accent-dark);
+    --accent-hover: var(--accent-dark-hover);
+  }
+
+  :root.dark-mode {
+    --accent-fill: var(--accent-dark-fill);
+    --accent-fill-hover: var(--accent-dark-fill-hover);
   }
 }
 

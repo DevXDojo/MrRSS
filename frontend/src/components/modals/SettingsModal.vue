@@ -3,7 +3,8 @@ import { useAppStore } from '@/stores/app';
 import { useAdvertisementsStore } from '@/stores/advertisements';
 import PartnerAdvertisement from '@/components/common/PartnerAdvertisement.vue';
 import { useI18n } from 'vue-i18n';
-import { computed, nextTick, ref, onMounted, watch, type Component, type Ref } from 'vue';
+import { computed, nextTick, ref, onMounted, onBeforeUnmount, type Component } from 'vue';
+import { System } from '@wailsio/runtime';
 import GeneralTab from './settings/general/GeneralTab.vue';
 import ReadingDisplayTab from './settings/reading/ReadingDisplayTab.vue';
 import FeedsTab from './settings/feeds/FeedsTab.vue';
@@ -30,15 +31,29 @@ import {
   PhChartBar,
   PhInfo,
   PhMagnifyingGlass,
+  PhMoon,
+  PhTextAa,
+  PhTranslate,
   PhX,
 } from '@phosphor-icons/vue';
-import type { TabName } from '@/types/settings';
+import type { SettingsData, TabName } from '@/types/settings';
 import type { ThemePreference } from '@/stores/app';
 import { useSettings } from '@/composables/core/useSettings';
 import { useAppUpdates } from '@/composables/core/useAppUpdates';
 import { useFeedManagement } from '@/composables/feed/useFeedManagement';
 import { useModalClose, LARGE_MODAL_Z_INDEX } from '@/composables/ui/useModalClose';
-import { settingsSearchKeys } from '@/config/settingsSearch';
+import { defaultShortcuts, type KeyboardShortcuts } from '@/composables/ui/shortcutBindings';
+import { settingsTabLabels, shortcutSearchLabels } from '@/config/settingsSearch';
+import {
+  buildSettingsSearchIndex,
+  buildSettingsSimilarityRequest,
+  findSettings,
+  type SettingsSearchResult,
+} from '@/utils/settingsSearch';
+import { useSettingsUsage } from '@/composables/core/useSettingsUsage';
+import { useSettingsSimilarity } from '@/composables/core/useSettingsSimilarity';
+import { articleTableColumns, parseArticleTableColumns } from '@/utils/articleTable';
+import SettingsSearch from './settings/SettingsSearch.vue';
 
 const store = useAppStore();
 const advertisements = useAdvertisementsStore();
@@ -48,9 +63,7 @@ interface Props {
   initialTab?: TabName;
 }
 
-const props = withDefaults(defineProps<Props>(), {
-  initialTab: 'general',
-});
+const props = defineProps<Props>();
 
 // Modal close handling; nested modals are placed above this layer automatically.
 const { zIndex: modalZIndex } = useModalClose(() => emit('close'), LARGE_MODAL_Z_INDEX);
@@ -88,122 +101,179 @@ const emit = defineEmits<{
   close: [];
 }>();
 
-const activeTab: Ref<TabName> = ref(props.initialTab);
+const activeTab = ref<TabName | 'search'>(props.initialTab ?? 'search');
 const showDiscoverAllModal = ref(false);
 const settingsContentRef = ref<HTMLElement | null>(null);
-const settingsSearchRef = ref<HTMLElement | null>(null);
-const settingsSearchQuery = ref('');
-const settingsSearchOpen = ref(false);
-const highlightedSearchIndex = ref(0);
+const searchQuery = ref('');
+const navigationHint = ref('');
+const fullSearch = ref<InstanceType<typeof SettingsSearch>>();
 
-const settingsTabs: Array<{
-  id: TabName;
-  icon: Component;
-  labelKey: string;
-}> = [
-  {
-    id: 'general',
-    icon: PhSlidersHorizontal,
-    labelKey: 'setting.tab.general',
-  },
-  {
-    id: 'reading',
-    icon: PhBookOpen,
-    labelKey: 'setting.tab.readingAndDisplay',
-  },
-  {
-    id: 'feeds',
-    icon: PhRss,
-    labelKey: 'sidebar.feedList.feeds',
-  },
-  {
-    id: 'content',
-    icon: PhTextT,
-    labelKey: 'setting.tab.content',
-  },
-  {
-    id: 'ai',
-    icon: PhBrain,
-    labelKey: 'setting.tab.ai',
-  },
-  {
-    id: 'rules',
-    icon: PhFunnel,
-    labelKey: 'modal.rule.rules',
-  },
-  {
-    id: 'network',
-    icon: PhGlobe,
-    labelKey: 'setting.tab.network',
-  },
-  {
-    id: 'plugins',
-    icon: PhPuzzlePiece,
-    labelKey: 'setting.tab.plugins',
-  },
-  {
-    id: 'shortcuts',
-    icon: PhKeyboard,
-    labelKey: 'setting.shortcut.shortcuts',
-  },
-  {
-    id: 'statistics',
-    icon: PhChartBar,
-    labelKey: 'setting.statistic.statistics',
-  },
-  {
-    id: 'about',
-    icon: PhInfo,
-    labelKey: 'setting.tab.about',
-  },
-];
+const tabIcons: Record<TabName, Component> = {
+  general: PhSlidersHorizontal,
+  reading: PhBookOpen,
+  feeds: PhRss,
+  content: PhTextT,
+  ai: PhBrain,
+  rules: PhFunnel,
+  network: PhGlobe,
+  plugins: PhPuzzlePiece,
+  shortcuts: PhKeyboard,
+  statistics: PhChartBar,
+  about: PhInfo,
+};
 
-interface SettingsSearchResult {
-  id: string;
-  tab: TabName;
-  tabLabel: string;
-  label: string;
-}
+const tabs = Object.keys(settingsTabLabels) as TabName[];
 
-const settingsSearchResults = computed<SettingsSearchResult[]>(() => {
-  const query = settingsSearchQuery.value.trim().toLocaleLowerCase();
-  if (!query) return [];
-
-  const results: Array<SettingsSearchResult & { rank: number }> = [];
-  const seen = new Set<string>();
-
-  for (const tab of settingsTabs) {
-    const tabLabel = t(tab.labelKey);
-    const searchableText = [tabLabel, ...settingsSearchKeys[tab.id].map((key) => t(key))];
-
-    for (const text of searchableText) {
-      const label = text.trim().replace(/\s+/g, ' ');
-      const normalized = label.toLocaleLowerCase();
-      const id = `${tab.id}:${normalized}`;
-      if (!label || !normalized.includes(query) || seen.has(id)) continue;
-
-      seen.add(id);
-      results.push({
-        id,
-        tab: tab.id,
-        tabLabel,
-        label,
-        rank: normalized === query ? 0 : normalized.startsWith(query) ? 1 : 2,
-      });
-    }
-  }
-
-  return results
-    .sort((left, right) => left.rank - right.rank || left.label.length - right.label.length)
-    .slice(0, 12)
-    .map(({ rank: _rank, ...result }) => result);
+const index = computed(() =>
+  buildSettingsSearchIndex(
+    settingsTabLabels,
+    (key, language, params = {}) =>
+      language ? t(key, params, { locale: language }) : t(key, params),
+    System.IsDesktop()
+  )
+);
+const usage = useSettingsUsage(new Set(index.value.map((result) => result.id)));
+const selectedSuggestion = ref('');
+const textResults = computed(() => {
+  const now = Date.now();
+  const matches = findSettings(
+    index.value,
+    searchQuery.value,
+    (id) => usage.usageScore(id, now),
+    settings.value
+  );
+  const suggestion = index.value.find((result) => result.id === selectedSuggestion.value);
+  return suggestion
+    ? [suggestion, ...matches.filter((result) => result.id !== suggestion.id)]
+    : matches;
+});
+const similarityRequest = computed(() =>
+  textResults.value.length ? null : buildSettingsSimilarityRequest(index.value, searchQuery.value)
+);
+const { matchId, searching } = useSettingsSimilarity(similarityRequest);
+const results = computed(() => {
+  if (textResults.value.length || !matchId.value) return textResults.value;
+  const match = index.value.find((entry) => entry.id === matchId.value);
+  return match ? [match] : [];
 });
 
-async function selectSettingsTab(tab: TabName) {
+const beginnerQuestions = {
+  'general:setting.general.theme': { key: 'setting.search.askTheme', icon: PhMoon },
+  'feeds:setting.feed.addFeed': { key: 'setting.search.askAddFeed', icon: PhRss },
+  'reading:setting.typography.contentFontSize': {
+    key: 'setting.search.askFontSize',
+    icon: PhTextAa,
+  },
+  'content:setting.content.enableTranslation': {
+    key: 'setting.search.askTranslation',
+    icon: PhTranslate,
+  },
+};
+const scenarioQuestions: Record<string, { key: string; icon: Component }> = {
+  ...beginnerQuestions,
+  'reading:setting.reading.rememberArticlePosition': {
+    key: 'setting.search.askReadingPosition',
+    icon: PhBookOpen,
+  },
+  'reading:setting.reading.showArticlePreviewImages': {
+    key: 'setting.search.askPreviewImages',
+    icon: PhBookOpen,
+  },
+  'general:setting.update.autoUpdateInterval': {
+    key: 'setting.search.askRefreshFrequency',
+    icon: PhRss,
+  },
+  'general:setting.database.mediaCacheEnabled': {
+    key: 'setting.search.askOfflineImages',
+    icon: PhBookOpen,
+  },
+  'reading:setting.feed.enableFullTextFetch': {
+    key: 'setting.search.askFullText',
+    icon: PhTextT,
+  },
+  'network:setting.network.enableProxy': {
+    key: 'setting.search.askProxy',
+    icon: PhGlobe,
+  },
+};
+
+const recurringIds = usage.frequentIds(Date.now());
+const suggestionGroups = computed(() => {
+  const recurring = recurringIds.flatMap((id) => {
+    const result = index.value.find((entry) => entry.id === id);
+    return result ? [result] : [];
+  });
+  const personalQuestionIds = recurring
+    .filter(({ id }) => scenarioQuestions[id])
+    .slice(0, 2)
+    .map(({ id }) => id);
+  const questionIds = [
+    ...new Set([...personalQuestionIds, ...Object.keys(beginnerQuestions)]),
+  ].slice(0, 4);
+  const questions = questionIds.map((id) => {
+    const { key, icon } = scenarioQuestions[id];
+    const promptKey =
+      key === 'setting.search.askTheme' && settings.value.theme === 'dark'
+        ? 'setting.search.askFollowSystem'
+        : key;
+    return { id, title: t(promptKey), icon };
+  });
+  const shortcuts = recurring
+    .filter(({ id }) => !questionIds.includes(id))
+    .slice(0, 2)
+    .map(({ id, label, path, tab }) => ({
+      id,
+      title: label,
+      subtitle: index.value.some((entry) => entry.id !== id && entry.label === label)
+        ? path
+        : t(settingsTabLabels[tab]),
+      icon: tabIcons[tab],
+    }));
+
+  return [
+    { label: t('setting.search.suggestions'), items: questions, kind: 'question' as const },
+    ...(shortcuts.length
+      ? [{ label: t('setting.search.frequent'), items: shortcuts, kind: 'shortcut' as const }]
+      : []),
+  ];
+});
+
+function setQuery(query: string) {
+  selectedSuggestion.value = '';
+  searchQuery.value = query;
+}
+
+async function useSuggestion(id: string, question?: string) {
+  if (question === undefined) {
+    const result = index.value.find((entry) => entry.id === id);
+    if (result) await selectSearchResult(result);
+    return;
+  }
+  searchQuery.value = question;
+  selectedSuggestion.value = id;
+  await nextTick();
+  fullSearch.value?.focus();
+}
+
+let navigation: AbortController | undefined;
+let highlighted: HTMLElement | undefined;
+let highlightTimeout: ReturnType<typeof setTimeout> | undefined;
+
+function clearNavigation() {
+  navigation?.abort();
+  highlighted?.removeAttribute('data-settings-search-match');
+  highlighted = undefined;
+  clearTimeout(highlightTimeout);
+  navigationHint.value = '';
+}
+
+async function selectSettingsTab(tab: TabName | 'search', focusSearch = false) {
+  clearNavigation();
   activeTab.value = tab;
-  clearSettingsSearch();
+  if (tab !== 'search') setQuery('');
   await nextTick();
   settingsContentRef.value?.scrollTo({ top: 0, behavior: 'instant' });
+  if (focusSearch) fullSearch.value?.focus();
 }
 
 async function focusTickerSettings() {
@@ -214,79 +284,141 @@ async function focusTickerSettings() {
 }
 defineExpose({ focusTickerSettings });
 
-async function selectSettingsSearchResult(result: SettingsSearchResult) {
-  activeTab.value = result.tab;
-  settingsSearchOpen.value = false;
-
-  await nextTick();
-  const candidates =
-    settingsContentRef.value?.querySelectorAll<HTMLElement>(
-      '.setting-item, .sub-setting-item, .setting-item-col, .setting-group'
-    ) || [];
-  const target = result.label.toLocaleLowerCase();
-  const query = settingsSearchQuery.value.trim().toLocaleLowerCase();
-  const candidateList = Array.from(candidates);
-  const exactMatches = candidateList.filter((element) =>
-    (element.textContent?.toLocaleLowerCase() || '').includes(target)
+function visibleTarget(id: string) {
+  const target = settingsContentRef.value?.querySelector<HTMLElement>(
+    '[data-setting-id="' + CSS.escape(id) + '"]'
   );
-  const matches = exactMatches.length
-    ? exactMatches
-    : candidateList.filter((element) =>
-        (element.textContent?.toLocaleLowerCase() || '').includes(query)
-      );
-  const match = matches
-    .sort((left, right) => (left.textContent?.length || 0) - (right.textContent?.length || 0))[0];
-  if (!match) return;
-
-  match.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  match.setAttribute('data-settings-search-match', 'true');
-  window.setTimeout(() => match.removeAttribute('data-settings-search-match'), 1600);
+  return target?.getClientRects().length ? target : undefined;
 }
 
-function clearSettingsSearch() {
-  settingsSearchQuery.value = '';
-  settingsSearchOpen.value = false;
-  highlightedSearchIndex.value = 0;
+function waitForTarget(id: string, signal: AbortSignal): Promise<HTMLElement | undefined> {
+  const content = settingsContentRef.value;
+  if (!content || signal.aborted) return Promise.resolve(undefined);
+
+  return new Promise((resolve) => {
+    function finish(target?: HTMLElement) {
+      observer.disconnect();
+      clearTimeout(timeout);
+      signal.removeEventListener('abort', abort);
+      resolve(target);
+    }
+    const abort = () => finish();
+    const observer = new MutationObserver(() => {
+      const target = visibleTarget(id);
+      if (target) finish(target);
+    });
+    const timeout = setTimeout(abort, 1200);
+
+    signal.addEventListener('abort', abort, { once: true });
+    observer.observe(content, { childList: true, subtree: true });
+  });
 }
 
-function handleSettingsSearchKeydown(event: KeyboardEvent) {
-  const resultCount = settingsSearchResults.value.length;
-  if (event.key === 'Escape') {
-    settingsSearchOpen.value = false;
+async function selectSearchResult(result: SettingsSearchResult) {
+  clearNavigation();
+  const request = new AbortController();
+  navigation = request;
+  activeTab.value = result.tab;
+  await nextTick();
+  if (request.signal.aborted) return;
+
+  let target = result.target ? visibleTarget(result.target) : undefined;
+  if (!target && result.target && result.entry.waitForTarget) {
+    target = await waitForTarget(result.target, request.signal);
+  }
+  if (request.signal.aborted) return;
+
+  if (!target && result.entry.id !== 'tab') {
+    target = result.fallback.map(visibleTarget).find(Boolean);
+    navigationHint.value = t('setting.search.targetHint', {
+      setting: result.label,
+      path: result.path,
+    });
+    await nextTick();
+  }
+  if (request.signal.aborted) return;
+
+  if (!target) {
+    settingsContentRef.value?.scrollTo({ top: 0, behavior: 'instant' });
+    settingsContentRef.value?.focus({ preventScroll: true });
     return;
   }
-  if (!resultCount) return;
+  if (!target.matches('button, a[href], [tabindex]')) target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  target.setAttribute('data-settings-search-match', 'true');
+  highlighted = target;
+  highlightTimeout = setTimeout(() => target.removeAttribute('data-settings-search-match'), 1600);
+}
 
-  if (event.key === 'ArrowDown') {
-    event.preventDefault();
-    settingsSearchOpen.value = true;
-    highlightedSearchIndex.value = (highlightedSearchIndex.value + 1) % resultCount;
-  } else if (event.key === 'ArrowUp') {
-    event.preventDefault();
-    settingsSearchOpen.value = true;
-    highlightedSearchIndex.value =
-      (highlightedSearchIndex.value - 1 + resultCount) % resultCount;
-  } else if (event.key === 'Enter') {
-    event.preventDefault();
-    const result = settingsSearchResults.value[highlightedSearchIndex.value];
-    if (result) void selectSettingsSearchResult(result);
+function shortcutValue(config: SettingsData) {
+  try {
+    return JSON.parse(config.shortcuts || '{}') as Partial<KeyboardShortcuts> | null;
+  } catch {
+    return null;
   }
 }
 
-function handleSettingsSearchFocusOut(event: FocusEvent) {
+function updateSettings(updated: SettingsData) {
+  const previous = settings.value;
+  const customDays =
+    previous.auto_mark_read_days !== updated.auto_mark_read_days &&
+    Boolean(visibleTarget('setting.reading.autoMarkReadCustomDays'));
+  const ids = index.value
+    .filter(({ tab, entry }) => tab === activeTab.value && entry.setting)
+    .filter(({ entry }) => {
+      const keys = typeof entry.setting === 'string' ? [entry.setting] : (entry.setting ?? []);
+      if (keys.includes('auto_mark_read_days')) {
+        const isCustomField = entry.label === 'setting.reading.autoMarkReadCustomDays';
+        if (customDays !== isCustomField) return false;
+      }
+      return keys.some((key) => !Object.is(previous[key], updated[key]));
+    })
+    .map(({ id }) => id);
+
+  if (previous.shortcuts !== updated.shortcuts) {
+    const oldShortcuts = shortcutValue(previous);
+    const newShortcuts = shortcutValue(updated);
+    const keys = Object.keys(shortcutSearchLabels) as Array<keyof typeof shortcutSearchLabels>;
+    for (const key of keys) {
+      const oldValue = oldShortcuts?.[key] ?? defaultShortcuts[key];
+      const newValue = newShortcuts?.[key] ?? defaultShortcuts[key];
+      if (oldValue !== newValue) ids.push('shortcuts:shortcut.' + key);
+    }
+  }
+  if (previous.article_table_columns !== updated.article_table_columns) {
+    const oldColumns = parseArticleTableColumns(previous.article_table_columns);
+    const newColumns = parseArticleTableColumns(updated.article_table_columns);
+    for (const column of articleTableColumns) {
+      if (oldColumns.includes(column) !== newColumns.includes(column)) {
+        ids.push('reading:tableColumn.' + column);
+      }
+    }
+  }
+
+  settings.value = updated;
+  if (ids.length) usage.record(ids);
+}
+
+function recordSettingAction(event: MouseEvent) {
+  if (activeTab.value === 'search' || !(event.target instanceof Element)) return;
+  const action = event.target.closest('button, a[href]');
+  const id = action?.closest<HTMLElement>('[data-setting-id]')?.dataset.settingId;
+  if (!id) return;
+
+  const result = index.value.find((item) => item.id === activeTab.value + ':' + id);
   if (
-    event.relatedTarget instanceof Node &&
-    settingsSearchRef.value?.contains(event.relatedTarget)
+    result &&
+    !result.entry.setting &&
+    !result.entry.groupOnly &&
+    !id.startsWith('shortcut.') &&
+    !id.startsWith('tableColumn.')
   ) {
-    return;
+    usage.record([result.id]);
   }
-  settingsSearchOpen.value = false;
 }
 
-watch(settingsSearchQuery, (query) => {
-  highlightedSearchIndex.value = 0;
-  settingsSearchOpen.value = Boolean(query.trim());
-});
+onBeforeUnmount(clearNavigation);
 
 onMounted(async () => {
   try {
@@ -321,76 +453,18 @@ function handleDiscoverAll() {
           <PhGear :size="20" :weight="'fill'" class="sm:w-6 sm:h-6" />
           {{ t('setting.tab.settingsTitle') }}
         </h3>
-        <div
-          ref="settingsSearchRef"
-          class="settings-search relative w-full min-w-0 justify-self-center"
-          @focusout="handleSettingsSearchFocusOut"
+        <button
+          v-if="activeTab !== 'search'"
+          type="button"
+          class="settings-search flex w-full min-w-0 items-center gap-2 justify-self-center rounded-lg border border-border bg-bg-secondary px-3 py-2 text-left text-sm text-text-secondary transition-colors hover:border-accent focus-visible:border-accent"
+          @click="selectSettingsTab('search', true)"
         >
-          <PhMagnifyingGlass
-            :size="16"
-            class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary"
-          />
-          <input
-            v-model="settingsSearchQuery"
-            type="text"
-            class="w-full rounded-lg border border-border bg-bg-secondary py-2 pl-9 pr-9 text-sm text-text-primary outline-none transition-colors focus:border-accent"
-            :placeholder="t('setting.search.placeholder')"
-            :aria-label="t('setting.search.placeholder')"
-            :aria-expanded="settingsSearchOpen"
-            aria-autocomplete="list"
-            role="combobox"
-            @focus="settingsSearchOpen = Boolean(settingsSearchQuery.trim())"
-            @keydown="handleSettingsSearchKeydown"
-          />
-          <button
-            v-if="settingsSearchQuery"
-            type="button"
-            class="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-text-secondary hover:bg-bg-tertiary hover:text-text-primary"
-            :title="t('setting.search.clear')"
-            @click="clearSettingsSearch"
-          >
-            <PhX :size="14" />
-          </button>
-          <div
-            v-if="settingsSearchQuery.trim() && settingsSearchOpen"
-            class="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-full overflow-hidden rounded-xl border border-border bg-bg-primary py-1.5 shadow-2xl"
-            role="listbox"
-          >
-            <button
-              v-for="(result, index) in settingsSearchResults"
-              :key="result.id"
-              type="button"
-              role="option"
-              :aria-selected="highlightedSearchIndex === index"
-              :class="[
-                'flex w-full items-center gap-3 px-3 py-2 text-left transition-colors',
-                highlightedSearchIndex === index ? 'bg-bg-tertiary' : 'hover:bg-bg-secondary',
-              ]"
-              @mouseenter="highlightedSearchIndex = index"
-              @mousedown.prevent
-              @click="selectSettingsSearchResult(result)"
-            >
-              <component
-                :is="settingsTabs.find((tab) => tab.id === result.tab)?.icon"
-                :size="18"
-                class="shrink-0 text-text-secondary"
-              />
-              <span class="min-w-0">
-                <span class="block truncate text-sm text-text-primary">{{ result.label }}</span>
-                <span class="block text-xs text-text-secondary">{{ result.tabLabel }}</span>
-              </span>
-            </button>
-            <p
-              v-if="settingsSearchResults.length === 0"
-              class="m-0 px-3 py-5 text-center text-sm text-text-secondary"
-            >
-              {{ t('setting.search.noResults') }}
-            </p>
-          </div>
-        </div>
+          <PhMagnifyingGlass :size="16" class="shrink-0" />
+          <span>{{ t('setting.search.placeholder') }}</span>
+        </button>
         <button
           type="button"
-          class="flex h-10 w-10 cursor-pointer items-center justify-center justify-self-end rounded-lg text-text-secondary transition-colors hover:bg-bg-tertiary hover:text-text-primary"
+          class="flex h-10 w-10 cursor-pointer items-center justify-center justify-self-end col-start-2 row-start-1 sm:col-start-3 rounded-lg text-text-secondary transition-colors hover:bg-bg-tertiary hover:text-text-primary"
           :aria-label="t('common.close')"
           :title="t('common.close')"
           @click="emit('close')"
@@ -401,16 +475,36 @@ function handleDiscoverAll() {
 
       <div class="flex flex-col sm:flex-row flex-1 min-h-0 min-w-0 overflow-hidden">
         <!-- Sidebar Navigation -->
-        <div class="w-full sm:w-56 border-b sm:border-b-0 sm:border-r border-border bg-bg-secondary shrink-0 overflow-x-auto sm:overflow-x-hidden sm:overflow-y-auto">
-          <nav class="flex sm:block w-max sm:w-full p-2 gap-1 sm:space-y-1">
+        <div
+          class="w-full sm:w-56 border-b sm:border-b-0 sm:border-r border-border bg-bg-secondary shrink-0 overflow-x-auto sm:overflow-x-hidden sm:overflow-y-auto"
+        >
+          <nav
+            class="flex w-max gap-1 p-2 sm:block sm:w-full sm:space-y-1"
+            :aria-label="t('setting.tab.settingsTitle')"
+          >
             <button
-              v-for="tab in settingsTabs"
-              :key="tab.id"
-              :class="['sidebar-tab-btn', activeTab === tab.id ? 'active' : '']"
-              @click="selectSettingsTab(tab.id)"
+              type="button"
+              :class="['sidebar-tab-btn', activeTab === 'search' && 'active']"
+              :aria-current="activeTab === 'search' ? 'page' : undefined"
+              @click="selectSettingsTab('search')"
             >
-              <component :is="tab.icon" :size="22" />
-              <span>{{ t(tab.labelKey) }}</span>
+              <PhMagnifyingGlass :size="22" />
+              <span>{{ t('setting.search.tab') }}</span>
+            </button>
+            <div
+              aria-hidden="true"
+              class="mx-1 my-1 w-px shrink-0 bg-border sm:mx-2 sm:my-2 sm:h-px sm:w-auto"
+            />
+            <button
+              v-for="tab in tabs"
+              :key="tab"
+              type="button"
+              :class="['sidebar-tab-btn', activeTab === tab && 'active']"
+              :aria-current="activeTab === tab ? 'page' : undefined"
+              @click="selectSettingsTab(tab)"
+            >
+              <component :is="tabIcons[tab]" :size="22" />
+              <span>{{ t(settingsTabLabels[tab]) }}</span>
             </button>
           </nav>
         </div>
@@ -419,21 +513,45 @@ function handleDiscoverAll() {
         <div
           ref="settingsContentRef"
           class="settings-content flex-1 min-w-0 overflow-x-hidden overflow-y-auto p-3 sm:p-6 min-h-0 scroll-smooth overscroll-contain"
+          :class="{ 'flex flex-col': activeTab === 'search' }"
+          tabindex="-1"
           data-settings-content
+          @click.capture="recordSettingAction"
         >
-          <div v-if="advertisements.visibleAds.length" class="mb-4 space-y-4 sm:mb-6 sm:space-y-6">
+          <SettingsSearch
+            v-if="activeTab === 'search'"
+            ref="fullSearch"
+            :model-value="searchQuery"
+            :results="results"
+            :searching="searching"
+            :suggestion-groups="suggestionGroups"
+            @update:model-value="setQuery"
+            @select="selectSearchResult"
+            @suggest="useSuggestion"
+          />
+          <p
+            v-if="navigationHint"
+            role="status"
+            class="sticky top-0 z-10 mb-4 rounded-lg border border-border bg-bg-secondary p-3 text-sm text-text-secondary"
+          >
+            {{ navigationHint }}
+          </p>
+          <div
+            v-if="activeTab !== 'search' && advertisements.visibleAds.length"
+            class="mb-4 space-y-4 sm:mb-6 sm:space-y-6"
+          >
             <PartnerAdvertisement v-for="ad in advertisements.visibleAds" :key="ad.id" :ad="ad" />
           </div>
           <GeneralTab
             v-if="activeTab === 'general'"
             :settings="settings"
-            @update:settings="settings = $event"
+            @update:settings="updateSettings"
           />
 
           <ReadingDisplayTab
             v-if="activeTab === 'reading'"
             :settings="settings"
-            @update:settings="settings = $event"
+            @update:settings="updateSettings"
           />
 
           <FeedsTab
@@ -451,43 +569,39 @@ function handleDiscoverAll() {
             @batch-set-image-mode="handleBatchSetImageMode"
             @batch-unset-image-mode="handleBatchUnsetImageMode"
             @discover-all="handleDiscoverAll"
-            @update:settings="settings = $event"
+            @update:settings="updateSettings"
           />
 
           <ContentTab
             v-if="activeTab === 'content'"
             :settings="settings"
-            @update:settings="settings = $event"
+            @update:settings="updateSettings"
           />
 
-          <AITab
-            v-if="activeTab === 'ai'"
-            :settings="settings"
-            @update:settings="settings = $event"
-          />
+          <AITab v-if="activeTab === 'ai'" :settings="settings" @update:settings="updateSettings" />
 
           <NetworkTab
             v-if="activeTab === 'network'"
             :settings="settings"
-            @update:settings="settings = $event"
+            @update:settings="updateSettings"
           />
 
           <PluginsTab
             v-if="activeTab === 'plugins'"
             :settings="settings"
-            @update:settings="settings = $event"
+            @update:settings="updateSettings"
           />
 
           <RulesTab
             v-if="activeTab === 'rules'"
             :settings="settings"
-            @update:settings="settings = $event"
+            @update:settings="updateSettings"
           />
 
           <ShortcutsTab
             v-if="activeTab === 'shortcuts'"
             :settings="settings"
-            @update:settings="settings = $event"
+            @update:settings="updateSettings"
           />
 
           <StatisticsTab v-if="activeTab === 'statistics'" />

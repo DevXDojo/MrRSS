@@ -305,7 +305,7 @@ async function onDrop(targetRuleId: number, event: DragEvent) {
 
 <template>
   <div class="space-y-4 sm:space-y-6">
-    <SettingGroup :icon="PhLightning" :title="t('modal.rule.rules')">
+    <SettingGroup data-setting-id="modal.rule.rules" :icon="PhLightning" :title="t('modal.rule.rules')">
       <!-- Header with description and add button -->
       <SettingItem
         :icon="PhLightning"
@@ -314,6 +314,7 @@ async function onDrop(targetRuleId: number, event: DragEvent) {
         class="mb-2 sm:mb-3"
       >
         <ButtonControl
+          data-setting-id="setting.rule.addRule"
           :label="t('setting.rule.addRule')"
           :icon="PhPlus"
           type="secondary"
@@ -330,6 +331,7 @@ async function onDrop(targetRuleId: number, event: DragEvent) {
           @change="upload"
         />
         <ButtonControl
+          data-setting-id="setting.rule.exportRules"
           :label="t('setting.rule.exportRules')"
           :icon="PhDownloadSimple"
           type="secondary"
@@ -337,6 +339,7 @@ async function onDrop(targetRuleId: number, event: DragEvent) {
           @click="download"
         />
         <ButtonControl
+          data-setting-id="setting.rule.importRules"
           :label="t('setting.rule.importRules')"
           :icon="PhUploadSimple"
           type="secondary"

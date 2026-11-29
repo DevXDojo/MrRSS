@@ -107,6 +107,7 @@ onBeforeUnmount(() => {
 <template>
   <div>
     <div
+      :data-setting-id="provider + 'Integration'"
       class="flex items-center justify-between gap-3 rounded-lg border border-border bg-bg-secondary p-2 sm:items-start sm:gap-4 sm:p-3"
     >
       <div class="flex min-w-0 flex-1 items-start gap-2 sm:gap-3">
@@ -131,7 +132,7 @@ onBeforeUnmount(() => {
     <NestedSettingsContainer v-if="enabled">
       <SubSettingItem
         :icon="PhLink"
-        :title="t('setting.freshrss.serverUrl')"
+        :data-setting-id="provider + '.serverUrl'" :title="t('setting.freshrss.serverUrl')"
         :description="t('setting.freshrss.serverUrlDesc')"
         required
       >
@@ -145,7 +146,7 @@ onBeforeUnmount(() => {
       </SubSettingItem>
       <SubSettingItem
         :icon="PhUser"
-        :title="t('setting.freshrss.username')"
+        :data-setting-id="provider + '.username'" :title="t('setting.freshrss.username')"
         :description="t('setting.freshrss.usernameDesc')"
         required
       >
@@ -158,7 +159,7 @@ onBeforeUnmount(() => {
       </SubSettingItem>
       <SubSettingItem
         :icon="PhKey"
-        :title="t('setting.freshrss.apiPassword')"
+        :data-setting-id="provider + '.apiPassword'" :title="t('setting.freshrss.apiPassword')"
         :description="t('setting.freshrss.apiPasswordDesc')"
       >
         <InputControl
@@ -169,7 +170,7 @@ onBeforeUnmount(() => {
           @update:model-value="update('api_password', $event)"
         />
       </SubSettingItem>
-      <SubSettingItem :icon="PhCloudCheck" :title="t('setting.freshrss.syncNow')">
+      <SubSettingItem :icon="PhCloudCheck" :data-setting-id="provider + '.syncNow'" :title="t('setting.freshrss.syncNow')">
         <template #extraInfo>
           {{ t('setting.freshrss.syncNowDesc') }}
           <div class="mt-1 text-xs text-text-secondary">
@@ -190,7 +191,7 @@ onBeforeUnmount(() => {
         </button>
       </SubSettingItem>
       <SubSettingItem
-        :title="t('setting.freshrss.autoSyncInterval')"
+        :data-setting-id="provider + '.autoSyncInterval'" :title="t('setting.freshrss.autoSyncInterval')"
         :description="t('setting.freshrss.autoSyncIntervalDesc')"
       >
         <InputControl
@@ -203,7 +204,7 @@ onBeforeUnmount(() => {
           "
         />
       </SubSettingItem>
-      <SubSettingItem :title="t('setting.freshrss.syncOnStartup')">
+      <SubSettingItem :data-setting-id="provider + '.syncOnStartup'" :title="t('setting.freshrss.syncOnStartup')">
         <input
           type="checkbox"
           class="toggle"

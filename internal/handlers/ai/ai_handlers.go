@@ -123,7 +123,7 @@ func HandleTestAIConfig(h *core.Handler, w http.ResponseWriter, r *http.Request)
 	client := ai.NewClientWithHTTPClient(clientConfig, httpClient)
 
 	// Try a simple test request
-	_, err = client.Request("", "test")
+	_, err = client.RequestContext(ai.WithUsageTracking(r.Context(), h.AITracker), "", "test")
 
 	if err != nil {
 		publicErr := ai.ClassifyUserFacingError(err)

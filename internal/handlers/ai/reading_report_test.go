@@ -65,7 +65,7 @@ func TestReadingReportPreviewGenerationAndFailures(t *testing.T) {
 		if badCitation {
 			id = 999
 		}
-		text := fmt.Sprintf(`{"overview":"A faster release","topics":[{"title":"Performance","summary":"Latency fell 20%%.","source_ids":[%d]}],"reading_order":[],"caveats":[]}`, id)
+		text := fmt.Sprintf(`{"overview":"A faster release","topics":[{"title":"Performance","summary":"Latency fell 20%%.","citations":[{"source_id":%d,"passage_id":1,"quote":"cuts latency by 20%%"}]}],"reading_order":[],"caveats":[]}`, id)
 		_ = json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": text}}}})
 	}))
 	defer provider.Close()
@@ -87,7 +87,7 @@ func TestReadingReportPreviewGenerationAndFailures(t *testing.T) {
 		t.Fatalf("preview: %d %s calls=%d", w.Code, w.Body.String(), calls)
 	}
 	w = request(false, []int64{articleID}, profileID, context.Background())
-	if w.Code != 200 || calls != 1 || !strings.Contains(w.Body.String(), `"source_ids":[1]`) {
+	if w.Code != 200 || calls != 1 || !strings.Contains(w.Body.String(), `"source_ids":[1]`) || !strings.Contains(w.Body.String(), `"quote":"cuts latency by 20%"`) {
 		t.Fatalf("generate: %d %s", w.Code, w.Body.String())
 	}
 	article, err := db.GetArticleByID(articleID)

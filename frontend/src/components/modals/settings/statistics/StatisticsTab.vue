@@ -229,7 +229,7 @@ onBeforeUnmount(() => statisticsRequest?.abort());
 
 <template>
   <div class="flex flex-col gap-6">
-    <div class="flex items-center justify-between mb-3">
+    <div data-setting-id="setting.statistic.statistics" class="flex items-center justify-between mb-3">
       <div class="flex items-center gap-2 sm:gap-3">
         <PhChartBar :size="20" class="text-text-secondary sm:w-6 sm:h-6" />
         <div>
@@ -242,6 +242,7 @@ onBeforeUnmount(() => statisticsRequest?.abort());
         </div>
       </div>
       <ButtonControl
+        data-setting-id="setting.statistic.resetToDefault"
         :label="t('setting.statistic.resetToDefault')"
         :icon="PhArrowCounterClockwise"
         :disabled="isResetting"
@@ -259,6 +260,7 @@ onBeforeUnmount(() => statisticsRequest?.abort());
             'period-btn',
             selectedPeriod === 'all' ? 'period-btn-active' : 'period-btn-inactive',
           ]"
+          data-setting-id="setting.statistic.allTime"
           @click="setPeriod('all')"
         >
           <PhCalendarStar :size="16" />
@@ -276,6 +278,7 @@ onBeforeUnmount(() => statisticsRequest?.abort());
             type="button"
             class="interval-group-label"
             :aria-pressed="isIntervalPeriod"
+            data-setting-id="statisticInterval"
             @click="handleIntervalClick"
           >
             <PhCalendar :size="16" />
@@ -299,6 +302,7 @@ onBeforeUnmount(() => statisticsRequest?.abort());
             'period-btn',
             selectedPeriod === 'custom' ? 'period-btn-active' : 'period-btn-inactive',
           ]"
+          data-setting-id="setting.statistic.customRange"
           @click="setPeriod('custom')"
         >
           <PhCalendarDots :size="16" />
@@ -312,7 +316,7 @@ onBeforeUnmount(() => statisticsRequest?.abort());
       v-if="showCustomDatePickers"
       class="flex flex-wrap gap-3 p-3 bg-bg-secondary rounded-lg items-end"
     >
-      <div class="flex flex-col gap-1.5 flex-1 min-w-[150px]">
+      <div data-setting-id="setting.statistic.startDate" class="flex flex-col gap-1.5 flex-1 min-w-[150px]">
         <label class="flex items-center gap-1.5 text-xs text-text-primary font-medium">
           <PhCalendarPlus :size="16" />
           {{ t('setting.statistic.startDate') }}:
@@ -325,7 +329,7 @@ onBeforeUnmount(() => statisticsRequest?.abort());
           @change="fetchStatistics"
         />
       </div>
-      <div class="flex flex-col gap-1.5 flex-1 min-w-[150px]">
+      <div data-setting-id="setting.statistic.endDate" class="flex flex-col gap-1.5 flex-1 min-w-[150px]">
         <label class="flex items-center gap-1.5 text-xs text-text-primary font-medium">
           <PhCalendarX :size="16" />
           {{ t('setting.statistic.endDate') }}:
@@ -339,6 +343,7 @@ onBeforeUnmount(() => statisticsRequest?.abort());
         />
       </div>
       <ButtonControl
+        data-setting-id="common.form.apply"
         type="primary"
         :label="t('common.form.apply')"
         :disabled="!hasCustomRange"
@@ -375,7 +380,7 @@ onBeforeUnmount(() => statisticsRequest?.abort());
     <!-- Statistics Display -->
     <div v-else class="flex flex-col gap-6">
       <div class="grid grid-cols-3 gap-3">
-        <div v-for="stat in totalStats" :key="stat.key" class="stat-card">
+        <div v-for="stat in totalStats" :data-setting-id="'statistic.' + stat.key" :key="stat.key" class="stat-card">
           <div class="stat-icon-wrapper">
             <component :is="stat.icon" :size="28" class="text-text-tertiary" />
           </div>

@@ -31,7 +31,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
 <template>
   <!-- Enable Notion Integration -->
-  <div class="setting-item">
+  <div data-setting-id="setting.plugins.notion.integration" class="setting-item">
     <div class="flex-1 flex items-center sm:items-start gap-2 sm:gap-3 min-w-0">
       <img
         src="/assets/plugin_icons/notion.svg"
@@ -68,6 +68,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
     <!-- API Key -->
     <SubSettingItem
+      data-setting-id="setting.plugins.notion.apiKey"
       :icon="PhKey"
       :title="t('setting.plugins.notion.apiKey')"
       :description="t('setting.plugins.notion.apiKeyDesc')"
@@ -84,6 +85,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
     <!-- Page ID -->
     <SubSettingItem
+      data-setting-id="setting.plugins.notion.pageId"
       :icon="PhFile"
       :title="t('setting.plugins.notion.pageId')"
       :description="t('setting.plugins.notion.pageIdDesc')"

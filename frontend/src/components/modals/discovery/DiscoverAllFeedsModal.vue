@@ -117,7 +117,14 @@ watch(
         class="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-700 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-300 sm:p-4 sm:text-base"
         role="status"
       >
-        {{ infoMessage }}
+        <p>{{ infoMessage }}</p>
+        <button
+          type="button"
+          class="mt-2 font-medium text-accent hover:underline"
+          @click="startDiscovery(true)"
+        >
+          {{ t('modal.discovery.rescanAllFeeds') }}
+        </button>
       </div>
 
       <!-- Results -->
