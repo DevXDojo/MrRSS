@@ -7,6 +7,15 @@ All notable changes to MrRSS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1-beta.2] - 2026-11-29
+
+### Changed
+
+- Edit AI profiles and filter rules in dialogs over Settings. Closing a dialog with unsaved changes asks for confirmation, and a failed save leaves the form open to retry.
+- Update the suggested questions in Settings search and keep feed bulk actions accessible on narrow screens.
+- Show reading activity over time in Statistics using counts of articles marked as read. The All Time view shows totals.
+- Show the installed version and update actions together on the About page, alongside links for feedback and sponsorship.
+
 ## [1.4.1-beta.1] - 2026-11-29
 
 ### Changed
