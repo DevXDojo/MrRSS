@@ -43,6 +43,7 @@ import { useSettings } from '@/composables/core/useSettings';
 import { useAppUpdates } from '@/composables/core/useAppUpdates';
 import { useFeedManagement } from '@/composables/feed/useFeedManagement';
 import { useModalClose, LARGE_MODAL_Z_INDEX } from '@/composables/ui/useModalClose';
+import { provideSettingsEditorGuard } from '@/composables/ui/useSettingsEditorGuard';
 import { defaultShortcuts, type KeyboardShortcuts } from '@/composables/ui/shortcutBindings';
 import { settingsTabLabels, shortcutSearchLabels } from '@/config/settingsSearch';
 import {
@@ -67,7 +68,8 @@ interface Props {
 const props = defineProps<Props>();
 
 // Modal close handling; nested modals are placed above this layer automatically.
-const { zIndex: modalZIndex } = useModalClose(() => emit('close'), LARGE_MODAL_Z_INDEX);
+const { canLeave, editorOpen } = provideSettingsEditorGuard();
+const { zIndex: modalZIndex } = useModalClose(() => void requestClose(), LARGE_MODAL_Z_INDEX);
 
 // Use composables
 const { settings, fetchSettings, applySettings } = useSettings();
@@ -102,9 +104,14 @@ const emit = defineEmits<{
   close: [];
 }>();
 
+async function requestClose() {
+  if (await canLeave()) emit('close');
+}
+
 const activeTab = ref<TabName | 'search'>(props.initialTab ?? 'search');
 const showDiscoverAllModal = ref(false);
 const settingsContentRef = ref<HTMLElement | null>(null);
+const settingsNavigationRef = ref<HTMLElement | null>(null);
 const searchQuery = ref('');
 const navigationHint = ref('');
 const fullSearch = ref<InstanceType<typeof SettingsSearch>>();
@@ -159,19 +166,25 @@ const results = computed(() => {
 });
 
 const beginnerQuestions = {
-  'general:setting.general.theme': { key: 'setting.search.askTheme', icon: PhMoon },
   'feeds:setting.feed.addFeed': { key: 'setting.search.askAddFeed', icon: PhRss },
+  'content:setting.content.translationProvider': {
+    key: 'setting.search.askTranslationFailure',
+    icon: PhTranslate,
+    rankByQuery: true,
+  },
+  'ai:setting.ai.addProfile': { key: 'setting.search.askAIConfiguration', icon: PhBrain },
   'reading:setting.typography.contentFontSize': {
     key: 'setting.search.askFontSize',
     icon: PhTextAa,
   },
+};
+const scenarioQuestions: Record<string, { key: string; icon: Component; rankByQuery?: boolean }> = {
+  ...beginnerQuestions,
+  'general:setting.general.theme': { key: 'setting.search.askTheme', icon: PhMoon },
   'content:setting.content.enableTranslation': {
     key: 'setting.search.askTranslation',
     icon: PhTranslate,
   },
-};
-const scenarioQuestions: Record<string, { key: string; icon: Component }> = {
-  ...beginnerQuestions,
   'reading:setting.reading.rememberArticlePosition': {
     key: 'setting.search.askReadingPosition',
     icon: PhBookOpen,
@@ -251,7 +264,7 @@ async function useSuggestion(id: string, question?: string) {
     return;
   }
   searchQuery.value = question;
-  selectedSuggestion.value = id;
+  selectedSuggestion.value = scenarioQuestions[id]?.rankByQuery ? '' : id;
   await nextTick();
   fullSearch.value?.focus();
 }
@@ -259,6 +272,7 @@ async function useSuggestion(id: string, question?: string) {
 let navigation: AbortController | undefined;
 let highlighted: HTMLElement | undefined;
 let highlightTimeout: ReturnType<typeof setTimeout> | undefined;
+let navigationResizeObserver: ResizeObserver | undefined;
 
 function clearNavigation() {
   navigation?.abort();
@@ -268,17 +282,31 @@ function clearNavigation() {
   navigationHint.value = '';
 }
 
+function revealActiveTab() {
+  settingsNavigationRef.value?.querySelector('[aria-current="page"]')?.scrollIntoView?.({
+    block: 'nearest',
+    inline: 'nearest',
+  });
+}
+
 async function selectSettingsTab(tab: TabName | 'search', focusSearch = false) {
+  if (tab === activeTab.value) {
+    if (focusSearch) fullSearch.value?.focus();
+    return true;
+  }
+  if (!(await canLeave())) return false;
   clearNavigation();
   activeTab.value = tab;
   if (tab !== 'search') setQuery('');
   await nextTick();
+  revealActiveTab();
   settingsContentRef.value?.scrollTo({ top: 0, behavior: 'instant' });
   if (focusSearch) fullSearch.value?.focus();
+  return true;
 }
 
 async function focusTickerSettings() {
-  await selectSettingsTab('general');
+  if (!(await selectSettingsTab('general'))) return;
   const target = settingsContentRef.value?.querySelector<HTMLElement>('#desktop-ticker-settings');
   target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   target?.focus({ preventScroll: true });
@@ -322,6 +350,7 @@ async function selectSearchResult(result: SettingsSearchResult) {
   activeTab.value = result.tab;
   await nextTick();
   if (request.signal.aborted) return;
+  revealActiveTab();
 
   let target = result.target ? visibleTarget(result.target) : undefined;
   if (!target && result.target && result.entry.waitForTarget) {
@@ -419,9 +448,17 @@ function recordSettingAction(event: MouseEvent) {
   }
 }
 
-onBeforeUnmount(clearNavigation);
+onBeforeUnmount(() => {
+  clearNavigation();
+  navigationResizeObserver?.disconnect();
+});
 
 onMounted(async () => {
+  const rail = settingsNavigationRef.value?.parentElement;
+  if (rail && typeof ResizeObserver !== 'undefined') {
+    navigationResizeObserver = new ResizeObserver(revealActiveTab);
+    navigationResizeObserver.observe(rail);
+  }
   try {
     const data = await fetchSettings();
     applySettings(data, (theme: string) => store.setTheme(theme as ThemePreference));
@@ -443,15 +480,14 @@ function handleDiscoverAll() {
     data-settings-modal="true"
   >
     <div
-      class="settings-window bg-bg-primary w-full min-w-0 max-w-5xl h-full sm:h-[800px] sm:max-h-[90vh] flex flex-col rounded-none sm:rounded-xl shadow-2xl border border-border overflow-hidden animate-fade-in m-0 sm:mx-4 sm:my-4"
+      class="settings-window bg-bg-primary w-full min-w-0 max-w-5xl h-full sm:h-[800px] sm:max-h-[90vh] flex flex-col rounded-none sm:rounded-2xl shadow-2xl border border-border overflow-hidden animate-fade-in m-0 sm:mx-4 sm:my-4"
+      :inert="editorOpen"
     >
       <div
-        class="settings-header grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_minmax(12rem,20rem)_minmax(0,1fr)] items-center gap-2 border-b border-border px-3 py-2 shrink-0"
+        class="settings-header grid min-h-[3.25rem] grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_minmax(12rem,20rem)_minmax(0,1fr)] items-center gap-2 border-b border-border px-4 py-2 shrink-0"
       >
-        <h3
-          class="m-0 flex items-center gap-2 justify-self-start text-sm font-semibold"
-        >
-          <PhGear :size="16" :weight="'fill'" class="text-text-secondary" />
+        <h3 class="m-0 flex items-center gap-2 justify-self-start text-base font-semibold">
+          <PhGear :size="18" weight="fill" class="text-text-secondary" aria-hidden="true" />
           {{ t('setting.tab.settingsTitle') }}
         </h3>
         <button
@@ -468,7 +504,7 @@ function handleDiscoverAll() {
           class="flex size-8 cursor-pointer items-center justify-center justify-self-end col-start-2 row-start-1 sm:col-start-3 rounded-md text-text-secondary transition-colors hover:bg-bg-tertiary hover:text-text-primary"
           :aria-label="t('common.close')"
           :title="t('common.close')"
-          @click="emit('close')"
+          @click="requestClose"
         >
           <PhX :size="18" />
         </button>
@@ -477,10 +513,11 @@ function handleDiscoverAll() {
       <div class="flex flex-col sm:flex-row flex-1 min-h-0 min-w-0 overflow-hidden">
         <!-- Sidebar Navigation -->
         <div
-          class="w-full shrink-0 overflow-x-auto border-b border-border bg-bg-secondary sm:w-40 sm:overflow-x-hidden sm:overflow-y-auto sm:border-r sm:border-b-0 lg:w-44"
+          class="settings-rail w-full shrink-0 overflow-x-auto border-b border-border sm:w-40 sm:overflow-x-hidden sm:overflow-y-auto sm:border-r sm:border-b-0 lg:w-46"
         >
           <nav
-            class="flex w-max gap-1 p-2 sm:block sm:w-full sm:space-y-0.5"
+            ref="settingsNavigationRef"
+            class="flex w-max gap-1 p-2 sm:block sm:w-full sm:space-y-0.5 sm:p-3"
             :aria-label="t('setting.tab.settingsTitle')"
           >
             <button
@@ -513,12 +550,15 @@ function handleDiscoverAll() {
         <!-- Content Area -->
         <div
           ref="settingsContentRef"
-          class="settings-content min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 sm:px-5 sm:py-4 scroll-smooth overscroll-contain"
-          :class="{ 'flex flex-col': activeTab === 'search' }"
+          class="settings-content min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 sm:px-6 sm:py-5 scroll-smooth overscroll-contain"
+          :class="{ 'settings-content-glow': activeTab === 'search' || activeTab === 'about' }"
           tabindex="-1"
           data-settings-content
           @click.capture="recordSettingAction"
         >
+          <h2 v-if="activeTab !== 'search' && activeTab !== 'statistics' && activeTab !== 'about'" class="settings-page-title">
+            {{ t(settingsTabLabels[activeTab]) }}
+          </h2>
           <SettingsSearch
             v-if="activeTab === 'search'"
             ref="fullSearch"
@@ -635,21 +675,29 @@ function handleDiscoverAll() {
 <style scoped>
 @reference "../../style.css";
 .settings-window {
-  --ui-control-height: 1.9375rem;
-  --ui-radius-control: 0.375rem;
-  --ui-radius-surface: 0.5rem;
+  --settings-canvas: color-mix(in srgb, var(--bg-secondary) 98%, var(--accent-color));
+  --settings-rail: color-mix(in srgb, var(--settings-canvas) 66%, var(--bg-tertiary));
+  --settings-inset: color-mix(in srgb, var(--settings-canvas) 74%, var(--bg-primary));
+  --settings-divider: color-mix(in srgb, var(--border-color) 68%, var(--bg-primary));
+  --settings-row-inline: 0.875rem;
+  --ui-control-height: 2rem;
+  --ui-radius-control: 0.5rem;
+  --ui-radius-surface: 0.75rem;
   --setting-field-width: min(10.5rem, 43vw);
   --setting-number-width: min(7.25rem, 43vw);
   --setting-editor-width: 62%;
-  --setting-list-row-height: 2.625rem;
+  --setting-list-row-height: 2.875rem;
+  --setting-row-height: 2.75rem;
+  --setting-sub-row-height: 2.5rem;
+  --setting-row-padding: 0.375rem;
 }
 
-@media (min-width: 640px) and (pointer: fine) {
-  .settings-window {
-    --setting-row-height: 2.25rem;
-    --setting-sub-row-height: 2.125rem;
-    --setting-row-padding: 0.125rem;
-  }
+.settings-rail {
+  background: var(--settings-rail);
+}
+
+.settings-page-title {
+  @apply mb-4 text-xl font-semibold tracking-tight text-text-primary sm:text-2xl;
 }
 
 .settings-window :deep(.select-trigger),
@@ -681,7 +729,7 @@ function handleDiscoverAll() {
 }
 
 .sidebar-tab-btn {
-  @apply flex min-h-8 w-auto cursor-pointer items-center gap-2 rounded-md bg-transparent px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-text-secondary transition-colors sm:w-full;
+  @apply relative flex min-h-9 w-auto cursor-pointer items-center gap-2 rounded-lg bg-transparent px-3 py-1.5 text-sm font-medium whitespace-nowrap text-text-secondary transition-colors sm:w-full;
 }
 
 .sidebar-tab-btn:hover {
@@ -690,18 +738,55 @@ function handleDiscoverAll() {
 }
 
 .sidebar-tab-btn.active {
-  @apply text-accent;
-  background-color: color-mix(in srgb, var(--accent-color) 9%, var(--bg-secondary));
+  @apply text-accent font-semibold;
+  background-color: color-mix(in srgb, var(--accent-color) 11%, var(--settings-rail));
+}
+
+.sidebar-tab-btn.active::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: 0.5rem;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent-color);
 }
 
 .settings-content {
   container: settings-pane / inline-size;
   overflow-anchor: none;
+  scroll-padding-block: 0.75rem;
+  background: var(--settings-canvas);
+}
+
+.settings-content-glow {
+  position: relative;
+  isolation: isolate;
+  background-image: radial-gradient(
+    ellipse at 100% 0%,
+    color-mix(in srgb, var(--accent-color) 13%, transparent),
+    transparent 62%
+  );
+}
+
+.settings-content-glow::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-radial-gradient(
+    ellipse at 103% -27%,
+    transparent 0 27px,
+    color-mix(in srgb, var(--accent-color) 13%, transparent) 28px 29px
+  );
+  mask-image: radial-gradient(ellipse at 100% 0%, black 5%, transparent 70%);
 }
 
 @media (max-width: 639px) {
   .settings-window {
     --setting-field-width: min(10.5rem, 38vw);
+    --settings-row-inline: 0.625rem;
   }
 
   .settings-search {
@@ -710,9 +795,21 @@ function handleDiscoverAll() {
   }
 }
 
+@media (pointer: coarse) {
+  .settings-window {
+    --ui-control-height: 2.75rem;
+    --setting-sub-row-height: 2.75rem;
+  }
+
+  .sidebar-tab-btn {
+    min-height: 2.75rem;
+  }
+}
+
 :deep([data-settings-search-match='true']) {
   outline: 2px solid var(--accent-color);
-  outline-offset: 2px;
+  outline-offset: -2px;
+  border-radius: var(--ui-radius-control);
   transition: outline-color 0.2s ease;
 }
 
@@ -733,5 +830,10 @@ function handleDiscoverAll() {
     transform: translateY(0);
     opacity: 1;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in { animation: none; }
+  .settings-content { scroll-behavior: auto; }
 }
 </style>

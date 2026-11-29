@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { computed, ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { PhNetwork, PhArrowClockwise } from '@phosphor-icons/vue';
 import { SettingGroup, StatusBoxGroup } from '@/components/settings';
@@ -19,6 +19,7 @@ const networkInfo = ref<NetworkInfo>({
 
 const isDetecting = ref(false);
 const errorMessage = ref('');
+const lastDetection = computed(() => formatTime(networkInfo.value.detection_time));
 
 async function loadNetworkInfo() {
   try {
@@ -125,10 +126,10 @@ onMounted(() => {
         onClick: detectNetwork,
       }"
       :status-info="
-        networkInfo.detection_time
+        lastDetection
           ? {
               label: t('setting.network.lastDetection'),
-              time: formatTime(networkInfo.detection_time),
+              time: lastDetection,
             }
           : undefined
       "

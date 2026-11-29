@@ -2,7 +2,7 @@ import { flushPromises, shallowMount } from '@vue/test-utils';
 import { createI18n } from 'vue-i18n';
 import { afterEach, expect, it, vi } from 'vitest';
 import en from '@/i18n/locales/en';
-import AIProfileModal from './AIProfileModal.vue';
+import AIProfileEditor from './AIProfileEditor.vue';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -19,9 +19,8 @@ it('tests an edited draft, reusing only a masked saved key', async () => {
     );
   });
   vi.stubGlobal('fetch', fetcher);
-  const wrapper = shallowMount(AIProfileModal, {
+  const wrapper = shallowMount(AIProfileEditor, {
     props: {
-      isOpen: true,
       editProfileId: 12,
       initialData: {
         name: 'Saved',
@@ -35,8 +34,7 @@ it('tests an edited draft, reusing only a masked saved key', async () => {
     global: {
       plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })],
       stubs: {
-        Teleport: true,
-        BaseModal: { template: '<div><slot /><slot name="footer" /></div>' },
+        SettingsEditorDialog: { template: '<div><slot /><slot name="footer" /></div>' },
         SettingItem: { template: '<div><slot /></div>' },
         StatusBoxGroup: {
           props: ['actionButton'],

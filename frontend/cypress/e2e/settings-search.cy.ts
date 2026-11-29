@@ -31,7 +31,7 @@ describe('Settings search', () => {
     cy.get(modal).find('.settings-header .settings-search').should('be.visible').click();
     cy.get(modal).find('.settings-header .settings-search').should('not.exist');
     cy.get(content).find('[role="combobox"]').should('be.focused');
-    cy.contains(content + ' button', 'Can I make the text bigger?').click();
+    cy.contains(content + ' button', 'Can I make the article text bigger?').click();
     cy.get(content).find('[role="option"]').first().should('contain.text', 'Content Font Size');
     cy.get(content).find('[role="combobox"]').type('{downarrow}{enter}');
     cy.get(content)
@@ -45,8 +45,9 @@ describe('Settings search', () => {
     cy.get(content).then(($panel) => {
       const panel = $panel[0].getBoundingClientRect();
       const field = $panel.find('[role="combobox"]')[0].getBoundingClientRect();
+      const title = $panel.find('.search-heading h2')[0].getBoundingClientRect();
       const introduction = $panel.find('.settings-search-main')[0].getBoundingClientRect();
-      expect(field.x + field.width / 2).to.be.closeTo(panel.x + panel.width / 2, 2);
+      expect(field.x).to.be.closeTo(title.x, 2);
       expect(introduction.y + introduction.height / 2).to.be.lessThan(panel.y + panel.height / 2);
     });
     cy.get(content).find('[role="combobox"]').type('porxy host{enter}');
@@ -65,7 +66,7 @@ describe('Settings search', () => {
     openSearch();
     cy.get(content).should('not.contain.text', 'Frequently used settings');
     cy.contains(content + ' button', 'Some feeds are unreachable').should('not.exist');
-    cy.contains(content + ' button', 'Can I make the text bigger?').should('be.visible');
+    cy.contains(content + ' button', 'Can I make the article text bigger?').should('be.visible');
   });
 
   it('suggests daily scenarios and direct shortcuts after recurring use', () => {
@@ -86,7 +87,7 @@ describe('Settings search', () => {
       content + ' button',
       'Can I see article pictures on the train with no signal?'
     ).should('be.visible');
-    cy.contains(content + ' button', 'I found a site I like').should('be.visible');
+    cy.contains(content + ' button', 'How do I subscribe to a new website?').should('be.visible');
     cy.get(content).should('contain.text', 'Frequently used settings');
     cy.contains(content + ' button', 'Language').click();
     cy.get(content)
@@ -128,7 +129,7 @@ describe('Settings search', () => {
     openSettings();
     cy.wait('@aiTranslationSettings');
     openSearch();
-    cy.get(content).find('[role="combobox"]').type('翻译报错');
+    cy.contains(content + ' button', 'Translation failed. How do I fix it?').click();
     cy.get(content).find('[role="option"]').should('have.length', 5);
     cy.get(content).find('[role="option"]').eq(1).should('contain.text', 'Proxy Host');
     cy.get(content).find('[role="option"]').eq(4).should('contain.text', 'Test All');
@@ -136,5 +137,34 @@ describe('Settings search', () => {
     cy.get(content)
       .find('[data-setting-id="translationProfile"]')
       .should('have.attr', 'data-settings-search-match', 'true');
+  });
+
+  it('shows the four default Chinese questions and routes them to the related settings', () => {
+    cy.intercept('GET', '/api/settings', {
+      body: { language: 'zh-CN', translation_enabled: 'false' },
+    }).as('chineseSettings');
+    cy.get(modal).find('button[aria-label="Close"]').first().click();
+    openSettings();
+    cy.wait('@chineseSettings');
+
+    const prompts = [
+      ['怎么订阅一个新的网站？', '添加订阅'],
+      ['翻译失败了，怎么解决？', '启用翻译'],
+      ['在哪里配置 AI？', '添加配置'],
+      ['能把正文的字放大吗？', '正文字号'],
+    ];
+    cy.get(content)
+      .find('.search-suggestions button')
+      .should(($buttons) => {
+        expect($buttons.toArray().map((button) => button.textContent.trim())).to.deep.equal(
+          prompts.map(([question]) => question)
+        );
+      });
+
+    for (const [question, result] of prompts) {
+      cy.contains(content + ' button', question).click();
+      cy.get(content).find('[role="option"]').first().should('contain.text', result);
+      cy.get(content).find('[role="combobox"]').clear();
+    }
   });
 });

@@ -25,7 +25,7 @@ const groupId = useId();
 
 <template>
   <section class="setting-group" :aria-labelledby="groupId">
-    <header class="setting-group-header" :class="{ 'setting-group-header-collapsed': isCollapsed }">
+    <header class="setting-group-header">
       <h3 :id="groupId" class="setting-group-label">
         <button
           v-if="collapsible"
@@ -59,24 +59,19 @@ const groupId = useId();
 <style scoped>
 @reference "../../../style.css";
 .setting-group {
-  @apply min-w-0 border border-border bg-bg-primary;
-  border-radius: var(--ui-radius-surface);
+  @apply min-w-0;
 }
 
 .setting-group-header {
-  @apply flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-3 text-text-primary;
-  padding-block: var(--setting-row-padding, 0.25rem);
-  border-radius: var(--ui-radius-surface) var(--ui-radius-surface) 0 0;
-  background: color-mix(in srgb, var(--bg-secondary) 94%, var(--accent-color));
-}
-
-.setting-group-header-collapsed {
-  @apply border-b-0;
-  border-radius: inherit;
+  @apply mb-2 flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 px-0.5 text-text-primary;
 }
 
 .setting-group-label {
-  @apply m-0 flex min-w-0 items-center gap-2 text-sm font-semibold;
+  @apply m-0 flex min-w-0 items-center gap-2 text-sm font-semibold wrap-anywhere;
+}
+
+.setting-group-label :deep(svg) {
+  @apply shrink-0 text-text-secondary;
 }
 
 .setting-group-actions {
@@ -84,12 +79,13 @@ const groupId = useId();
 }
 
 .setting-group-children {
-  @apply min-w-0;
+  @apply min-w-0 border border-border bg-bg-primary;
+  border-radius: var(--ui-radius-surface);
 }
 
 .setting-group-children > :deep(.setting-item + .setting-item),
 .setting-group-children > :deep(.nested-settings-container + .setting-item) {
-  @apply border-t border-border;
+  border-block-start: 1px solid var(--settings-divider, var(--border-color));
 }
 
 .setting-group-children > :deep(.nested-settings-container:last-child) {

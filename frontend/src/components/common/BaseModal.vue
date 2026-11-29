@@ -32,6 +32,9 @@ interface Props {
   animation?: boolean;
   // Loading state
   loading?: boolean;
+  beforeClose?: () => boolean | Promise<boolean>;
+  labelledBy?: string;
+  closeLabel?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -62,6 +65,7 @@ useModalClose(() => handleClose(), props.zIndex);
 
 // Track if modal is open
 const isOpen = ref(true);
+let closePending = false;
 
 // Computed size classes
 const sizeClasses = computed(() => {
@@ -134,8 +138,16 @@ const containerSizeClasses = computed(() => {
 });
 
 // Handle close
-function handleClose() {
-  if (props.loading) return;
+async function handleClose() {
+  if (props.loading || closePending) return;
+  if (props.beforeClose) {
+    closePending = true;
+    try {
+      if (!(await props.beforeClose())) return;
+    } finally {
+      closePending = false;
+    }
+  }
   isOpen.value = false;
   emit('close');
 }
@@ -179,6 +191,9 @@ onUnmounted(() => {
         containerClass,
       ]"
       :style="containerStyles"
+      :role="labelledBy ? 'dialog' : undefined"
+      :aria-modal="labelledBy ? true : undefined"
+      :aria-labelledby="labelledBy"
       @click.stop
     >
       <!-- Header -->
@@ -198,6 +213,7 @@ onUnmounted(() => {
           v-if="closable && !loading"
           class="text-text-secondary hover:text-text-primary transition-colors text-2xl cursor-pointer"
           :disabled="loading"
+          :aria-label="closeLabel"
           @click="handleClose"
         >
           &times;

@@ -40,7 +40,7 @@ withDefaults(defineProps<Props>(), {
             </template>
             {{ description }}
           </SettingInfo>
-          <div v-else class="text-sm font-medium">
+          <div v-else class="min-w-0 wrap-anywhere text-sm font-medium">
             {{ title }} <span v-if="required" class="text-red-500">*</span>
           </div>
           <span v-if="$slots.meta" class="setting-row-meta"><slot name="meta" /></span>
@@ -68,9 +68,10 @@ withDefaults(defineProps<Props>(), {
 <style scoped>
 @reference "../../../style.css";
 .setting-item {
-  @apply flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3;
+  @apply flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1;
   min-height: var(--setting-row-height, 2.5rem);
   padding-block: var(--setting-row-padding, 0.375rem);
+  padding-inline: var(--settings-row-inline, 0.75rem);
 }
 
 .setting-item-action {
@@ -89,6 +90,8 @@ withDefaults(defineProps<Props>(), {
 
 .setting-item-column {
   @apply flex-col items-stretch;
+  padding-block: 0.625rem;
+  row-gap: 0.5rem;
 }
 
 .setting-item-action-column {

@@ -37,7 +37,7 @@ withDefaults(defineProps<Props>(), {
               </template>
               {{ description }}
             </SettingInfo>
-            <div v-else class="text-sm">
+            <div v-else class="min-w-0 wrap-anywhere text-sm">
               {{ title }} <span v-if="required" class="text-red-500">*</span>
             </div>
             <span v-if="$slots.meta" class="setting-row-meta"><slot name="meta" /></span>
@@ -61,9 +61,10 @@ withDefaults(defineProps<Props>(), {
 <style scoped>
 @reference "../../../style.css";
 .sub-setting-item {
-  @apply flex min-w-0 items-center pe-3;
+  @apply flex min-w-0 items-center;
   min-height: var(--setting-sub-row-height, 2.25rem);
   padding-block: var(--setting-row-padding, 0.25rem);
+  padding-inline-end: var(--settings-row-inline, 0.75rem);
   padding-inline-start: var(--setting-child-inset, 3rem);
 }
 

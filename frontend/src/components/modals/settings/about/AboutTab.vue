@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import { ref, onMounted, type Ref } from 'vue';
+import { ref, onMounted, onBeforeUnmount } from 'vue';
 import {
+  PhArrowUpRight,
   PhArrowsClockwise,
   PhArrowCircleUp,
   PhCheckCircle,
@@ -9,12 +10,12 @@ import {
   PhGear,
   PhGithubLogo,
   PhDownloadSimple,
-  PhInfo,
 } from '@phosphor-icons/vue';
-import { SettingGroup } from '@/components/settings';
 import { openInBrowser } from '@/utils/browser';
 
 const { t } = useI18n();
+const issuesUrl = 'https://github.com/DevXDojo/MrRSS/issues';
+const sponsorUrl = 'https://ko-fi.com/ch3nyang';
 
 interface UpdateInfo {
   has_update: boolean;
@@ -53,39 +54,24 @@ const emit = defineEmits<{
   'download-install-update': [];
 }>();
 
-const appVersion: Ref<string> = ref('');
-const isLoadingVersion: Ref<boolean> = ref(true);
+const appVersion = ref('');
+const isLoadingVersion = ref(true);
+const versionRequest = new AbortController();
 
 onMounted(async () => {
-  // Fetch current version from API
   try {
-    const versionRes = await fetch('/api/version');
-    if (versionRes.ok) {
-      const versionData = await versionRes.json();
-      appVersion.value = versionData.version;
-    } else {
-      console.error('Failed to fetch version:', versionRes.status, versionRes.statusText);
-      appVersion.value = 'Unknown';
-    }
+    const response = await fetch('/api/version', { signal: versionRequest.signal });
+    if (!response.ok) throw new Error(`Failed to fetch version: ${response.status}`);
+    const versionData: { version: string } = await response.json();
+    appVersion.value = versionData.version;
   } catch (e) {
-    console.error('Error fetching version:', e);
-    appVersion.value = 'Unknown';
+    if (!versionRequest.signal.aborted) console.error('Error fetching version:', e);
   } finally {
-    isLoadingVersion.value = false;
+    if (!versionRequest.signal.aborted) isLoadingVersion.value = false;
   }
 });
 
-function handleCheckUpdates() {
-  emit('check-updates');
-}
-
-function handleDownloadInstall() {
-  emit('download-install-update');
-}
-
-function openGitHubRepo() {
-  openInBrowser('https://github.com/DevXDojo/MrRSS');
-}
+onBeforeUnmount(() => versionRequest.abort());
 
 function openGitHubRelease() {
   openInBrowser('https://github.com/DevXDojo/MrRSS/releases/latest');
@@ -98,152 +84,252 @@ function formatBytes(bytes: number): string {
 </script>
 
 <template>
-  <SettingGroup :icon="PhInfo" :title="t('setting.tab.about')">
-    <template #actions>
-      <button
-        data-setting-id="setting.update.checkForUpdates"
-        :disabled="checkingUpdates"
-        class="btn btn-secondary text-xs"
-        @click="handleCheckUpdates"
-      >
-        <PhArrowsClockwise
-          :size="15"
-          :class="{ 'animate-spin': checkingUpdates }"
-        />
-        {{ checkingUpdates ? t('common.checking') : t('setting.update.checkForUpdates') }}
-      </button>
-    </template>
-
-    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5">
-      <img src="/assets/logo.svg" alt="" class="size-6 shrink-0" />
-      <div class="flex min-w-0 flex-wrap items-baseline gap-x-2">
-        <span class="text-sm font-semibold">{{ t('appName') }}</span>
-        <span data-setting-id="setting.about.version" class="break-words text-xs text-text-secondary">
+  <section class="about-page" :aria-label="t('setting.tab.about')">
+    <div class="about-hero">
+      <header class="about-identity">
+        <h2>{{ t('appName') }}</h2>
+        <p class="about-description">{{ t('setting.about.description') }}</p>
+        <p class="about-version" data-setting-id="setting.about.version">
           {{ t('setting.about.version') }}
-          <span v-if="isLoadingVersion" class="animate-pulse">{{ t('common.state.loading') }}</span>
-          <span v-else>{{ appVersion }}</span>
-        </span>
-      </div>
-      <button data-setting-id="setting.about.viewOnGitHub"
-        type="button"
-        class="btn btn-secondary ml-auto text-xs"
-        @click="openGitHubRepo"
-      >
-        <PhGithubLogo :size="16" aria-hidden="true" />
-        {{ t('setting.about.viewOnGitHub') }}
-      </button>
-    </div>
-
-    <div
-      v-if="updateInfo && !updateInfo.error"
-      class="border-t border-border bg-bg-secondary px-3 py-1.5"
-    >
-      <div class="flex items-start gap-2">
-        <PhArrowCircleUp
-          v-if="updateInfo.has_update"
-          :size="17"
-          class="mt-0.5 shrink-0 text-green-500"
-        />
-        <PhCheckCircle v-else :size="17" class="mt-0.5 shrink-0 text-accent" />
-        <div class="flex-1 min-w-0">
-          <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <div class="flex min-w-0 flex-wrap items-baseline gap-x-2">
-              <h4 class="text-sm font-medium">
-                {{ updateInfo.has_update ? t('setting.update.updateAvailable') : t('setting.update.upToDate') }}
-              </h4>
-              <span v-if="updateInfo.has_update" class="break-words text-xs text-text-secondary">
-                {{ t('setting.update.latestVersion') }}: {{ updateInfo.latest_version }}
-              </span>
-            </div>
-
-            <button
-              v-if="updateInfo.has_update && updateInfo.download_url"
-              type="button"
-              :disabled="downloadingUpdate || installingUpdate"
-              class="btn btn-primary ml-auto text-xs"
-              @click="handleDownloadInstall"
-            >
-              <PhCircleNotch
-                v-if="downloadingUpdate"
-                :size="18"
-                class="animate-spin sm:w-5 sm:h-5"
-              />
-              <PhGear v-else-if="installingUpdate" :size="18" class="animate-spin sm:w-5 sm:h-5" />
-              <PhDownloadSimple v-else :size="18" class="sm:w-5 sm:h-5" />
-              <span v-if="downloadingUpdate">{{ t('common.action.downloading') }}</span>
-              <span v-else-if="installingUpdate">{{ t('setting.update.installingUpdate') }}</span>
-              <span v-else>{{ t('modal.update.downloadUpdate') }}</span>
-            </button>
-            <button
-              v-else-if="updateInfo.has_update"
-              type="button"
-              class="btn btn-secondary ml-auto text-xs"
-              @click="openGitHubRelease"
-            >
-              {{ t('setting.update.downloadManually') }}
-            </button>
-          </div>
-
-          <template v-if="updateInfo.has_update && updateInfo.download_url">
-            <div v-if="downloadingUpdate" class="mt-2 text-xs text-text-secondary">
-              <span v-if="downloadProgressKnown">
-                {{ Math.round(downloadProgress) }}% · {{ formatBytes(downloadBytesWritten) }} /
-                {{ formatBytes(downloadTotalBytes) }}
-              </span>
-              <span v-else>{{ formatBytes(downloadBytesWritten) }}</span>
-            </div>
-            <div
-              v-if="downloadErrorCode"
-              class="mt-2 rounded-md border border-red-500/30 bg-red-500/10 p-2 text-xs text-text-secondary"
-            >
-              <p>{{ t('setting.update.downloadFailedHelp') }}</p>
-              <button
-                type="button"
-                class="mt-1 text-accent hover:underline"
-                @click="openGitHubRelease"
-              >
-                {{ t('setting.update.downloadManually') }}
-              </button>
-            </div>
-          </template>
+          <span>{{
+            isLoadingVersion
+              ? t('common.state.loading')
+              : appVersion || t('setting.about.versionUnknown')
+          }}</span>
+        </p>
+        <div class="about-actions">
+          <button
+            type="button"
+            class="about-action about-update-action"
+            data-setting-id="setting.update.checkForUpdates"
+            :disabled="checkingUpdates || downloadingUpdate || installingUpdate"
+            @click="emit('check-updates')"
+          >
+            <PhArrowsClockwise
+              :size="16"
+              :class="{ 'motion-safe:animate-spin': checkingUpdates }"
+              aria-hidden="true"
+            />
+            {{ checkingUpdates ? t('common.checking') : t('setting.update.checkForUpdates') }}
+          </button>
+          <a
+            :href="issuesUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="about-action"
+            data-setting-id="setting.about.reportIssue"
+            @click.left.exact.prevent="openInBrowser(issuesUrl)"
+          >
+            <PhGithubLogo :size="16" aria-hidden="true" />
+            {{ t('setting.about.reportIssue') }}
+            <PhArrowUpRight :size="12" aria-hidden="true" />
+          </a>
+          <a
+            :href="sponsorUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="about-action"
+            data-setting-id="setting.about.sponsorProject"
+            @click.left.exact.prevent="openInBrowser(sponsorUrl)"
+          >
+            <img
+              class="about-sponsor-icon"
+              src="/assets/ko-fi-cup.png"
+              alt=""
+              width="18"
+              height="15"
+            />
+            {{ t('setting.about.sponsorProject') }}
+            <PhArrowUpRight :size="12" aria-hidden="true" />
+          </a>
         </div>
-      </div>
+
+        <div aria-live="polite">
+          <p v-if="updateInfo && !checkingUpdates" class="about-update-status">
+            <template v-if="updateInfo.error">
+              {{ t('common.errors.errorCheckingUpdates') }}
+            </template>
+            <template v-else-if="updateInfo.has_update">
+              <PhArrowCircleUp :size="16" aria-hidden="true" />
+              {{ t('setting.update.updateAvailable') }} · {{ updateInfo.latest_version }}
+            </template>
+            <template v-else>
+              <PhCheckCircle :size="16" aria-hidden="true" />
+              {{ t('setting.update.upToDate') }}
+            </template>
+          </p>
+        </div>
+        <template v-if="updateInfo?.has_update && !updateInfo.error && !checkingUpdates">
+          <button
+            v-if="updateInfo.download_url"
+            type="button"
+            class="about-action about-update-action"
+            :disabled="downloadingUpdate || installingUpdate"
+            @click="emit('download-install-update')"
+          >
+            <PhCircleNotch
+              v-if="downloadingUpdate"
+              :size="16"
+              class="motion-safe:animate-spin"
+              aria-hidden="true"
+            />
+            <PhGear
+              v-else-if="installingUpdate"
+              :size="16"
+              class="motion-safe:animate-spin"
+              aria-hidden="true"
+            />
+            <PhDownloadSimple v-else :size="16" aria-hidden="true" />
+            <span v-if="downloadingUpdate">{{ t('common.action.downloading') }}</span>
+            <span v-else-if="installingUpdate">{{ t('setting.update.installingUpdate') }}</span>
+            <span v-else>{{ t('modal.update.downloadUpdate') }}</span>
+          </button>
+          <div v-if="downloadingUpdate" class="about-download-progress">
+            <span v-if="downloadProgressKnown">
+              {{ Math.round(downloadProgress) }}% · {{ formatBytes(downloadBytesWritten) }} /
+              {{ formatBytes(downloadTotalBytes) }}
+            </span>
+            <span v-else>{{ formatBytes(downloadBytesWritten) }}</span>
+          </div>
+          <p v-if="downloadErrorCode" class="about-download-progress" role="alert">
+            {{ t('setting.update.downloadFailedHelp') }}
+          </p>
+          <button
+            v-if="!updateInfo.download_url || downloadErrorCode"
+            type="button"
+            class="about-action"
+            @click="openGitHubRelease"
+          >
+            {{ t('setting.update.downloadManually') }}
+            <PhArrowUpRight :size="12" aria-hidden="true" />
+          </button>
+        </template>
+      </header>
+      <img class="about-portrait" src="/assets/logo-circle.png" alt="" width="175" height="175" />
     </div>
 
-    <!-- Copyright information at the bottom -->
-    <div class="border-t border-border px-3 py-1.5">
-      <p class="text-text-secondary text-xs">© 2026 MrRSS. All rights reserved.</p>
-      <p class="text-text-secondary text-xs">Open source and available under GPL-3.0 License.</p>
-    </div>
-  </SettingGroup>
+    <footer class="about-footer">
+      <p>{{ t('setting.about.copyright') }}</p>
+      <p>{{ t('setting.about.license') }}</p>
+    </footer>
+  </section>
 </template>
 
 <style scoped>
-@reference "../../../../style.css";
-.btn {
-  @apply flex cursor-pointer items-center gap-1.5 px-2.5 py-1 font-medium transition-colors;
-  min-height: var(--ui-control-height);
-  border-radius: var(--ui-radius-control);
-}
-.btn:disabled {
-  @apply opacity-50 cursor-not-allowed;
-}
-.btn-primary {
-  @apply bg-accent text-white border-none hover:bg-accent-hover;
-}
-.btn-secondary {
-  @apply bg-bg-tertiary border border-border text-text-primary hover:bg-bg-secondary;
+.about-page {
+  max-width: 49rem;
 }
 
-.animate-spin {
-  animation: spin 1s linear infinite;
+.about-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(6rem, 0.85fr);
+  align-items: start;
+  gap: clamp(0.75rem, 5cqi, 2.5rem);
+  padding-block: clamp(0.75rem, 5cqi, 2.25rem) 1.75rem;
 }
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
+
+.about-identity h2 {
+  color: var(--text-primary);
+  font-size: clamp(2.375rem, 8cqi, 4.5rem);
+  font-weight: 700;
+  line-height: 1.03;
+  letter-spacing: -0.055em;
+}
+
+.about-description {
+  margin-block-start: 0.75rem;
+  color: var(--text-primary);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.about-version {
+  margin-block-start: 0.5rem;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.about-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  margin-block-start: 0.75rem;
+}
+
+.about-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: var(--ui-control-height);
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  text-align: start;
+}
+
+.about-action svg,
+.about-sponsor-icon,
+.about-update-status svg {
+  flex: none;
+}
+
+.about-sponsor-icon {
+  object-fit: contain;
+}
+
+.about-update-action {
+  color: var(--accent-color);
+}
+
+.about-action:not(:disabled):hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.about-action:disabled {
+  opacity: 0.65;
+}
+
+.about-update-status,
+.about-download-progress {
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+.about-update-status {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-block-start: 0.75rem;
+}
+
+.about-download-progress {
+  margin-block-end: 0.375rem;
+}
+
+.about-portrait {
+  width: min(100%, 10.9375rem);
+  height: auto;
+  justify-self: center;
+  border-radius: 50%;
+  box-shadow: 0 0.9375rem 2.1875rem color-mix(in srgb, var(--accent-color) 23%, transparent);
+}
+
+.about-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1.25rem;
+  padding-block: 0.875rem;
+  border-top: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+@container settings-pane (max-width: 22rem) {
+  .about-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(4.375rem, 0.55fr);
+    padding-block-end: 1.25rem;
   }
 }
 </style>

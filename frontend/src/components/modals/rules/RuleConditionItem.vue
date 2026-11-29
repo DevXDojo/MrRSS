@@ -97,13 +97,15 @@ function handleMultiSelectUpdate(values: (string | number)[]): void {
 </script>
 
 <template>
-  <div class="condition-row bg-bg-secondary border border-border rounded-lg p-2 sm:p-3">
-    <div class="flex flex-wrap gap-2 items-end">
+  <div class="condition-row rounded-lg border border-border bg-bg-primary p-2.5">
+    <div class="condition-fields">
       <!-- NOT toggle button -->
       <div class="flex-shrink-0">
         <label class="block text-[10px] sm:text-xs text-text-secondary mb-1">&nbsp;</label>
         <button
           :class="['not-btn', condition.negate ? 'active' : '']"
+          type="button"
+          :aria-pressed="condition.negate ?? false"
           :title="t('modal.filter.not')"
           @click="emit('update:negate')"
         >
@@ -137,7 +139,7 @@ function handleMultiSelectUpdate(values: (string | number)[]): void {
       </div>
 
       <!-- Value input -->
-      <div class="flex-1 min-w-[100px] sm:min-w-[140px]">
+      <div class="condition-value min-w-0 flex-1 basis-[10rem]">
         <label class="block text-[10px] sm:text-xs text-text-secondary mb-1">{{
           t('modal.filter.filterValue')
         }}</label>
@@ -231,7 +233,9 @@ function handleMultiSelectUpdate(values: (string | number)[]): void {
         <label class="block text-[10px] sm:text-xs text-text-secondary mb-1">&nbsp;</label>
         <button
           class="btn-danger-icon"
+          type="button"
           :title="t('setting.rule.removeCondition')"
+          :aria-label="t('setting.rule.removeCondition')"
           @click="emit('remove')"
         >
           <PhTrash :size="16" class="sm:w-[18px] sm:h-[18px]" />
@@ -243,9 +247,21 @@ function handleMultiSelectUpdate(values: (string | number)[]): void {
 
 <style scoped>
 @reference "../../../style.css";
+.condition-fields {
+  @apply flex min-w-0 flex-wrap items-end gap-2;
+}
+
+@container settings-pane (max-width: 33rem) {
+  .condition-value { flex-basis: 75%; }
+}
+
+@container settings-pane (max-width: 22rem) {
+  .condition-fields > div:nth-child(2) { flex: 1 1 55%; }
+  .condition-fields > div:nth-child(3):not(.condition-value) { flex: 1 1 100%; }
+}
 .input-field {
   @apply p-1.5 sm:p-2 border border-border rounded-md bg-bg-primary text-text-primary focus:border-accent focus:outline-none transition-colors;
-  height: 38px;
+  min-height: var(--ui-control-height);
 }
 
 .btn-danger-icon {

@@ -5,6 +5,7 @@ interface Props {
   modelValue: string;
   placeholder?: string;
   asciiOnly?: boolean;
+  commitOnInput?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -44,9 +45,11 @@ function onInput(event: Event) {
   }
 
   localValue.value = value;
+  if (props.commitOnInput) emit('update:modelValue', value);
 }
 
 function onChange(event: Event) {
+  if (props.commitOnInput) return;
   const target = event.target as HTMLInputElement;
   localValue.value = target.value;
   emit('update:modelValue', target.value);

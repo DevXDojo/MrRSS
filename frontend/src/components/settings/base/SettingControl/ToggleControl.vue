@@ -29,7 +29,12 @@ function handleChange(event: Event) {
 <style scoped>
 @reference "../../../../style.css";
 .toggle {
-  @apply w-10 h-5 appearance-none bg-bg-tertiary rounded-full relative cursor-pointer border border-border transition-colors checked:bg-accent checked:border-accent shrink-0;
+  @apply relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full border border-border bg-bg-tertiary transition-colors;
+}
+
+.toggle:checked {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
 }
 
 .toggle:disabled {
@@ -42,6 +47,15 @@ function handleChange(event: Event) {
 }
 
 .toggle:checked::after {
-  transform: translateX(20px);
+  transform: translateX(1rem);
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle, .toggle::after { transition: none; }
 }
 </style>

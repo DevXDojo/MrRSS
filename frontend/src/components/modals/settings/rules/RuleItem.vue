@@ -28,6 +28,7 @@ interface Props {
   isDragging?: boolean;
   isDragOver?: boolean;
   isDropBefore?: boolean;
+  disabled?: boolean;
 }
 
 defineProps<Props>();
@@ -35,7 +36,7 @@ defineProps<Props>();
 const emit = defineEmits<{
   'toggle-enabled': [];
   apply: [];
-  edit: [];
+  edit: [event: MouseEvent];
   delete: [];
   'drag-start': [event: DragEvent];
   'drag-end': [];
@@ -127,20 +128,20 @@ function formatActions(rule: Rule): string {
       :class="{
         dragging: isDragging,
       }"
-      draggable="true"
+      :draggable="!disabled"
       @dragstart="emit('drag-start', $event)"
       @dragend="emit('drag-end')"
       @dragover="emit('drag-over', $event)"
       @dragleave="emit('drag-leave', $event)"
       @drop="emit('drop', $event)"
     >
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <!-- Drag Handle -->
         <div class="drag-handle" @mousedown.stop>
           <PhDotsSixVertical :size="16" aria-hidden="true" />
         </div>
 
-        <div class="min-w-0 flex-1">
+        <div class="min-w-[min(9rem,100%)] flex-1">
           <div class="truncate text-sm font-medium" :class="{ 'text-text-secondary': !rule.enabled }">
             {{ rule.name || t('modal.rule.rules') + ' #' + rule.id }}
           </div>
@@ -157,13 +158,14 @@ function formatActions(rule: Rule): string {
           </div>
         </div>
 
+        <div class="ml-auto flex items-center gap-1">
         <ToggleControl
           :model-value="rule.enabled"
+          :disabled="disabled"
           :aria-label="rule.name || t('modal.rule.rules')"
           @update:model-value="emit('toggle-enabled')"
         />
 
-        <div class="flex shrink-0 items-center gap-1">
           <button
             type="button"
             class="setting-icon-action"
@@ -175,7 +177,7 @@ function formatActions(rule: Rule): string {
             <PhPlay v-if="!isApplying" :size="16" />
             <span v-else class="animate-spin text-sm">⟳</span>
           </button>
-          <button type="button" class="setting-icon-action" :title="t('modal.rule.editRule')" :aria-label="t('modal.rule.editRule')" @click="emit('edit')">
+          <button type="button" class="setting-icon-action" :title="t('modal.rule.editRule')" :aria-label="t('modal.rule.editRule')" aria-haspopup="dialog" :disabled="disabled" @click="emit('edit', $event)">
             <PhPencil :size="16" />
           </button>
           <button
@@ -183,6 +185,7 @@ function formatActions(rule: Rule): string {
             class="setting-icon-action setting-icon-action-danger"
             :title="t('modal.rule.deleteRule')"
             :aria-label="t('modal.rule.deleteRule')"
+            :disabled="disabled"
             @click="emit('delete')"
           >
             <PhTrash :size="16" />

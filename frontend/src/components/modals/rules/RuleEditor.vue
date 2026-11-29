@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref, computed, watch, type Ref, type ComputedRef } from 'vue';
+import { ref, computed, watch, useId, type Ref, type ComputedRef } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhLightning, PhPlus, PhFunnel, PhListChecks } from '@phosphor-icons/vue';
+import { PhPlus, PhFunnel, PhListChecks, PhInfo } from '@phosphor-icons/vue';
 import RuleLogicConnector from './RuleLogicConnector.vue';
 import RuleAction from './RuleAction.vue';
 import RuleConditionItem from './RuleConditionItem.vue';
@@ -12,9 +12,9 @@ import {
 } from '@/composables/rules/useRuleOptions';
 import { useRuleConditions } from '@/composables/rules/useRuleConditions';
 import { useRuleActions } from '@/composables/rules/useRuleActions';
-import BaseModal from '@/components/common/BaseModal.vue';
-import ModalFooter from '@/components/common/ModalFooter.vue';
-import TipBox from '@/components/settings/base/TipBox.vue';
+import { ButtonControl } from '@/components/settings';
+import SettingsEditorDialog from '@/components/settings/base/SettingsEditorDialog.vue';
+import { useSettingsEditorGuard } from '@/composables/ui/useSettingsEditorGuard';
 
 const { t } = useI18n();
 
@@ -44,12 +44,12 @@ interface Rule {
 }
 
 interface Props {
-  show?: boolean;
   rule?: Rule | null;
+  saving?: boolean;
+  saveFailed?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  show: false,
   rule: null,
 });
 
@@ -95,9 +95,15 @@ const hasUnsavedChanges = computed(() => {
 });
 
 // Computed title
-const modalTitle = computed(() => {
+const editorTitle = computed(() => {
   return props.rule ? t('modal.rule.editRule') : t('modal.rule.addRule');
 });
+const nameId = useId();
+const { canLeave, dismiss } = useSettingsEditorGuard(
+  () => hasUnsavedChanges.value,
+  () => !!props.saving,
+  () => emit('close')
+);
 
 // Initialize form when rule changes
 watch(
@@ -160,10 +166,7 @@ const isValid: ComputedRef<boolean> = computed(() => {
 
 // Save handler
 function handleSave(): void {
-  if (!isValid.value) {
-    window.showToast(t('setting.rule.noActionsSelected'), 'warning');
-    return;
-  }
+  if (!isValid.value || props.saving) return;
 
   const rule: Rule = {
     id: props.rule ? props.rule.id : Date.now(),
@@ -180,46 +183,19 @@ function handleSave(): void {
 
   emit('save', rule);
 }
-
-async function handleClose(checkUnsaved = false): Promise<void> {
-  // Check for unsaved changes if requested
-  if (checkUnsaved && hasUnsavedChanges.value) {
-    const confirmed = await window.showConfirm({
-      title: t('modal.common.unsavedChangesTitle'),
-      message: t('modal.common.unsavedChangesMessage'),
-      confirmText: t('common.action.discard'),
-      cancelText: t('common.cancel'),
-      isDanger: true,
-    });
-
-    if (!confirmed) {
-      return;
-    }
-  }
-
-  emit('close');
-}
 </script>
 
 <template>
-  <BaseModal v-if="show" size="2xl" :z-index="70" @close="handleClose(true)">
-    <!-- Custom Header -->
-    <template #header>
-      <h3 class="text-lg font-semibold m-0 flex items-center gap-2 text-text-primary">
-        <PhLightning :size="20" />
-        {{ modalTitle }}
-      </h3>
-    </template>
-
-    <!-- Content -->
-    <div class="space-y-3 px-3 pt-3 pb-20 sm:px-4">
+  <SettingsEditorDialog :title="editorTitle" :busy="saving" :before-close="canLeave" @close="emit('close')">
+    <fieldset :disabled="saving" class="min-w-0 space-y-4">
       <!-- Rule Name -->
       <div class="space-y-1">
-        <label class="block text-sm font-medium text-text-primary">{{
+        <label :for="nameId" class="block text-sm font-medium text-text-primary">{{
           t('modal.rule.name')
         }}</label>
         <input
           v-model="ruleName"
+          :id="nameId"
           type="text"
           :placeholder="t('modal.rule.namePlaceholder')"
           class="input-field w-full"
@@ -227,16 +203,19 @@ async function handleClose(checkUnsaved = false): Promise<void> {
       </div>
 
       <!-- Conditions Section -->
-      <div class="space-y-1.5">
+      <div class="space-y-2 border-t border-border pt-3">
         <div class="flex items-center justify-between">
-          <label class="flex items-center gap-2 text-sm font-medium text-text-primary">
+          <h5 class="flex items-center gap-2 text-sm font-medium text-text-primary">
             <PhFunnel :size="16" />
             {{ t('modal.rule.condition') }}
-          </label>
+          </h5>
         </div>
 
         <!-- Logic Precedence Tip -->
-        <TipBox type="help" :title="t('modal.rule.logicPrecedence')" />
+        <p class="flex items-start gap-2 text-xs text-text-secondary">
+          <PhInfo :size="15" class="shrink-0" aria-hidden="true" />
+          {{ t('modal.rule.logicPrecedence') }}
+        </p>
 
         <!-- Empty state -->
         <div
@@ -276,22 +255,19 @@ async function handleClose(checkUnsaved = false): Promise<void> {
         </div>
 
         <!-- Add condition button -->
-        <button
-          class="btn-secondary flex items-center gap-1.5 text-xs"
-          @click="addCondition"
-        >
+        <button class="btn-secondary flex items-center gap-1.5 text-xs" @click="addCondition">
           <PhPlus :size="16" />
           {{ t('modal.rule.addCondition') }}
         </button>
       </div>
 
       <!-- Actions Section -->
-      <div class="space-y-1.5">
+      <div class="space-y-2 border-t border-border pt-3">
         <div class="flex items-center justify-between">
-          <label class="flex items-center gap-2 text-sm font-medium text-text-primary">
+          <h5 class="flex items-center gap-2 text-sm font-medium text-text-primary">
             <PhListChecks :size="16" />
             {{ t('modal.rule.actions') }}
-          </label>
+          </h5>
         </div>
 
         <!-- Empty state -->
@@ -326,33 +302,34 @@ async function handleClose(checkUnsaved = false): Promise<void> {
           {{ t('modal.rule.addAction') }}
         </button>
       </div>
-    </div>
+    </fieldset>
 
     <!-- Footer -->
     <template #footer>
-      <ModalFooter
-        align="right"
-        :secondary-button="{
-          label: t('common.cancel'),
-          onClick: () => handleClose(true),
-        }"
-        :primary-button="{
-          label: t('common.action.saveChanges'),
-          disabled: !isValid,
-          onClick: handleSave,
-        }"
+      <p v-if="saveFailed" role="alert" class="mr-auto text-xs text-red-600 dark:text-red-400">
+        {{ t('common.errors.savingSettings') }}
+      </p>
+      <ButtonControl
+        type="secondary"
+        :label="t('common.cancel')"
+        :disabled="saving"
+        @click="dismiss"
+      />
+      <ButtonControl
+        type="primary"
+        :label="saving ? t('common.action.saving') : t('common.action.saveChanges')"
+        :disabled="!isValid"
+        :loading="saving"
+        @click="handleSave"
       />
     </template>
-  </BaseModal>
+  </SettingsEditorDialog>
 </template>
 
 <style scoped>
 @reference "../../../style.css";
 .input-field {
   @apply p-2 border border-border rounded-md bg-bg-primary text-text-primary text-sm focus:border-accent focus:outline-none transition-colors;
-  height: 38px;
-}
-.btn-secondary {
-  @apply bg-bg-tertiary text-text-primary border border-border px-4 py-2.5 rounded-lg cursor-pointer font-medium hover:bg-bg-secondary transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  min-height: var(--ui-control-height);
 }
 </style>

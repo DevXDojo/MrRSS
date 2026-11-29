@@ -269,7 +269,8 @@ onUnmounted(() =>
 
     <div>
       <div
-        class="flex flex-wrap items-center justify-between gap-1.5 border-b border-border px-3 py-1"
+        class="feed-management-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2"
+        :class="{ 'feed-management-toolbar-selected': selectedCount > 0 }"
       >
         <label
           class="flex cursor-pointer select-none items-center gap-2 text-sm text-text-secondary"
@@ -282,7 +283,7 @@ onUnmounted(() =>
             @change="toggleSelectAll"
           />
           <span>{{ t('common.search.selectAll') }}</span>
-          <span class="text-xs text-text-tertiary">
+          <span class="text-xs" :class="selectedCount ? 'font-medium text-accent' : 'text-text-secondary'">
             {{
               t('common.search.totalAndSelected', { total: totalFeeds, selected: selectedCount })
             }}
@@ -647,6 +648,14 @@ onUnmounted(() =>
 </template>
 
 <style scoped>
+.feed-management-toolbar {
+  background: var(--settings-inset, var(--bg-secondary));
+}
+
+.feed-management-toolbar-selected {
+  background: color-mix(in srgb, var(--accent-color) 8%, var(--bg-primary));
+}
+
 .feed-table-row {
   display: grid;
   grid-template-columns: 16px 24px minmax(110px, 1fr) 60px 80px 42px 36px 64px;
