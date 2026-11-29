@@ -36,6 +36,8 @@ const tagOptions = computed<SelectOption[]>(() => {
 
 // New tag creation state
 const showNewTagModal = ref(false);
+const savingTag = ref(false);
+const tagError = ref(false);
 
 function toggleTag(tagId: number) {
   const newSelection = props.selectedTags.includes(tagId)
@@ -57,6 +59,9 @@ function closeNewTagModal() {
 }
 
 async function handleSaveTag(name: string, color: string) {
+  if (savingTag.value) return;
+  savingTag.value = true;
+  tagError.value = false;
   try {
     const res = await fetch('/api/tags', {
       method: 'POST',
@@ -74,11 +79,13 @@ async function handleSaveTag(name: string, color: string) {
       pendingTagName.value = '';
       window.showToast(t('modal.tag.tagCreated'), 'success');
     } else {
-      window.showToast(t('common.errors.createFailed'), 'error');
+      tagError.value = true;
     }
   } catch (e) {
     console.error('Failed to create tag:', e);
-    window.showToast(t('common.errors.createFailed'), 'error');
+    tagError.value = true;
+  } finally {
+    savingTag.value = false;
   }
 }
 
@@ -91,6 +98,7 @@ function handleSelectChange(value: string | number) {
 
 // Handle add new tag from dropdown
 function handleAddNewTag(tagName: string) {
+  tagError.value = false;
   pendingTagName.value = tagName;
   showNewTagModal.value = true;
 }
@@ -109,12 +117,21 @@ const pendingTagName = ref('');
       <span
         v-for="tagId in selectedTags"
         :key="tagId"
-        class="inline-flex items-center gap-1 px-2 py-1 text-xs rounded text-white"
-        :style="{ backgroundColor: store.tagMap.get(tagId)?.color || '#3B82F6' }"
+        class="inline-flex min-w-0 items-center gap-1.5 rounded px-2 py-1 text-xs bg-bg-tertiary"
       >
-        {{ store.tagMap.get(tagId)?.name }}
-        <button class="hover:text-gray-200" @click="removeTag(tagId)">
-          <PhX :size="14" />
+        <span
+          class="size-2 shrink-0 rounded-full"
+          :style="{ backgroundColor: store.tagMap.get(tagId)?.color }"
+          aria-hidden="true"
+        />
+        <span class="min-w-0 break-words">{{ store.tagMap.get(tagId)?.name }}</span>
+        <button
+          type="button"
+          class="shrink-0 text-text-secondary hover:text-accent"
+          :aria-label="t('modal.tag.removeTagName', { name: store.tagMap.get(tagId)?.name })"
+          @click="removeTag(tagId)"
+        >
+          <PhX :size="14" aria-hidden="true" />
         </button>
       </span>
     </div>
@@ -123,6 +140,7 @@ const pendingTagName = ref('');
     <BaseSelect
       :model-value="''"
       :options="tagOptions"
+      searchable
       allow-add
       :add-placeholder="t('modal.tag.createNew')"
       :position="'auto'"
@@ -136,6 +154,8 @@ const pendingTagName = ref('');
         v-if="showNewTagModal"
         :editing-tag="null"
         :initial-name="pendingTagName"
+        :saving="savingTag"
+        :error="tagError ? t('common.errors.createFailed') : undefined"
         @close="closeNewTagModal"
         @save="handleSaveTag"
       />

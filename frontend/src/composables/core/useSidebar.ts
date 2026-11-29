@@ -415,6 +415,7 @@ export function useSidebar() {
           y: e.clientY,
           items,
           data: feed,
+          subject: feed.title,
           callback: handleFeedAction,
         },
       })
@@ -466,7 +467,7 @@ export function useSidebar() {
             : 'sidebar.categoryActions.unsubscribeConfirm',
           { name: categoryName, count: feeds.length }
         ),
-        confirmText: t('common.action.confirm'),
+        confirmText: t(dissolve ? 'sidebar.categoryActions.dissolve' : 'common.action.unsubscribe'),
         cancelText: t('common.action.cancel'),
         isDanger: !dissolve,
       });
@@ -587,6 +588,7 @@ export function useSidebar() {
           y: e.clientY,
           items: items,
           data: categoryName,
+          subject: categoryName === 'uncategorized' ? t('sidebar.feedList.uncategorized') : categoryName,
           callback: handleCategoryAction,
         },
       })

@@ -29,6 +29,7 @@ const en: TranslationMessages = {
       retryPreview: 'Reload source preview',
       generating: 'Reading sources and organizing the report… You can stop at any time.',
       result: 'Your reading briefing',
+      configure: 'Report settings and sources',
       provenance: '{count} selected articles · {model}',
       copy: 'Copy report',
       sources: 'Sources',
@@ -63,6 +64,8 @@ const en: TranslationMessages = {
       markAllReadShortcut: 'Mark All as Read',
       markAllReadConfirmMessage: 'Are you sure you want to mark all articles as read?',
       markAllReadConfirmTitle: 'Mark All as Read',
+      markListReadConfirmMessage: 'Mark all articles in this list as read?',
+      markFilteredReadConfirmMessage: 'Mark the {count} articles matching the current list as read?',
       markAboveReadConfirmMessage:
         'Are you sure you want to mark all articles above this one as read?',
       markAboveReadConfirmTitle: 'Mark Above as Read',
@@ -80,6 +83,7 @@ const en: TranslationMessages = {
       batchReadUpdateFailed: 'Failed to update the selected articles',
       noArticlesToMark: 'No articles to mark',
       selectArticles: 'Select articles',
+      exitArticleSelection: 'Exit selection',
       selectArticle: 'Select article',
       deselectArticle: 'Deselect article',
       selectAllVisible: 'Select all visible articles',
@@ -130,6 +134,7 @@ const en: TranslationMessages = {
       historySaveFailed: 'The answer was generated but could not be saved to chat history.',
       stopGenerating: 'Stop generating',
       aiChatInputPlaceholder: 'Type a message...',
+      sendMessage: 'Send message',
       aiChatWelcome: 'Ask me anything about this article!',
       confirmDeleteSession: 'Are you sure you want to delete this chat session?',
       hideThinking: 'Hide Thinking',
@@ -182,7 +187,7 @@ const en: TranslationMessages = {
       loadingArticles: 'Loading articles…',
       more: 'More',
       options: 'List options',
-      appliesImmediately: 'Applies immediately',
+      appliesImmediately: 'Sort and grouping apply immediately',
       sorting: { label: 'Sort by date', newest: 'Newest first', oldest: 'Oldest first' },
       grouping: {
         label: 'Group by',
@@ -236,6 +241,10 @@ const en: TranslationMessages = {
     },
     toolbar: {
       customize: 'Customize Toolbar',
+      preview: 'Toolbar preview',
+      actionList: 'Article actions',
+      previewEmpty: 'No article actions are visible in this view.',
+      unavailableHere: 'Hidden in the current view',
       customizeHint:
         'Choose visible buttons and their order. Translation and export buttons appear when their features are enabled.',
       reset: 'Restore Defaults',
@@ -366,6 +375,7 @@ const en: TranslationMessages = {
       clear: 'Clear',
     },
     contextMenu: {
+      label: 'Context Menu',
       copyImage: 'Copy Image',
       copyLink: 'Copy Link',
       copyTitle: 'Copy Title',
@@ -414,6 +424,10 @@ const en: TranslationMessages = {
       title: 'Title',
     },
     imageViewer: {
+      title: 'Image viewer',
+      previousImage: 'Previous image',
+      nextImage: 'Next image',
+      loadFailed: 'Could not load this image. You can try opening the original.',
       enterFullscreen: 'Fullscreen (F)',
       exitFullscreen: 'Exit fullscreen (F / Esc)',
       fullscreenFailed: 'Could not change fullscreen mode. Try the fullscreen button again.',
@@ -527,6 +541,14 @@ const en: TranslationMessages = {
       startDiscovery: 'Start discovery',
     },
     feed: {
+      sourceType: 'Subscription source',
+      siteAccess: 'Site access',
+      xpathExtraFields: 'More XPath fields',
+      sourceRSS: 'RSS URL',
+      sourceScript: 'Script',
+      sourceEmail: 'Email',
+      useRSSHub: 'Use RSSHub',
+      organization: 'Category and tags',
       previewTitle: 'Preview feed',
       previewHint:
         'Browse the latest articles before subscribing. Previewing does not save a subscription or change reading state.',
@@ -548,6 +570,7 @@ const en: TranslationMessages = {
         'Enter the exact website origin (scheme and host). Used for feed and article requests to that origin only. Stored encrypted on this device.',
 
       contentOptions: 'Full-text extraction',
+      contentOptionsStandaloneHelp: 'Leave the selectors empty for automatic extraction. Fetch the article again after saving.',
       contentOptionsHelp:
         'Applies to this subscription. Leave selectors empty for automatic extraction. Save these settings separately, then fetch the article again.',
       contentSelector: 'Content CSS selector',
@@ -603,6 +626,7 @@ const en: TranslationMessages = {
       feedRefreshStarted: 'Feed refresh started',
       feedRefreshFailed: 'Failed to reload feed',
       reloadFeed: 'Reload Feed',
+      reloadFeedConfirm: 'Refreshing {name} this way also marks its existing visible articles as unread.',
       reloadingFeed: 'Reloading Feed...',
       feedsDeletedSuccess: 'Feeds deleted successfully',
       feedsMovedSuccess: 'Feeds moved successfully',
@@ -751,6 +775,12 @@ const en: TranslationMessages = {
       createNew: 'Create New Tag',
       createTag: 'Create Tag',
       editTag: 'Edit Tag',
+      editTagName: 'Edit {name}',
+      removeTagName: 'Remove tag {name}',
+      deleteTag: 'Delete {name}',
+      deleteFailed: 'Could not delete the tag.',
+      searchTags: 'Search tags',
+      colorChoice: 'Color {color}',
       loadFailed: 'Failed to load tags',
       manageTags: 'Manage Tags',
       name: 'Tag Name',
@@ -764,8 +794,10 @@ const en: TranslationMessages = {
       and: 'AND',
       applyFilters: 'Apply Filters',
       filterConditions: 'Filter Conditions',
-      clearFilters: 'Clear Filters',
+      clearConditions: 'Clear Conditions',
+      emptyDraft: 'Without conditions, the list shows all articles.',
       conditionAlways: 'Always (all articles)',
+      conditionValueRequired: 'Enter a value for this condition or remove it.',
       contains: 'Contains',
       exactMatch: 'Exact Match',
       favoriteStatus: 'Favorite Status',
@@ -800,8 +832,7 @@ const en: TranslationMessages = {
       feedLastUpdateStatus: 'Feed Update Status',
       updateSuccess: 'Success',
       updateFailed: 'Failed',
-      logicPrecedence:
-        'Conditions are evaluated with the following precedence: NOT > AND > OR. This means NOT is evaluated first, then AND, and finally OR.',
+      logicPrecedence: 'NOT is evaluated first, then AND, then OR.',
     },
     rule: {
       actions: 'Actions',
@@ -820,8 +851,6 @@ const en: TranslationMessages = {
       rulesDesc: 'Create automation rules to automatically perform actions on articles',
       ruleAppliedSuccess: 'Rule applied successfully',
       savedSuccess: 'Rule saved successfully',
-      logicPrecedence:
-        'Conditions are evaluated with the following precedence: NOT > AND > OR. This means NOT is evaluated first, then AND, and finally OR.',
     },
     opml: {
       export: 'Export Feeds',
@@ -1013,7 +1042,7 @@ const en: TranslationMessages = {
       aiSearchEnabledDesc: 'Use AI to intelligently search articles with keyword expansion',
       endpoint: 'Endpoint',
       aiEndpointDesc:
-        'Full API URL: /chat/completions, Claude /v1/messages, or Gemini /v1beta (uses the model below)',
+        'Use the full API URL, including /chat/completions, Claude /v1/messages, or Gemini /v1beta.',
       aiEndpointPlaceholder: 'https://api.openai.com/v1/chat/completions',
       aiFeatures: 'AI Features',
       aiModel: 'Model Name',
@@ -1076,6 +1105,7 @@ const en: TranslationMessages = {
       clearAllChatsFailed: 'Failed to clear chat history',
       clearAllChatsSuccess: 'Chat history cleared successfully',
       configValid: 'Config Valid',
+      connectionSettings: 'Connection settings',
       connectionSuccess: 'Connection',
       isBeta:
         'This feature is still in beta and may be unstable or have issues. Please use with caution.',

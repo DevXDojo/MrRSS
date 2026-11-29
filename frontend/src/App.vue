@@ -483,6 +483,8 @@ function onFeedUpdated(): void {
       :x="contextMenu.x"
       :y="contextMenu.y"
       :items="contextMenu.items"
+      :subject="contextMenu.subject"
+      :label="t('common.contextMenu.label')"
       @close="contextMenu.show = false"
       @action="handleContextMenuAction"
     />
@@ -519,6 +521,7 @@ function onFeedUpdated(): void {
       :title="multiSelectDialog.title"
       :message="multiSelectDialog.message"
       :options="multiSelectDialog.options"
+      :searchable="multiSelectDialog.searchable"
       :confirm-text="multiSelectDialog.confirmText"
       :cancel-text="multiSelectDialog.cancelText"
       @confirm="multiSelectDialog.onConfirm"

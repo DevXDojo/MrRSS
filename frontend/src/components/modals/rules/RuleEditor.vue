@@ -1,20 +1,17 @@
 <script setup lang="ts">
-import { ref, computed, watch, useId, type Ref, type ComputedRef } from 'vue';
+import { ref, computed, watch, useId, nextTick, useTemplateRef, type Ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhPlus, PhFunnel, PhListChecks, PhInfo } from '@phosphor-icons/vue';
+import { PhPlus, PhInfo } from '@phosphor-icons/vue';
 import RuleLogicConnector from './RuleLogicConnector.vue';
 import RuleAction from './RuleAction.vue';
 import RuleConditionItem from './RuleConditionItem.vue';
-import {
-  useRuleOptions,
-  type Condition,
-  isMultiSelectField,
-} from '@/composables/rules/useRuleOptions';
+import { useRuleOptions, type Condition } from '@/composables/rules/useRuleOptions';
 import { useRuleConditions } from '@/composables/rules/useRuleConditions';
 import { useRuleActions } from '@/composables/rules/useRuleActions';
-import { ButtonControl } from '@/components/settings';
+import OverlayTabs from '@/components/common/OverlayTabs.vue';
 import SettingsEditorDialog from '@/components/settings/base/SettingsEditorDialog.vue';
 import { useSettingsEditorGuard } from '@/composables/ui/useSettingsEditorGuard';
+import { useConditionValidation } from '@/composables/rules/useConditionValidation';
 
 const { t } = useI18n();
 
@@ -99,6 +96,14 @@ const editorTitle = computed(() => {
   return props.rule ? t('modal.rule.editRule') : t('modal.rule.addRule');
 });
 const nameId = useId();
+const paneId = useId();
+const conditionValidation = useConditionValidation(conditions, paneId + '-panel-conditions');
+const addActionButton = useTemplateRef<HTMLButtonElement>('addActionButton');
+const activePane = ref<'conditions' | 'actions'>('conditions');
+const panes = computed(() => [
+  { id: 'conditions' as const, label: t('modal.rule.condition') },
+  { id: 'actions' as const, label: t('modal.rule.actions') },
+]);
 const { canLeave, dismiss } = useSettingsEditorGuard(
   () => hasUnsavedChanges.value,
   () => !!props.saving,
@@ -109,6 +114,8 @@ const { canLeave, dismiss } = useSettingsEditorGuard(
 watch(
   () => props.rule,
   (newRule) => {
+    activePane.value = 'conditions';
+    conditionValidation.resetValidation();
     if (newRule) {
       ruleName.value = newRule.name || '';
       conditions.value = newRule.conditions ? JSON.parse(JSON.stringify(newRule.conditions)) : [];
@@ -132,6 +139,7 @@ watch(
 // Condition helpers
 function addCondition(): void {
   addConditionHelper(conditions.value);
+  conditionValidation.focusValue(conditions.value.length - 1);
 }
 
 function removeCondition(index: number): void {
@@ -159,25 +167,26 @@ function updateAction(index: number, value: string): void {
   updateActionHelper(actions, index, value);
 }
 
-// Form validation
-const isValid: ComputedRef<boolean> = computed(() => {
-  return actions.value.length > 0;
-});
-
 // Save handler
 function handleSave(): void {
-  if (!isValid.value || props.saving) return;
+  if (props.saving) return;
+  if (
+    !conditionValidation.validate(() => {
+      activePane.value = 'conditions';
+    })
+  )
+    return;
+  if (!actions.value.length) {
+    activePane.value = 'actions';
+    void nextTick(() => addActionButton.value?.focus());
+    return;
+  }
 
   const rule: Rule = {
     id: props.rule ? props.rule.id : Date.now(),
     name: ruleName.value || t('modal.rule.rules'),
     enabled: props.rule ? props.rule.enabled : true,
-    conditions: conditions.value.filter((c) => {
-      if (isMultiSelectField(c.field)) {
-        return c.values && c.values.length > 0;
-      }
-      return c.value !== '';
-    }),
+    conditions: [...conditions.value],
     actions: [...actions.value],
   };
 
@@ -186,7 +195,12 @@ function handleSave(): void {
 </script>
 
 <template>
-  <SettingsEditorDialog :title="editorTitle" :busy="saving" :before-close="canLeave" @close="emit('close')">
+  <SettingsEditorDialog
+    :title="editorTitle"
+    :busy="saving"
+    :before-close="canLeave"
+    @close="emit('close')"
+  >
     <fieldset :disabled="saving" class="min-w-0 space-y-4">
       <!-- Rule Name -->
       <div class="space-y-1">
@@ -202,31 +216,34 @@ function handleSave(): void {
         />
       </div>
 
-      <!-- Conditions Section -->
-      <div class="space-y-2 border-t border-border pt-3">
-        <div class="flex items-center justify-between">
-          <h5 class="flex items-center gap-2 text-sm font-medium text-text-primary">
-            <PhFunnel :size="16" />
-            {{ t('modal.rule.condition') }}
-          </h5>
-        </div>
+      <OverlayTabs
+        v-model="activePane"
+        :id-prefix="paneId"
+        :label="editorTitle"
+        :items="panes"
+        :disabled="saving"
+      />
 
+      <div
+        v-show="activePane === 'conditions'"
+        :id="paneId + '-panel-conditions'"
+        :aria-labelledby="paneId + '-tab-conditions'"
+        role="tabpanel"
+        class="space-y-2"
+      >
         <!-- Logic Precedence Tip -->
-        <p class="flex items-start gap-2 text-xs text-text-secondary">
+        <p v-if="conditions.length > 1" class="flex items-start gap-2 text-xs text-text-secondary">
           <PhInfo :size="15" class="shrink-0" aria-hidden="true" />
-          {{ t('modal.rule.logicPrecedence') }}
+          {{ t('modal.filter.logicPrecedence') }}
         </p>
 
         <!-- Empty state -->
-        <div
-          v-if="conditions.length === 0"
-          class="rounded-md border border-border bg-bg-secondary px-2.5 py-1.5 text-text-secondary"
-        >
+        <div v-if="conditions.length === 0" class="py-1 text-text-secondary">
           <p class="text-sm">{{ t('modal.filter.conditionAlways') }}</p>
         </div>
 
         <!-- Condition list -->
-        <div v-else class="space-y-1.5">
+        <div v-else>
           <div v-for="(condition, index) in conditions" :key="condition.id">
             <!-- Logic connector -->
             <RuleLogicConnector
@@ -239,6 +256,7 @@ function handleSave(): void {
             <RuleConditionItem
               :condition="condition"
               :index="index"
+              :incomplete="conditionValidation.isIncomplete(condition)"
               @update:field="
                 (value) => {
                   condition.field = value;
@@ -255,26 +273,21 @@ function handleSave(): void {
         </div>
 
         <!-- Add condition button -->
-        <button class="btn-secondary flex items-center gap-1.5 text-xs" @click="addCondition">
+        <button type="button" class="overlay-button overlay-ghost" @click="addCondition">
           <PhPlus :size="16" />
           {{ t('modal.rule.addCondition') }}
         </button>
       </div>
 
-      <!-- Actions Section -->
-      <div class="space-y-2 border-t border-border pt-3">
-        <div class="flex items-center justify-between">
-          <h5 class="flex items-center gap-2 text-sm font-medium text-text-primary">
-            <PhListChecks :size="16" />
-            {{ t('modal.rule.actions') }}
-          </h5>
-        </div>
-
+      <div
+        v-show="activePane === 'actions'"
+        :id="paneId + '-panel-actions'"
+        :aria-labelledby="paneId + '-tab-actions'"
+        role="tabpanel"
+        class="space-y-2"
+      >
         <!-- Empty state -->
-        <div
-          v-if="actions.length === 0"
-          class="rounded-md border border-border bg-bg-secondary px-2.5 py-1.5 text-text-secondary"
-        >
+        <div v-if="actions.length === 0" class="py-1 text-text-secondary">
           <p class="text-sm">{{ t('setting.rule.noActionsSelected') }}</p>
         </div>
 
@@ -294,7 +307,9 @@ function handleSave(): void {
 
         <!-- Add action button -->
         <button
-          class="btn-secondary flex items-center gap-1.5 text-xs"
+          ref="addActionButton"
+          type="button"
+          class="overlay-button overlay-ghost"
           :disabled="actions.length >= actionOptions.length"
           @click="addAction"
         >
@@ -309,19 +324,22 @@ function handleSave(): void {
       <p v-if="saveFailed" role="alert" class="mr-auto text-xs text-red-600 dark:text-red-400">
         {{ t('common.errors.savingSettings') }}
       </p>
-      <ButtonControl
-        type="secondary"
-        :label="t('common.cancel')"
+      <button
+        type="button"
+        class="overlay-button overlay-secondary"
         :disabled="saving"
         @click="dismiss"
-      />
-      <ButtonControl
-        type="primary"
-        :label="saving ? t('common.action.saving') : t('common.action.saveChanges')"
-        :disabled="!isValid"
-        :loading="saving"
+      >
+        {{ t('common.cancel') }}
+      </button>
+      <button
+        type="button"
+        class="overlay-button overlay-primary"
+        :disabled="saving"
         @click="handleSave"
-      />
+      >
+        {{ saving ? t('common.action.saving') : t('common.action.saveChanges') }}
+      </button>
     </template>
   </SettingsEditorDialog>
 </template>
@@ -329,7 +347,9 @@ function handleSave(): void {
 <style scoped>
 @reference "../../../style.css";
 .input-field {
-  @apply p-2 border border-border rounded-md bg-bg-primary text-text-primary text-sm focus:border-accent focus:outline-none transition-colors;
+  @apply p-2 border rounded-md text-text-primary text-sm transition-colors;
   min-height: var(--ui-control-height);
+  border-color: var(--overlay-line);
+  background-color: var(--overlay-inset);
 }
 </style>

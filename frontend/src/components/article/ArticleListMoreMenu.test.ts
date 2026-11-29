@@ -23,11 +23,11 @@ describe('article list more menu', () => {
     const wrapper = createMenu();
     try {
       const trigger = wrapper.get('button');
-      expect(trigger.classes()).toContain('text-accent');
+      expect(trigger.classes()).toContain('is-active');
       expect(trigger.find('span').exists()).toBe(false);
 
       await wrapper.setProps({ sortOrder: 'oldest', groupBy: 'date', filterCount: 0 });
-      expect(trigger.classes()).not.toContain('text-accent');
+      expect(trigger.classes()).not.toContain('is-active');
       expect(trigger.find('span').exists()).toBe(false);
     } finally {
       wrapper.unmount();

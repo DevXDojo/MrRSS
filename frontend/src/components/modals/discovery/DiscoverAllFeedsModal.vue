@@ -2,7 +2,6 @@
 import { computed } from 'vue';
 import { watch, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhCircleNotch } from '@phosphor-icons/vue';
 import { useDiscoverAllFeeds } from '@/composables/discovery/useDiscoverAllFeeds';
 import DiscoveryProgress from './DiscoveryProgress.vue';
 import DiscoveryResults from './DiscoveryResults.vue';
@@ -47,7 +46,7 @@ function close() {
 
 // Computed subscribe button text
 const subscribeButtonText = computed(() => {
-  if (isSubscribing) {
+  if (isSubscribing.value) {
     return t('modal.feed.subscribing');
   }
   return t('modal.feed.subscribeSelected');
@@ -81,7 +80,14 @@ watch(
 </script>
 
 <template>
-  <BaseModal v-if="show" size="4xl" :z-index="70" @close="close">
+  <BaseModal
+    v-if="show"
+    size="2xl"
+    :z-index="70"
+    :loading="isSubscribing"
+    :before-close="() => !isSubscribing"
+    @close="close"
+  >
     <!-- Header -->
     <template #header>
       <div class="min-w-0">
@@ -95,7 +101,7 @@ watch(
     </template>
 
     <!-- Content -->
-    <div class="p-4 sm:p-6">
+    <div class="px-4 py-3 sm:px-5 sm:py-4">
       <!-- Loading State -->
       <DiscoveryProgress
         v-if="isDiscovering"
@@ -105,22 +111,22 @@ watch(
       />
 
       <!-- Error State -->
-      <div
-        v-else-if="errorMessage"
-        class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-3 sm:p-4 text-red-600 dark:text-red-400 text-sm sm:text-base"
-      >
-        {{ errorMessage }}
+      <div v-else-if="errorMessage" role="alert" class="space-y-2 text-sm">
+        <p>{{ errorMessage }}</p>
+        <button
+          type="button"
+          class="overlay-button overlay-ghost -ms-2"
+          @click="startDiscovery(true)"
+        >
+          {{ t('modal.discovery.rescanAllFeeds') }}
+        </button>
       </div>
 
-      <div
-        v-else-if="infoMessage"
-        class="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-700 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-300 sm:p-4 sm:text-base"
-        role="status"
-      >
+      <div v-else-if="infoMessage" class="space-y-2 text-sm text-text-secondary" role="status">
         <p>{{ infoMessage }}</p>
         <button
           type="button"
-          class="mt-2 font-medium text-accent hover:underline"
+          class="overlay-button overlay-ghost -ms-2"
           @click="startDiscovery(true)"
         >
           {{ t('modal.discovery.rescanAllFeeds') }}
@@ -133,37 +139,31 @@ watch(
         :discovered-feeds="discoveredFeeds"
         :selected-feeds="selectedFeeds"
         :all-selected="allSelected"
+        :busy="isSubscribing"
         @toggle-feed-selection="toggleFeedSelection"
         @select-all="selectAll"
       />
-
-      <!-- Initial State (should not be visible as discovery auto-starts) -->
-      <div v-else class="text-center py-12 sm:py-16">
-        <PhCircleNotch
-          :size="48"
-          class="sm:w-16 sm:h-16 text-accent mx-auto mb-3 sm:mb-4 animate-spin"
-        />
-        <p class="text-text-secondary text-base sm:text-lg">
-          {{ t('common.pagination.preparing') }}...
-        </p>
-      </div>
     </div>
 
     <!-- Footer -->
     <template #footer>
       <ModalFooter
-        align="space-between"
+        align="right"
         :secondary-button="{
-          label: t('common.cancel'),
+          label: isDiscovering ? t('common.cancel') : t('common.close'),
           disabled: isSubscribing,
           onClick: close,
         }"
-        :primary-button="{
-          label: subscribeButtonLabel,
-          disabled: !hasSelection || isSubscribing,
-          loading: isSubscribing,
-          onClick: subscribeSelected,
-        }"
+        :primary-button="
+          discoveredFeeds.length && !isDiscovering
+            ? {
+                label: subscribeButtonLabel,
+                disabled: !hasSelection || isSubscribing,
+                loading: isSubscribing,
+                onClick: subscribeSelected,
+              }
+            : undefined
+        "
       />
     </template>
   </BaseModal>

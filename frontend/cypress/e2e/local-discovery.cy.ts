@@ -89,4 +89,18 @@ describe('Local article discovery', () => {
     cy.contains('button', 'Add Subscription').click();
     cy.wait('@addFeed').its('request.body.category').should('eq', feed.category);
   });
+
+  it('returns from a failed subscription preview to the filled address', () => {
+    cy.intercept('POST', '/api/feeds/preview', { statusCode: 503 }).as('preview');
+    cy.window().then((win) => win.dispatchEvent(new win.CustomEvent('show-add-feed')));
+    const url = 'https://example.test/research.xml';
+    const address = 'input[placeholder*="rsshub"]';
+    cy.get(address).should('be.focused').type(url);
+    cy.contains('button', 'Preview feed').click();
+    cy.wait('@preview').its('request.body.url').should('equal', url);
+    cy.contains('[role="alert"]', 'Could not load this feed').should('be.visible');
+    cy.get('body').type('{esc}');
+    cy.get(address).should('have.value', url);
+    cy.contains('button', 'Preview feed').should('be.focused');
+  });
 });

@@ -52,10 +52,24 @@ describe('Settings editor dialogs', () => {
   });
 
   it('opens new profile and rule forms as dialogs over settings', () => {
+    cy.intercept('POST', '/api/ai/profiles/test-config', { statusCode: 400 }).as('testConfig');
     cy.contains(`${modal} nav button`, /^AI$/).click();
     cy.contains(`${modal} button`, 'Add Profile').click();
     cy.get(`${editor} [role="dialog"]`).should('be.visible').and('contain.text', 'Add Profile');
     cy.get(`${modal} .settings-window`).should('have.attr', 'inert');
+    cy.contains(`${editor} [role="tab"]`, 'Custom Headers').click();
+    cy.contains(`${editor} button`, /^Save$/).click();
+    cy.get(`${editor} input[aria-invalid="true"]`).should('be.focused');
+    cy.contains(`${editor} small`, 'Profile name is required').should('be.visible');
+    cy.get(`${editor} input[id$="-model"]`).then(($model) => {
+      const original = String($model.val());
+      cy.wrap($model).clear();
+      cy.get(`${editor} [data-testid="test-connection"]`).click();
+      cy.wrap($model).should('be.focused').and('have.attr', 'aria-invalid', 'true');
+      cy.contains(`${editor} small`, 'Model name is required').should('be.visible');
+      cy.get('@testConfig.all').should('have.length', 0);
+      cy.wrap($model).type(original);
+    });
     cy.get(`${editor} [aria-label="Close"]`).click();
     cy.contains(`${modal} button`, 'Add Profile').should('be.focused');
 
@@ -75,6 +89,7 @@ describe('Settings editor dialogs', () => {
     cy.contains(`${modal} nav button`, /^AI$/).click();
     cy.get(`${modal} [aria-label="Edit Profile"]`).click();
     cy.get(`${editor} h3`).should('be.focused');
+    cy.contains(`${editor} [role="tab"]`, 'Custom Headers').click();
     cy.contains(`${editor} button`, 'Add Header').click();
     cy.get(`${editor} .key-value-pair input`).eq(0).type('X-Client');
     cy.get(`${editor} .key-value-pair input`).eq(1).type('MrRSS');
@@ -85,13 +100,39 @@ describe('Settings editor dialogs', () => {
     });
 
     cy.get(`${editor} [aria-label="Close"]`).click();
-    cy.contains('h3', 'Unsaved Changes').closest('[data-modal-open]').contains('button', 'Cancel').click();
+    cy.contains('h3', 'Unsaved Changes')
+      .closest('[data-modal-open]')
+      .contains('button', 'Cancel')
+      .should('be.focused')
+      .trigger('keydown', { key: 'Enter' })
+      .click();
+    cy.contains('h3', 'Unsaved Changes').should('not.exist');
     cy.get(`${editor} .key-value-pair input`).eq(1).should('have.value', 'MrRSS');
     cy.get(`${editor} [data-modal-open]`).should('have.attr', 'data-modal-open', 'true');
     cy.get('body').type('{esc}');
     cy.contains('h3', 'Unsaved Changes').closest('[data-modal-open]').contains('button', 'Discard').click();
     cy.get(editor).should('not.exist');
     cy.get(`${modal} [aria-label="Edit Profile"]`).should('be.focused');
+  });
+
+  it('locates an incomplete rule condition before saving the rule', () => {
+    cy.intercept('POST', '/api/settings', { body: { success: true } }).as('saveRule');
+    cy.contains(`${modal} nav button`, 'Rules').click();
+    cy.get(`${modal} [aria-label="Edit Rule"]`).first().click();
+    cy.contains(`${editor} button`, 'Add Condition').click();
+    const value = `${editor} [data-condition-value] input`;
+    cy.get(value).should('be.focused');
+    cy.contains(`${editor} [role="tab"]`, 'Actions').click();
+    cy.contains(`${editor} button`, 'Save Changes').click();
+    cy.get(value).should('be.focused').and('have.attr', 'aria-invalid', 'true');
+    cy.contains(`${editor} [role="alert"]`, 'Enter a value for this condition').should('be.visible');
+    cy.get('@saveRule.all').should('have.length', 0);
+    cy.get(value).type('Design Weekly');
+    cy.contains(`${editor} button`, 'Save Changes').click();
+    cy.wait('@saveRule').then(({ request }) => {
+      expect(JSON.parse(request.body.rules)[0].conditions[0].value).to.equal('Design Weekly');
+    });
+    cy.get(editor).should('not.exist');
   });
 
   it('keeps a failed rule edit open and preserves the rule order and enable state on retry', () => {

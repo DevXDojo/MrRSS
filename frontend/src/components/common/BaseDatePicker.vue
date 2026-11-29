@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { PhCalendar, PhCaretLeft, PhCaretRight } from '@phosphor-icons/vue';
 import { useSettings } from '@/composables/core/useSettings';
@@ -38,7 +38,10 @@ const PANEL_MARGIN = 6;
 
 const rootRef = ref<HTMLElement>();
 const inputRef = ref<HTMLInputElement>();
+const triggerRef = ref<HTMLButtonElement>();
 const panelRef = ref<HTMLElement>();
+const panelId = useId();
+const panelTarget = shallowRef<HTMLElement | string>('body');
 const isOpen = ref(false);
 const isEditing = ref(false);
 const panelStyle = ref<Record<string, string>>({
@@ -206,16 +209,20 @@ function updatePosition(): void {
   const element = inputRef.value;
   if (!element) return;
   const rect = element.getBoundingClientRect();
-  const left = Math.max(8, Math.min(rect.left, window.innerWidth - PANEL_WIDTH - 8));
-  let top = rect.bottom + PANEL_MARGIN;
-  if (top + PANEL_HEIGHT > window.innerHeight - 8 && rect.top > PANEL_HEIGHT) {
-    top = rect.top - PANEL_MARGIN - PANEL_HEIGHT;
-  }
+  const width = Math.min(PANEL_WIDTH, window.innerWidth - 16);
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+  const below = window.innerHeight - rect.bottom - PANEL_MARGIN - 8;
+  const above = rect.top - PANEL_MARGIN - 8;
+  const opensUp = below < PANEL_HEIGHT && above > below;
+  const maxHeight = Math.max(0, opensUp ? above : below);
   panelStyle.value = {
     position: 'fixed',
-    top: `${Math.max(8, top)}px`,
+    ...(opensUp
+      ? { bottom: `${window.innerHeight - rect.top + PANEL_MARGIN}px` }
+      : { top: `${rect.bottom + PANEL_MARGIN}px` }),
     left: `${left}px`,
-    width: `${PANEL_WIDTH}px`,
+    width: `${width}px`,
+    maxHeight: `${maxHeight}px`,
     zIndex: '70',
   };
 }
@@ -224,23 +231,29 @@ function addListeners(): void {
   document.addEventListener('pointerdown', onPointerDown, true);
   window.addEventListener('resize', updatePosition);
   window.addEventListener('scroll', updatePosition, true);
-  document.addEventListener('keydown', onKeydown);
 }
 
 function removeListeners(): void {
   document.removeEventListener('pointerdown', onPointerDown, true);
   window.removeEventListener('resize', updatePosition);
   window.removeEventListener('scroll', updatePosition, true);
-  document.removeEventListener('keydown', onKeydown);
 }
 
 function open(): void {
   if (props.disabled || isOpen.value) return;
   todayIso.value = toIso(new Date());
   syncView();
+  panelTarget.value = rootRef.value?.closest<HTMLElement>('[data-modal-open="true"]') ?? 'body';
   updatePosition();
   isOpen.value = true;
   addListeners();
+  void nextTick(() => {
+    const panel = panelRef.value;
+    const choice = panel?.querySelector<HTMLElement>('.is-selected:not(:disabled)') ??
+      panel?.querySelector<HTMLElement>('.is-today:not(:disabled)') ??
+      panel?.querySelector<HTMLElement>('.date-picker-day:not(:disabled)');
+    choice?.focus({ preventScroll: true });
+  });
 }
 
 function close(): void {
@@ -267,17 +280,19 @@ function onPointerDown(event: PointerEvent): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
+  if (event.isComposing) return;
   const target = event.target;
   if (!(target instanceof Node)) return;
   const inPanel = panelRef.value?.contains(target);
-  if (!inPanel && !rootRef.value?.contains(target)) return;
   if (event.key === 'Escape') {
+    if (!isOpen.value && !isEditing.value) return;
     event.preventDefault();
     event.stopPropagation();
     cancelEdit();
+    if (inPanel) triggerRef.value?.focus({ preventScroll: true });
     return;
   }
-  if (target === inputRef.value) return;
+  if (!isOpen.value || target === inputRef.value) return;
   if (event.key === 'ArrowLeft') {
     event.preventDefault();
     changeMonth(-1);
@@ -297,6 +312,7 @@ function selectDate(iso: string): void {
   if (outOfRange(iso)) return;
   commit(iso);
   close();
+  triggerRef.value?.focus({ preventScroll: true });
 }
 
 function selectToday(): void {
@@ -306,6 +322,7 @@ function selectToday(): void {
 function clear(): void {
   commit('');
   close();
+  triggerRef.value?.focus({ preventScroll: true });
 }
 
 const weekStart = computed(() => {
@@ -355,7 +372,7 @@ onBeforeUnmount(removeListeners);
 </script>
 
 <template>
-  <div ref="rootRef" class="date-picker">
+  <div ref="rootRef" class="date-picker" @keydown="onKeydown">
     <input
       ref="inputRef"
       class="date-picker-input"
@@ -370,21 +387,22 @@ onBeforeUnmount(removeListeners);
       @click="open"
       @blur="onBlur"
       @keydown.enter.prevent="commit()"
-      @keydown.esc.stop.prevent="cancelEdit"
     />
     <button
+      ref="triggerRef"
       type="button"
       class="date-picker-trigger"
       :disabled="disabled"
       :aria-label="t('common.datePicker.open')"
       :aria-expanded="isOpen"
+      :aria-controls="isOpen ? panelId : undefined"
       @click.stop="toggle"
     >
       <PhCalendar :size="16" />
     </button>
 
-    <Teleport to="body">
-      <div v-if="isOpen" ref="panelRef" class="date-picker-panel" :style="panelStyle">
+    <Teleport :to="panelTarget">
+      <div v-if="isOpen" :id="panelId" ref="panelRef" class="overlay-popover date-picker-panel" :style="panelStyle" @keydown="onKeydown">
         <div class="date-picker-header">
           <button
             type="button"
@@ -475,11 +493,13 @@ onBeforeUnmount(removeListeners);
 }
 
 .date-picker-panel {
-  @apply flex flex-col gap-1.5 p-2 border border-border bg-bg-primary rounded-lg shadow-lg;
+  @apply flex flex-col gap-1.5 overflow-y-auto overscroll-contain p-2;
 }
 
 .date-picker-header {
   @apply flex items-center justify-between gap-1;
+  background-color: var(--overlay-inset);
+  border-radius: var(--ui-radius-control);
 }
 
 .date-picker-title {
@@ -514,14 +534,13 @@ onBeforeUnmount(removeListeners);
 }
 
 .date-picker-day.is-selected {
-  background-color: var(--accent-color);
-  color: #ffffff;
+  background-color: var(--overlay-hover);
+  color: var(--accent-color);
   font-weight: 600;
 }
 
 .date-picker-day.is-selected:hover {
-  filter: brightness(0.92);
-  background-color: var(--accent-color);
+  background-color: color-mix(in srgb, var(--accent-color) 17%, var(--overlay-paper));
 }
 
 .date-picker-day:disabled {

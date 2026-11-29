@@ -217,7 +217,7 @@ describe('Sidebar and subscription management', () => {
     cy.get(header('Beta')).rightclick();
     cy.contains('Unsubscribe category').click();
     cy.contains('including favorites').should('be.visible');
-    cy.contains('button', /^Confirm$/).click();
+    cy.contains('button', /^Unsubscribe$/).click();
     cy.wait('@categoryAction')
       .its('request.body')
       .should('deep.equal', { category: 'Beta', action: 'unsubscribe' });

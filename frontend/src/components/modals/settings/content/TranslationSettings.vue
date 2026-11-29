@@ -1,11 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import {
-  PhGlobe,
-  PhTranslate,
-  PhBroom,
-} from '@phosphor-icons/vue';
+import { PhGlobe, PhTranslate, PhBroom } from '@phosphor-icons/vue';
 import {
   SettingGroup,
   SettingWithToggle,
@@ -42,7 +38,6 @@ function updateSetting(key: keyof SettingsData, value: any) {
 }
 
 const isClearingCache = ref(false);
-const showCustomTemplates = ref(false);
 
 // Preset templates for common translation services
 const customTemplates = [
@@ -72,7 +67,9 @@ const customTemplates = [
   },
 ];
 
-function applyTemplate(template: (typeof customTemplates)[0]) {
+function applyTemplate(name: string | number) {
+  const template = customTemplates.find((item) => item.name === name);
+  if (!template) return;
   // Convert placeholders back to {{}} format
   const bodyTemplate = template.bodyTemplate
     .replace(/%text%/g, '{{text}}')
@@ -87,7 +84,6 @@ function applyTemplate(template: (typeof customTemplates)[0]) {
     custom_translation_body_template: bodyTemplate,
     custom_translation_response_path: template.responsePath,
   });
-  showCustomTemplates.value = false;
 }
 
 async function clearTranslationCache() {
@@ -122,7 +118,11 @@ async function clearTranslationCache() {
 </script>
 
 <template>
-  <SettingGroup data-setting-id="setting.content.translation" :icon="PhGlobe" :title="t('setting.content.translation')">
+  <SettingGroup
+    data-setting-id="setting.content.translation"
+    :icon="PhGlobe"
+    :title="t('setting.content.translation')"
+  >
     <SettingWithToggle
       data-setting-id="setting.content.enableTranslation"
       :icon="PhTranslate"
@@ -402,17 +402,18 @@ async function clearTranslationCache() {
       <!-- AI Translation Prompt -->
       <template v-if="settings.translation_provider === 'ai'">
         <!-- AI Profile Selection -->
-        <SubSettingItem
-          data-setting-id="translationProfile"
-          :title="t('setting.ai.selectProfile')"
-        >
+        <SubSettingItem data-setting-id="translationProfile" :title="t('setting.ai.selectProfile')">
           <AIProfileSelector
             :model-value="settings.ai_translation_profile_id"
             @update:model-value="updateSetting('ai_translation_profile_id', $event)"
           />
         </SubSettingItem>
 
-        <SubSettingItem data-setting-id="setting.content.aiTranslationPrompt" :title="t('setting.content.aiTranslationPrompt')" layout="editor">
+        <SubSettingItem
+          data-setting-id="setting.content.aiTranslationPrompt"
+          :title="t('setting.content.aiTranslationPrompt')"
+          layout="editor"
+        >
           <TextAreaControl
             :model-value="settings.ai_translation_prompt"
             :placeholder="t('setting.content.aiTranslationPromptPlaceholder')"
@@ -430,30 +431,15 @@ async function clearTranslationCache() {
           data-setting-id="setting.translation.custom.template"
           :title="t('setting.translation.custom.template')"
         >
-          <div class="relative">
-            <button
-              type="button"
-              class="btn-secondary text-xs"
-              :aria-expanded="showCustomTemplates"
-              @click="showCustomTemplates = !showCustomTemplates"
-            >
-              {{ t('setting.content.custom.selectTemplate') }}
-            </button>
-            <div
-              v-if="showCustomTemplates"
-              class="absolute right-0 z-50 mt-1 overflow-hidden rounded-md border border-border bg-bg-primary shadow-lg"
-            >
-              <button
-                v-for="tmpl in customTemplates"
-                :key="tmpl.name"
-                type="button"
-                class="w-full cursor-pointer px-3 py-1.5 text-left text-sm hover:bg-bg-secondary"
-                @click="applyTemplate(tmpl)"
-              >
-                {{ tmpl.name }}
-              </button>
-            </div>
-          </div>
+          <BaseSelect
+            :model-value="''"
+            :options="
+              customTemplates.map((template) => ({ value: template.name, label: template.name }))
+            "
+            :placeholder="t('setting.content.custom.selectTemplate')"
+            width="w-40 sm:w-52"
+            @update:model-value="applyTemplate"
+          />
         </SubSettingItem>
 
         <!-- Custom Translation Endpoint -->
@@ -493,7 +479,11 @@ async function clearTranslationCache() {
         </SubSettingItem>
 
         <!-- Custom Translation Headers -->
-        <SubSettingItem data-setting-id="setting.translation.custom.headers" :title="t('setting.translation.custom.headers')" layout="editor">
+        <SubSettingItem
+          data-setting-id="setting.translation.custom.headers"
+          :title="t('setting.translation.custom.headers')"
+          layout="editor"
+        >
           <KeyValueList
             :model-value="settings.custom_translation_headers"
             :key-placeholder="t('setting.content.custom.headerName') || 'Header name'"
@@ -551,7 +541,12 @@ async function clearTranslationCache() {
         </SubSettingItem>
 
         <!-- Custom Translation Language Mapping -->
-        <SubSettingItem data-setting-id="setting.translation.custom.langMapping" :title="t('setting.translation.custom.langMapping')" :description="t('setting.translation.custom.langMappingDesc')" layout="editor">
+        <SubSettingItem
+          data-setting-id="setting.translation.custom.langMapping"
+          :title="t('setting.translation.custom.langMapping')"
+          :description="t('setting.translation.custom.langMappingDesc')"
+          layout="editor"
+        >
           <KeyValueList
             compact
             :model-value="settings.custom_translation_lang_mapping"

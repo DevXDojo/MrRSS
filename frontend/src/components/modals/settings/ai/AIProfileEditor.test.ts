@@ -35,18 +35,12 @@ it('tests an edited draft, reusing only a masked saved key', async () => {
       plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })],
       stubs: {
         SettingsEditorDialog: { template: '<div><slot /><slot name="footer" /></div>' },
-        SettingItem: { template: '<div><slot /></div>' },
-        StatusBoxGroup: {
-          props: ['actionButton'],
-          template:
-            '<button data-test="test-connection" @click="actionButton.onClick()">Test</button>',
-        },
       },
     },
   });
   try {
     await wrapper.get(`input[placeholder="${en.setting.ai.aiModelPlaceholder}"]`).setValue('New');
-    await wrapper.get('[data-test=test-connection]').trigger('click');
+    await wrapper.get('[data-testid=test-connection]').trigger('click');
     await flushPromises();
     expect(fetcher.mock.calls[0][0]).toBe('/api/ai/profiles/test-config');
     expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toMatchObject({
@@ -56,7 +50,7 @@ it('tests an edited draft, reusing only a masked saved key', async () => {
     expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).not.toHaveProperty('api_key');
 
     await wrapper.get('input[type=password]').setValue('new-fixture-key');
-    await wrapper.get('[data-test=test-connection]').trigger('click');
+    await wrapper.get('[data-testid=test-connection]').trigger('click');
     await flushPromises();
     const draft = JSON.parse(String(fetcher.mock.calls[1][1]?.body));
     expect(draft).toMatchObject({ model: 'New', api_key: 'new-fixture-key' });

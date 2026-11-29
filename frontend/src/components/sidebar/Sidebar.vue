@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted } from 'vue';
+import { nextTick, ref, watch, onMounted, onUnmounted } from 'vue';
 import ActivityBar from './ActivityBar.vue';
 import FeedList from './FeedList.vue';
 
@@ -15,6 +15,13 @@ const emit = defineEmits<{
 
 const isFeedListPinned = ref(localStorage.getItem('FeedListPinned') !== 'false');
 const sidebarRoot = ref<HTMLElement | null>(null);
+let drawerOpener: HTMLElement | null = null;
+watch(() => props.isOpen, async (open) => {
+  if (!open || (isFeedListPinned.value && window.innerWidth >= 768)) return;
+  drawerOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  await nextTick();
+  sidebarRoot.value?.querySelector<HTMLElement>('.feed-drawer-wrapper')?.focus({ preventScroll: true });
+});
 watch(isFeedListPinned, (pinned) => {
   localStorage.setItem('FeedListPinned', String(pinned));
 });
@@ -41,8 +48,21 @@ const emitShowSettings = () => window.dispatchEvent(new CustomEvent('show-settin
 const toggleFeedList = () => emit('toggle');
 function collapseFloatingFeedList(event?: Event) {
   if (isFeedListPinned.value || !props.isOpen) return;
-  if (event?.target instanceof Node && sidebarRoot.value?.contains(event.target)) return;
+  if (
+    event?.target instanceof Element &&
+    (sidebarRoot.value?.contains(event.target) ||
+      event.target.closest('.context-menu, .setting-info-text, [data-modal-open="true"]'))
+  ) return;
   handleFeedListCollapse();
+}
+
+function handleDrawerEscape(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.isComposing || event.repeat) return;
+  if (isFeedListPinned.value && window.innerWidth >= 768) return;
+  event.preventDefault();
+  event.stopPropagation();
+  handleFeedListCollapse();
+  if (drawerOpener?.isConnected) drawerOpener.focus({ preventScroll: true });
 }
 onMounted(() => {
   window.addEventListener('toggle-feed-list', toggleFeedList);
@@ -71,7 +91,13 @@ onUnmounted(() => {
 
     <!-- Feed Drawer -->
     <Transition name="drawer-position">
-      <div v-if="isOpen" class="feed-drawer-wrapper" :class="{ pinned: isFeedListPinned }">
+      <div
+        v-if="isOpen"
+        class="feed-drawer-wrapper"
+        :class="{ pinned: isFeedListPinned }"
+        tabindex="-1"
+        @keydown.esc="handleDrawerEscape"
+      >
         <FeedList
           :is-expanded="isOpen"
           :is-pinned="isFeedListPinned"
@@ -87,7 +113,7 @@ onUnmounted(() => {
     <Transition name="overlay-fade">
       <div
         v-if="isOpen"
-        class="fixed inset-0 bg-black/50 z-10 md:hidden"
+        class="overlay-scrim fixed inset-0 z-10 md:hidden"
         @click="handleFeedListCollapse"
       ></div>
     </Transition>
@@ -151,8 +177,11 @@ onUnmounted(() => {
 
 /* Mobile devices */
 @media (max-width: 767px) {
+  .feed-drawer-wrapper,
   .feed-drawer-wrapper:not(.pinned) {
+    position: absolute;
     left: 44px;
+    inset-block: 0;
   }
 }
 

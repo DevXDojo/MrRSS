@@ -2,7 +2,7 @@
 import { withShortcut } from '@/composables/ui/shortcutBindings';
 import { useAppStore, type ArticleSortOrder } from '@/stores/app';
 import { useI18n } from 'vue-i18n';
-import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick, type Ref } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick, useId, useTemplateRef, type Ref } from 'vue';
 import {
   PhArrowClockwise,
   PhList,
@@ -59,6 +59,7 @@ const reportArticles = ref<Article[] | null>(null);
 const isRefreshing = ref(false);
 const savedScrollTop = ref(0);
 const showRefreshTooltip = ref(false);
+const refreshTooltipId = useId();
 // Track articles that should be temporarily kept in list even if read
 const temporarilyKeepArticles = ref<Set<number>>(new Set());
 const selectionMode = ref(false);
@@ -333,6 +334,8 @@ const visibleArticles = computed(() =>
     : orderGroupedArticles(filteredArticles.value, store.articleGroupBy, store.articleSortOrder)
 );
 const selectedArticleCount = computed(() => selectedArticleIds.value.size);
+const selectVisibleButton = useTemplateRef<HTMLButtonElement>('selectVisibleButton');
+const articleMoreMenu = useTemplateRef<InstanceType<typeof ArticleListMoreMenu>>('articleMoreMenu');
 const allVisibleArticlesSelected = computed(
   () =>
     visibleArticles.value.length > 0 &&
@@ -341,11 +344,17 @@ const allVisibleArticlesSelected = computed(
 
 function enterSelectionMode(): void {
   selectionMode.value = true;
+  void nextTick(() => selectVisibleButton.value?.focus({ preventScroll: true }));
 }
 
 function exitSelectionMode(): void {
   selectionMode.value = false;
   selectedArticleIds.value = new Set();
+}
+
+function closeSelectionFromToolbar(): void {
+  exitSelectionMode();
+  articleMoreMenu.value?.focusTrigger();
 }
 
 function toggleArticleSelection(articleId: number): void {
@@ -389,7 +398,7 @@ async function applySelectedReadState(read: boolean): Promise<void> {
     if (!result.ok) throw new Error(`HTTP ${result.status}`);
 
     updateSelectedReadState(new Set(ids), read);
-    exitSelectionMode();
+    closeSelectionFromToolbar();
     await Promise.allSettled([store.fetchUnreadCounts(), store.fetchFilterCounts()]);
     window.showToast(
       t(read ? 'article.action.markedSelectedAsRead' : 'article.action.markedSelectedAsUnread', {
@@ -887,6 +896,12 @@ function onRefreshTooltipHide(): void {
   showRefreshTooltip.value = false;
 }
 
+function onRefreshTooltipEscape(event: KeyboardEvent) {
+  if (!showRefreshTooltip.value) return;
+  event.stopPropagation();
+  onRefreshTooltipHide();
+}
+
 // Article selection and interaction
 function selectArticle(article: Article): void {
   if (showingPrevious.value) return;
@@ -1050,8 +1065,10 @@ async function markAllAsRead(): Promise<void> {
     const confirmed = settings.value.confirm_mark_as_read
       ? await window.showConfirm({
           title: t('article.action.markAllReadConfirmTitle'),
-          message: t('article.action.markAllReadConfirmMessage'),
-          confirmText: t('common.confirm'),
+          message: scopedIds
+            ? t('article.action.markFilteredReadConfirmMessage', { count: scopedIds.length })
+            : t('article.action.markListReadConfirmMessage'),
+          confirmText: t('article.action.markAllReadShortcut'),
           cancelText: t('common.cancel'),
           isDanger: false,
         })
@@ -1374,6 +1391,7 @@ async function reloadArticleOrder(): Promise<void> {
             />
           </button>
           <ArticleListMoreMenu
+            ref="articleMoreMenu"
             :sort-order="store.articleSortOrder"
             :group-by="store.articleGroupBy"
             :filter-count="activeFilters.length"
@@ -1398,6 +1416,10 @@ async function reloadArticleOrder(): Promise<void> {
             <button
               class="text-text-secondary hover:text-text-primary hover:bg-bg-tertiary p-1 sm:p-1.5 rounded transition-colors"
               :title="withShortcut(t('article.action.refresh'), 'refreshFeeds')"
+              :aria-describedby="showRefreshTooltip ? refreshTooltipId : undefined"
+              @focus="onRefreshTooltipShow"
+              @blur="onRefreshTooltipHide"
+              @keydown.esc="onRefreshTooltipEscape"
               @click="refreshArticles"
             >
               <PhArrowClockwise
@@ -1437,7 +1459,9 @@ async function reloadArticleOrder(): Promise<void> {
                     (store.refreshProgress.queue_task_count || 0) > 0 ||
                     (store.refreshProgress.article_click_count || 0) > 0)
                 "
-                class="absolute right-0 top-full mt-2 z-50 w-72 bg-bg-secondary rounded-lg shadow-xl overflow-hidden"
+                :id="refreshTooltipId"
+                role="tooltip"
+                class="overlay-popover absolute right-0 top-full z-50 mt-2 max-h-[60vh] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain"
               >
                 <div class="px-3 py-2">
                   <div class="text-xs font-semibold text-text-primary mb-2 flex items-center gap-2">
@@ -1448,7 +1472,7 @@ async function reloadArticleOrder(): Promise<void> {
                   <!-- Pool Tasks - Show all tasks sorted alphabetically -->
                   <div v-if="(store.refreshProgress.pool_task_count || 0) > 0" class="mb-2">
                     <div
-                      class="text-[10px] text-text-secondary mb-1.5 font-medium flex items-center gap-1"
+                      class="mb-1.5 flex items-center gap-1 text-xs font-medium text-text-secondary"
                     >
                       <PhCircle :size="10" class="text-accent" />
                       {{ t('article.progress.activeTasks') }} ({{
@@ -1459,7 +1483,7 @@ async function reloadArticleOrder(): Promise<void> {
                       <div
                         v-for="(task, index) in store.refreshProgress.pool_tasks || []"
                         :key="'pool-' + index"
-                        class="text-xs text-text-primary bg-accent/10 px-2.5 py-1.5 rounded truncate"
+                        class="truncate px-1 py-1 text-xs text-text-primary"
                         :title="task.feed_title"
                       >
                         <div class="flex items-center gap-2">
@@ -1473,7 +1497,7 @@ async function reloadArticleOrder(): Promise<void> {
                   <!-- Queue Tasks - Show first 3 -->
                   <div v-if="(store.refreshProgress.queue_task_count || 0) > 0">
                     <div
-                      class="text-[10px] text-text-secondary mb-1.5 font-medium flex items-center gap-1"
+                      class="mb-1.5 flex items-center gap-1 text-xs font-medium text-text-secondary"
                     >
                       <PhClock :size="10" />
                       {{ t('sidebar.activity.queuedTasks') }} ({{
@@ -1484,7 +1508,7 @@ async function reloadArticleOrder(): Promise<void> {
                       <div
                         v-for="(task, index) in store.refreshProgress.queue_tasks || []"
                         :key="'queue-' + index"
-                        class="text-xs text-text-secondary bg-bg-tertiary/50 px-2.5 py-1.5 rounded truncate"
+                        class="truncate px-1 py-1 text-xs text-text-secondary"
                         :title="task.feed_title"
                       >
                         <div class="flex items-center gap-2">
@@ -1533,17 +1557,23 @@ async function reloadArticleOrder(): Promise<void> {
       </div>
       <div
         v-if="selectionMode"
-        class="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2 text-sm"
+        class="overlay-divider mt-2 flex flex-wrap items-center gap-x-2 border-t pt-2"
       >
         <button
-          class="flex items-center gap-1.5 rounded px-2 py-1 text-text-secondary hover:bg-bg-tertiary hover:text-text-primary"
+          ref="selectVisibleButton"
+          type="button"
+          class="overlay-button overlay-ghost px-1"
+          :aria-pressed="allVisibleArticlesSelected"
           :title="t('article.action.selectAllVisible')"
           @click="toggleAllVisibleArticles"
         >
-          <PhCheckSquare v-if="allVisibleArticlesSelected" :size="17" weight="fill" />
-          <PhSquare v-else :size="17" />
-          <span>{{ t('article.action.selectedArticles', { count: selectedArticleCount }) }}</span>
+          <PhCheckSquare v-if="allVisibleArticlesSelected" :size="17" weight="fill" aria-hidden="true" />
+          <PhSquare v-else :size="17" aria-hidden="true" />
+          <span>{{ t(allVisibleArticlesSelected ? 'common.action.deselectAll' : 'article.action.selectAllVisible') }}</span>
         </button>
+        <span role="status" class="text-xs tabular-nums text-text-secondary">
+          {{ t('article.action.selectedArticles', { count: selectedArticleCount }) }}
+        </span>
         <div class="ml-auto flex items-center gap-1">
           <button
             class="rounded px-2 py-1 text-text-secondary hover:bg-bg-tertiary hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
@@ -1562,7 +1592,8 @@ async function reloadArticleOrder(): Promise<void> {
           <button
             class="rounded p-1 text-text-secondary hover:bg-bg-tertiary hover:text-text-primary"
             :title="t('common.cancel')"
-            @click="exitSelectionMode"
+            :aria-label="t('common.cancel')"
+            @click="closeSelectionFromToolbar"
           >
             <PhX :size="17" />
           </button>

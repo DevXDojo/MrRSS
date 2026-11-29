@@ -186,10 +186,112 @@ describe('Reading interactions', () => {
     cy.contains('button', 'Generate report').click();
     cy.wait('@readingReport');
     cy.get('[data-testid="report-result"]').should('contain', 'A useful overview').and('contain', 'Contains primary evidence');
+    cy.contains('[data-testid="report-result"] h4', 'Your reading briefing').should('be.focused');
+    cy.get('[data-testid="report-focus"]').should('not.be.visible');
     cy.get('[data-testid="report-result"] img').should('not.exist');
     cy.contains('[data-testid="report-result"] blockquote', 'Article evidence').should('be.visible');
     cy.contains('[data-testid="report-result"] button', '[1.3]').click();
     cy.wait('@openBrowser').its('request.body.url').should('equal', article.url);
+    cy.contains('button', 'Report settings and sources').click();
+    cy.get('[data-testid="report-focus"]').should('be.visible').and('have.value', 'Practical implications');
+  });
+
+  it('keeps article-list choices in place and opens filtering from the more menu on a narrow screen', () => {
+    cy.viewport(375, 740);
+    setup({ translation_enabled: 'false' }, 'global', false, { FeedListExpanded: 'false' });
+    cy.get('button[aria-label="More"]').click();
+    const menu = '[role="dialog"].overlay-popover';
+    cy.get(menu).find('button').first().should('contain.text', 'Filter');
+    cy.contains(menu + ' label', 'Oldest first').click();
+    cy.get(menu).find('input[value="oldest"]').should('be.checked');
+    cy.contains(menu + ' label', /^Feed$/).click();
+    cy.get(menu).find('input[value="feed"]').should('be.checked');
+    cy.contains(menu + ' button', /^Filter$/).click();
+    cy.get(menu).should('not.exist');
+    const dialog = '[role="dialog"].overlay-dialog';
+    cy.get(dialog).should('contain.text', 'Filter Articles');
+    cy.contains(dialog + ' button', 'Add Condition').click();
+    cy.get(dialog + ' [data-condition-value] input').should('be.focused');
+    cy.contains(dialog + ' button', 'Apply Filters').click();
+    cy.contains(dialog + ' [role="alert"]', 'Enter a value for this condition').should('be.visible');
+    cy.get(dialog + ' [aria-label="Close"]').click();
+    cy.get('button[aria-label="More"]').should('be.focused').click();
+    cy.contains(menu + ' button', /^Filter$/).click();
+    cy.get(dialog + ' [data-condition-value]').should('not.exist');
+
+    cy.contains(dialog + ' button', 'Add Condition').click();
+    const field = dialog + ' .condition-field button.select-trigger';
+    cy.get(field).focus();
+    cy.press(Cypress.Keyboard.Keys.DOWN);
+    cy.get(field).should('have.attr', 'aria-expanded', 'true');
+    cy.press(Cypress.Keyboard.Keys.ESC);
+    cy.get(field).should('be.focused').and('have.attr', 'aria-expanded', 'false');
+    cy.get(field).click();
+    cy.contains('.select-option', 'Published On/After').click();
+    const calendar = dialog + ' [aria-label="Open calendar"]';
+    cy.get(calendar).click();
+    cy.get('.date-picker-panel .is-today').should('be.focused');
+    cy.press(Cypress.Keyboard.Keys.ESC);
+    cy.get('.date-picker-panel').should('not.exist');
+    cy.get(calendar).should('be.focused');
+    cy.contains(dialog + ' button', 'Clear Conditions').click();
+    cy.get(dialog).should('be.visible');
+    cy.get(dialog + ' [data-condition-value]').should('not.exist');
+    cy.contains(dialog + ' button', 'Apply Filters').click();
+    cy.get(dialog).should('not.exist');
+  });
+
+  it('exposes select all separately from the count and returns to More when bulk selection closes', () => {
+    cy.viewport(375, 740);
+    setup({ translation_enabled: 'false' }, 'global', false, { FeedListExpanded: 'false' });
+    const trigger = 'button[aria-label="More"]';
+    cy.get(trigger).click();
+    cy.contains('.overlay-popover button', 'Select articles').click();
+    cy.contains('button', 'Select all visible articles').should('be.focused').click();
+    cy.contains('[role="status"]', '1 selected').should('be.visible');
+    cy.contains('button', 'Deselect All').should('have.attr', 'aria-pressed', 'true');
+    cy.get('button[aria-label="Cancel"]').click();
+    cy.get(trigger).should('be.focused');
+  });
+
+  it('names the current list and the action in the mark-all confirmation', () => {
+    setup({ confirm_mark_as_read: 'true' });
+    cy.get('button[title^="Mark All as Read"]').first().click();
+    const dialog = '[role="dialog"].overlay-dialog';
+    cy.get(dialog).should('contain.text', 'Mark all articles in this list as read?');
+    cy.get(dialog).contains('button', /^Mark All as Read$/).should('be.enabled');
+    cy.get(dialog).contains('button', /^Cancel$/).click();
+    cy.get(dialog).should('not.exist');
+  });
+
+  it('reorders and saves toolbar actions and returns focus to Customize Toolbar', () => {
+    setup();
+    cy.intercept('POST', '/api/settings', (request) => {
+      request.reply({ language: 'en-US', article_toolbar_layout: request.body.article_toolbar_layout });
+    }).as('saveToolbar');
+    openArticle();
+    const trigger = 'button[aria-label="Customize Toolbar"]';
+    const rows = '.toolbar-actions-list > li';
+    cy.get(trigger).click();
+    cy.get(rows).first().should('contain.text', 'View Original');
+    cy.get('.toolbar-preview-items li').first().should('have.attr', 'data-action', 'view');
+    cy.contains('[role="dialog"] button', /^Save$/).should('be.disabled');
+    cy.get(rows).first().find('button[aria-label^="Move"]').last().click();
+    cy.get('.toolbar-preview-items li').first().should('have.attr', 'data-action', 'readingMode');
+    cy.get(rows).eq(1).should('contain.text', 'View Original').find('input').uncheck();
+    cy.get('.toolbar-preview-items [data-action="view"]').should('not.exist');
+    cy.contains('[role="dialog"] button', /^Save$/).click();
+    cy.wait('@saveToolbar').then(({ request }) => {
+      const layout = JSON.parse(request.body.article_toolbar_layout);
+      expect(layout.slice(0, 2)).to.deep.equal([
+        { id: 'readingMode', visible: true },
+        { id: 'view', visible: false },
+      ]);
+    });
+    cy.get(trigger).should('be.focused').click();
+    cy.get(rows).eq(1).find('input').should('not.be.checked');
+    cy.contains('[role="dialog"] button', 'Restore Defaults').click();
+    cy.get(rows).first().should('contain.text', 'View Original').find('input').should('be.checked');
   });
 
   it('sends the evidence quick prompt and retains article content on follow-ups', () => {

@@ -45,7 +45,8 @@ function onOutsidePointer(event: PointerEvent) {
     event.target instanceof Node &&
     !trigger.value?.contains(event.target) &&
     !tooltip.value?.contains(event.target)
-  ) hide();
+  )
+    hide();
 }
 
 async function show() {
@@ -65,9 +66,10 @@ async function show() {
   const inset = 8;
   const left = Math.max(inset, Math.min(anchor.left, window.innerWidth - box.width - inset));
   const below = anchor.bottom + gap;
-  const top = below + box.height <= window.innerHeight - inset
-    ? below
-    : Math.max(inset, anchor.top - box.height - gap);
+  const top =
+    below + box.height <= window.innerHeight - inset
+      ? below
+      : Math.max(inset, anchor.top - box.height - gap);
   position.value = { left: `${left}px`, top: `${top}px` };
 }
 
@@ -102,7 +104,9 @@ onUnmounted(hide);
       @blur="hide"
       @click="onClick"
     >
-      <PhInfo :size="14" aria-hidden="true" class="setting-info-icon" />
+      <slot name="icon">
+        <PhInfo :size="14" aria-hidden="true" class="setting-info-icon" />
+      </slot>
     </button>
     <Teleport to="body">
       <div
@@ -110,8 +114,12 @@ onUnmounted(hide);
         :id="tooltipId"
         ref="tooltip"
         role="tooltip"
-        class="setting-info-text"
-        :style="{ ...position, visibility: position ? undefined : 'hidden', zIndex: notificationZIndex }"
+        class="overlay-popover setting-info-text"
+        :style="{
+          ...position,
+          visibility: position ? undefined : 'hidden',
+          zIndex: notificationZIndex,
+        }"
         @pointerenter="cancelHide"
         @pointerleave="scheduleHide"
       >
@@ -132,8 +140,8 @@ onUnmounted(hide);
 }
 
 .setting-info-text {
-  @apply fixed w-max break-words rounded-md border border-border bg-bg-primary px-2.5 py-1.5 text-xs font-normal text-text-primary shadow-lg;
+  @apply fixed w-max break-words px-2.5 py-1.5 text-xs font-normal;
+  border-radius: var(--ui-radius-control);
   max-width: min(21rem, calc(100vw - 1rem));
 }
-
 </style>

@@ -4,7 +4,7 @@ import { useAdvertisementsStore } from '@/stores/advertisements';
 import PartnerAdvertisement from '@/components/common/PartnerAdvertisement.vue';
 import '@/components/settings/styles.css';
 import { useI18n } from 'vue-i18n';
-import { computed, nextTick, ref, onMounted, onBeforeUnmount, type Component } from 'vue';
+import { computed, nextTick, ref, onMounted, onBeforeUnmount, useId, useTemplateRef, type Component } from 'vue';
 import { System } from '@wailsio/runtime';
 import GeneralTab from './settings/general/GeneralTab.vue';
 import ReadingDisplayTab from './settings/reading/ReadingDisplayTab.vue';
@@ -43,6 +43,7 @@ import { useSettings } from '@/composables/core/useSettings';
 import { useAppUpdates } from '@/composables/core/useAppUpdates';
 import { useFeedManagement } from '@/composables/feed/useFeedManagement';
 import { useModalClose, LARGE_MODAL_Z_INDEX } from '@/composables/ui/useModalClose';
+import { useDialogFocus } from '@/composables/ui/useDialogFocus';
 import { provideSettingsEditorGuard } from '@/composables/ui/useSettingsEditorGuard';
 import { defaultShortcuts, type KeyboardShortcuts } from '@/composables/ui/shortcutBindings';
 import { settingsTabLabels, shortcutSearchLabels } from '@/config/settingsSearch';
@@ -69,7 +70,10 @@ const props = defineProps<Props>();
 
 // Modal close handling; nested modals are placed above this layer automatically.
 const { canLeave, editorOpen } = provideSettingsEditorGuard();
-const { zIndex: modalZIndex } = useModalClose(() => void requestClose(), LARGE_MODAL_Z_INDEX);
+const modalRoot = useTemplateRef<HTMLElement>('modalRoot');
+const settingsTitleId = useId();
+const { zIndex: modalZIndex, isTop } = useModalClose(() => void requestClose(), LARGE_MODAL_Z_INDEX);
+useDialogFocus(modalRoot, isTop);
 
 // Use composables
 const { settings, fetchSettings, applySettings } = useSettings();
@@ -474,6 +478,7 @@ function handleDiscoverAll() {
 
 <template>
   <div
+    ref="modalRoot"
     class="fixed inset-0 flex items-center justify-center bg-black/50 backdrop-blur-sm"
     :style="{ zIndex: modalZIndex }"
     data-modal-open="true"
@@ -481,12 +486,16 @@ function handleDiscoverAll() {
   >
     <div
       class="settings-window bg-bg-primary w-full min-w-0 max-w-5xl h-full sm:h-[800px] sm:max-h-[90vh] flex flex-col rounded-none sm:rounded-2xl shadow-2xl border border-border overflow-hidden animate-fade-in m-0 sm:mx-4 sm:my-4"
+      role="dialog"
+      tabindex="-1"
+      aria-modal="true"
+      :aria-labelledby="settingsTitleId"
       :inert="editorOpen"
     >
       <div
         class="settings-header grid min-h-[3.25rem] grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_minmax(12rem,20rem)_minmax(0,1fr)] items-center gap-2 border-b border-border px-4 py-2 shrink-0"
       >
-        <h3 class="m-0 flex items-center gap-2 justify-self-start text-base font-semibold">
+        <h3 :id="settingsTitleId" class="m-0 flex items-center gap-2 justify-self-start text-base font-semibold">
           <PhGear :size="18" weight="fill" class="text-text-secondary" aria-hidden="true" />
           {{ t('setting.tab.settingsTitle') }}
         </h3>

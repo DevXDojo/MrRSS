@@ -13,49 +13,17 @@ describe('Feed Management', () => {
     cy.get('body').should('be.visible');
   });
 
-  it('should add a new feed', () => {
-    // Look for add feed button in the sidebar footer (+ icon)
+  it('adds a feed from the subscription form', () => {
+    const url = 'https://example.test/news.xml';
+    cy.intercept('POST', '/api/feeds/add', { body: { feed_id: 9 } }).as('submitFeed');
     cy.get('button')
-      .filter('[title="Add Feed"], [title="添加订阅"]')
-      .should('exist')
-      .click({ force: true });
-
-    // Wait for add feed modal to appear
-    cy.wait(1000);
-
-    // Check if modal opened
-    cy.get('body').then(($body) => {
-      if (
-        $body.find(/add.*feed|添加.*feed|add.*subscription/i).length > 0 ||
-        $body.find('[class*="modal"]').length > 0
-      ) {
-        cy.log('Add feed modal opened');
-
-        // Try to fill in the feed URL if input exists
-        cy.get('body').then(($body2) => {
-          if ($body2.find('input[type="url"], input[type="text"]').length > 0) {
-            cy.get('input[type="url"], input[type="text"]')
-              .first()
-              .type('https://example.com/feed.xml');
-
-            // Submit the form if submit button exists
-            cy.get('body').then(($body3) => {
-              if (
-                $body3
-                  .find('button')
-                  .filter((i, el) => /add|submit|确定|添加/i.test(el.textContent || '')).length > 0
-              ) {
-                cy.get('button')
-                  .contains(/add|submit|确定|添加/i)
-                  .click({ force: true });
-              }
-            });
-          }
-        });
-      } else {
-        cy.log('Add feed modal did not open or was not detected');
-      }
-    });
+      .filter('[title^="Add Feed"], [title^="添加订阅"]')
+      .click();
+    const dialog = '[role="dialog"].overlay-dialog';
+    cy.get(dialog).find('input[inputmode="url"]').should('be.focused').type(url);
+    cy.contains(dialog + ' button', /Add Subscription|添加订阅/).click();
+    cy.wait('@submitFeed').its('request.body.url').should('equal', url);
+    cy.get(dialog).should('not.exist');
   });
 
   it('should delete a feed', () => {
@@ -214,7 +182,7 @@ describe('Feed Management settings list', () => {
 
   const openFeedSettings = () => {
     cy.get('button')
-      .filter('[title="Settings"], [title="设置"]')
+      .filter('[title^="Settings"], [title^="设置"]')
       .should('exist')
       .click({ force: true });
     cy.get('[data-settings-modal="true"] .sidebar-tab-btn')
@@ -293,14 +261,14 @@ describe('Feed Management settings list', () => {
     cy.get('[data-feed-id="500"] [data-testid="feed-frequency"]').should('have.text', '0');
 
     cy.get('[data-testid="feed-row"]')
-      .first()
-      .then(($row) => {
-        const height = $row[0].getBoundingClientRect().height;
-        expect(height).to.be.at.least(60);
-        expect(height).to.be.at.most(72);
+      .then(($rows) => {
+        const normalHeight = $rows[3].getBoundingClientRect().height;
+        expect(normalHeight).to.be.at.most(72);
+        expect($rows[0].getBoundingClientRect().height).to.equal(normalHeight);
+        expect($rows[1].getBoundingClientRect().height).to.equal(normalHeight);
       });
-    cy.get('[data-testid="feed-list"]').then(($list) => {
-      expect($list[0].scrollWidth).to.be.greaterThan($list[0].clientWidth);
+    cy.get('[data-testid="feed-title"]').first().then(($title) => {
+      expect($title[0].scrollWidth).to.be.greaterThan($title[0].clientWidth);
     });
     cy.document().then((document) => {
       expect(document.documentElement.scrollWidth).to.be.at.most(
@@ -449,5 +417,28 @@ describe('Feed Management settings list', () => {
       .contains(/Retry|重试/)
       .click();
     cy.get('[data-testid="tag-management-empty"]').should('be.visible');
+  });
+
+  it('keeps a failed tag edit and uses an in-app confirmation with the tag name', () => {
+    cy.intercept('GET', '/api/feeds', [makeFeed(1, 'Tagged feed')]);
+    cy.intercept('GET', '/api/tags', [{ id: 1, name: 'Research', color: '#ffda72', position: 0 }]);
+    cy.intercept('POST', '/api/tags/update', { statusCode: 503 }).as('saveTag');
+    cy.intercept('POST', '/api/tags/delete', { statusCode: 200 }).as('deleteTag');
+    cy.visit('/');
+    openFeedSettings();
+    cy.contains('button', /Manage Tags|管理标签/).click();
+    cy.get('button.tag-edit').click();
+    cy.get('[role="dialog"].overlay-dialog input[data-dialog-focus]').should('be.focused').clear().type('Notes');
+    cy.get('[role="dialog"].overlay-dialog').last().contains('button', /^Save$|^保存$/).click();
+    cy.wait('@saveTag').its('request.body.name').should('equal', 'Notes');
+    cy.get('[role="dialog"].overlay-dialog').last().find('[role="alert"]').should('be.visible');
+    cy.get('[role="dialog"].overlay-dialog').last().contains('button', /^Cancel$|^取消$/).click();
+    cy.get('button.tag-delete').click();
+    cy.contains('h3', /^Delete Research$|^删除「Research」$/)
+      .closest('[role="dialog"]')
+      .contains('button', /^Cancel$|^取消$/)
+      .should('be.focused')
+      .click();
+    cy.get('@deleteTag.all').should('have.length', 0);
   });
 });

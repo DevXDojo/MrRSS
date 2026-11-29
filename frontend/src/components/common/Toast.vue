@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, onBeforeUnmount } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { PhCheckCircle, PhXCircle, PhWarning, PhInfo, PhX } from '@phosphor-icons/vue';
 
 type ToastType = 'info' | 'success' | 'error' | 'warning';
@@ -20,76 +21,76 @@ const emit = defineEmits<{
 }>();
 
 const show = ref(true);
+const { t } = useI18n();
+let dismissTimer: ReturnType<typeof setTimeout> | undefined;
 
 onMounted(() => {
   if (props.duration > 0) {
-    setTimeout(() => {
-      show.value = false;
-      setTimeout(() => emit('close'), 300);
-    }, props.duration);
+    dismissTimer = setTimeout(handleClose, props.duration);
   }
 });
 
 function handleClose() {
+  clearTimeout(dismissTimer);
   show.value = false;
-  setTimeout(() => emit('close'), 300);
 }
+
+onBeforeUnmount(() => clearTimeout(dismissTimer));
 </script>
 
 <template>
-  <div v-if="show" :class="['toast', `toast-${type}`, show ? 'toast-show' : 'toast-hide']">
-    <div class="flex min-w-0 items-center gap-3">
-      <PhCheckCircle v-if="type === 'success'" :size="20" class="shrink-0" />
-      <PhXCircle v-else-if="type === 'error'" :size="20" class="shrink-0" />
-      <PhWarning v-else-if="type === 'warning'" :size="20" class="shrink-0" />
-      <PhInfo v-else :size="20" class="shrink-0" />
-      <span class="min-w-0 flex-1 toast-message selectable-text">{{ message }}</span>
+  <Transition name="toast" appear @after-leave="emit('close')">
+    <div v-if="show" class="overlay-popover toast">
+      <div class="toast-content" :role="type === 'error' ? 'alert' : 'status'">
+        <PhCheckCircle
+          v-if="type === 'success'"
+          :size="18"
+          class="toast-icon"
+          style="color: var(--overlay-success)"
+          aria-hidden="true"
+        />
+        <PhXCircle
+          v-else-if="type === 'error'"
+          :size="18"
+          class="toast-icon"
+          style="color: var(--overlay-danger)"
+          aria-hidden="true"
+        />
+        <PhWarning
+          v-else-if="type === 'warning'"
+          :size="18"
+          class="toast-icon"
+          style="color: var(--overlay-warning)"
+          aria-hidden="true"
+        />
+        <PhInfo v-else :size="18" class="toast-icon" aria-hidden="true" />
+        <span class="min-w-0 flex-1 toast-message selectable-text">{{ message }}</span>
+      </div>
       <button
-        class="shrink-0 text-xl opacity-70 hover:opacity-100 transition-opacity"
+        type="button"
+        class="overlay-icon-button shrink-0"
+        :aria-label="t('common.close')"
         @click="handleClose"
       >
-        <PhX :size="20" />
+        <PhX :size="15" aria-hidden="true" />
       </button>
     </div>
-  </div>
+  </Transition>
 </template>
 
 <style scoped>
 @reference "../../style.css";
 .toast {
-  @apply z-[60] px-5 py-3 rounded-lg shadow-lg border;
+  @apply z-[60] flex items-start gap-2.5 px-2.5 py-1.5 text-sm;
   width: max-content;
   max-width: min(28rem, calc(100vw - 2rem));
 }
-.toast-show {
-  animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+.toast-content {
+  @apply flex min-w-0 items-start gap-2 py-1.5;
 }
-.toast-hide {
-  animation: slideOut 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.toast-info {
-  @apply bg-blue-50 border-blue-200 text-blue-900;
-}
-:global(.dark-mode) .toast-info {
-  @apply bg-blue-950 border-blue-700 text-blue-100;
-}
-.toast-success {
-  @apply bg-green-50 border-green-200 text-green-900;
-}
-:global(.dark-mode) .toast-success {
-  @apply bg-green-950 border-green-700 text-green-100;
-}
-.toast-error {
-  @apply bg-red-50 border-red-200 text-red-900;
-}
-:global(.dark-mode) .toast-error {
-  @apply bg-red-950 border-red-700 text-red-100;
-}
-.toast-warning {
-  @apply bg-orange-50 border-orange-200 text-orange-900;
-}
-:global(.dark-mode) .toast-warning {
-  @apply bg-orange-950 border-orange-700 text-orange-100;
+.toast-icon {
+  flex: none;
+  color: var(--accent-color);
 }
 .toast-message {
   user-select: text;
@@ -100,24 +101,21 @@ function handleClose() {
   overflow-wrap: anywhere;
   word-break: break-word;
 }
-@keyframes slideIn {
-  from {
-    transform: translateY(-20px);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
+.toast-enter-active,
+.toast-leave-active {
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease;
 }
-@keyframes slideOut {
-  from {
-    transform: translateY(0);
-    opacity: 1;
-  }
-  to {
-    transform: translateY(-20px);
-    opacity: 0;
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translateY(-5px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast-enter-active,
+  .toast-leave-active {
+    transition: none;
   }
 }
 </style>

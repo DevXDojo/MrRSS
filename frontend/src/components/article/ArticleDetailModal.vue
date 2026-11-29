@@ -224,6 +224,7 @@ watch(
 );
 
 function handleKeydown(e: KeyboardEvent) {
+  if (e.defaultPrevented || e.isComposing || document.querySelector('[data-modal-open="true"]')) return;
   // ESC to close
   if (e.key === 'Escape') {
     if (showFindInPage.value) {
@@ -317,8 +318,8 @@ function handleOverlayClick(e: MouseEvent) {
 
 <template>
   <Teleport to="body">
-    <div class="article-modal-overlay" @click="handleOverlayClick">
-      <div class="article-modal" @click.stop>
+    <div class="overlay-scrim article-modal-overlay" @click="handleOverlayClick">
+      <div class="overlay-surface overlay-dialog article-modal" role="dialog" aria-modal="true" :aria-label="article.title" @click.stop>
         <!-- Reuse ArticleToolbar with modal mode -->
         <ArticleToolbar
           :article="article"
@@ -344,6 +345,14 @@ function handleOverlayClick(e: MouseEvent) {
           @export-to-obsidian="exportToObsidian"
           @export-to-notion="exportToNotion"
           @export-to-zotero="exportToZotero"
+        />
+
+        <!-- Find in Page -->
+        <FindInPage
+          v-if="showFindInPage && showContent"
+          container-selector=".modal-prose-content"
+          :article-id="article?.id"
+          @close="showFindInPage = false"
         />
 
         <!-- Modal content -->
@@ -411,13 +420,6 @@ function handleOverlayClick(e: MouseEvent) {
         </div>
       </div>
 
-      <!-- Find in Page -->
-      <FindInPage
-        v-if="showFindInPage && showContent"
-        container-selector=".modal-prose-content"
-        :article-id="article?.id"
-        @close="showFindInPage = false"
-      />
 
       <!-- Image Viewer -->
       <ImageViewer
@@ -435,11 +437,11 @@ function handleOverlayClick(e: MouseEvent) {
 <style scoped>
 @reference "../../style.css";
 .article-modal-overlay {
-  @apply fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4;
+  @apply fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4;
 }
 
 .article-modal {
-  @apply bg-bg-primary w-full max-w-4xl h-[90vh] rounded-2xl shadow-2xl border border-border flex flex-col overflow-hidden;
+  @apply w-full max-w-4xl h-[90dvh] flex flex-col overflow-hidden;
 }
 
 .modal-content {
@@ -447,7 +449,8 @@ function handleOverlayClick(e: MouseEvent) {
 }
 
 .modal-navigation {
-  @apply flex items-center justify-between px-3 py-2 border-t border-border bg-bg-primary;
+  @apply flex items-center justify-between px-3 py-2 border-t;
+  border-color: var(--overlay-line);
 }
 
 .nav-btn {

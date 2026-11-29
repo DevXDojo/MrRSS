@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, useId, useTemplateRef } from 'vue';
+import { useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import BaseModal from '@/components/common/BaseModal.vue';
 import { LARGE_MODAL_Z_INDEX } from '@/composables/ui/useModalClose';
@@ -9,43 +9,11 @@ defineEmits<{ close: [] }>();
 
 const titleId = useId();
 const { t } = useI18n();
-const heading = useTemplateRef<HTMLElement>('heading');
-const root = useTemplateRef<HTMLElement>('root');
-
-onMounted(() => {
-  heading.value?.focus({ preventScroll: true });
-});
-
-function keepFocus(event: KeyboardEvent) {
-  if (event.key !== 'Tab') return;
-  const controls = Array.from(
-    root.value?.querySelectorAll<HTMLElement>(
-      'button, a[href], input, select, textarea, [tabindex]'
-    ) ?? []
-  ).filter(
-    (control) =>
-      control.tabIndex >= 0 && !control.matches(':disabled') && control.getClientRects().length > 0
-  );
-  const first = controls[0];
-  const last = controls.at(-1);
-  if (!first || !last) {
-    event.preventDefault();
-  } else if (
-    event.shiftKey &&
-    (document.activeElement === first || document.activeElement === heading.value)
-  ) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
-}
 </script>
 
 <template>
   <Teleport to="body">
-    <div ref="root" data-settings-editor @keydown="keepFocus">
+    <div data-settings-editor>
       <BaseModal
         :title="title"
         :labelled-by="titleId"
@@ -53,12 +21,11 @@ function keepFocus(event: KeyboardEvent) {
         :z-index="LARGE_MODAL_Z_INDEX + 10"
         :before-close="beforeClose"
         :loading="busy"
-        container-class="rounded-2xl!"
         size="2xl"
         @close="$emit('close')"
       >
         <template #header>
-          <h3 :id="titleId" ref="heading" class="text-base font-semibold sm:text-lg" tabindex="-1">
+          <h3 :id="titleId" class="text-base font-semibold tracking-tight sm:text-lg" tabindex="-1" data-dialog-focus>
             {{ title }}
           </h3>
         </template>
@@ -75,7 +42,7 @@ function keepFocus(event: KeyboardEvent) {
 @reference "../../../style.css";
 
 .settings-editor-body {
-  @apply min-w-0 bg-bg-secondary p-3 sm:p-5;
+  @apply min-w-0 px-4 py-3 sm:px-5 sm:py-4;
   container: settings-pane / inline-size;
   --setting-row-height: 2.75rem;
 }

@@ -119,6 +119,21 @@ const xpathPlaceholders = {
       />
     </div>
 
+    <div class="mb-3 flex flex-wrap gap-1.5">
+      <button
+        v-if="props.xpathType === 'HTML+XPath'"
+        type="button"
+        class="overlay-button overlay-secondary"
+        :disabled="!/^https?:\/\//i.test(props.url)"
+        @click="showPicker = true"
+      >
+        <PhCursorClick :size="14" />{{ t('modal.feed.picker.title') }}
+      </button>
+      <button type="button" class="overlay-button overlay-ghost" @click="openDocumentation">
+        <PhBookOpen :size="14" />
+        {{ t('modal.feed.xpathDocumentation') }}
+      </button>
+    </div>
     <div class="mb-3">
       <label class="block mb-1 sm:mb-1.5 font-semibold text-xs sm:text-sm text-text-secondary"
         >{{ t('modal.feed.xpathItem') }} <span class="text-red-500">*</span></label
@@ -163,7 +178,7 @@ const xpathPlaceholders = {
       </div>
     </div>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+    <div class="mb-3">
       <div>
         <label class="block mb-1 font-semibold text-xs text-text-secondary">{{
           t('modal.feed.xpathItemContent')
@@ -176,7 +191,13 @@ const xpathPlaceholders = {
           @input="emit('update:xpath-item-content', ($event.target as HTMLInputElement).value)"
         />
       </div>
-      <div>
+    </div>
+
+    <details class="overlay-divider border-t pt-2">
+      <summary class="mb-2 cursor-pointer text-sm font-medium text-accent">
+        {{ t('modal.feed.xpathExtraFields') }}
+      </summary>
+      <div class="mb-3">
         <label class="block mb-1 font-semibold text-xs text-text-secondary">{{
           t('modal.feed.xpathItemAuthor')
         }}</label>
@@ -188,94 +209,76 @@ const xpathPlaceholders = {
           @input="emit('update:xpath-item-author', ($event.target as HTMLInputElement).value)"
         />
       </div>
-    </div>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-      <div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+        <div>
+          <label class="block mb-1 font-semibold text-xs text-text-secondary">{{
+            t('modal.feed.xpathItemTimestamp')
+          }}</label>
+          <input
+            :value="props.xpathItemTimestamp"
+            type="text"
+            :placeholder="xpathPlaceholders.xpathItemTimestamp"
+            class="input-field"
+            @input="emit('update:xpath-item-timestamp', ($event.target as HTMLInputElement).value)"
+          />
+        </div>
+        <div>
+          <label class="block mb-1 font-semibold text-xs text-text-secondary">{{
+            t('modal.feed.xpathItemTimeFormat')
+          }}</label>
+          <input
+            :value="props.xpathItemTimeFormat"
+            type="text"
+            :placeholder="xpathPlaceholders.xpathItemTimeFormat"
+            class="input-field"
+            @input="
+              emit('update:xpath-item-time-format', ($event.target as HTMLInputElement).value)
+            "
+          />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+        <div>
+          <label class="block mb-1 font-semibold text-xs text-text-secondary">{{
+            t('modal.feed.xpathItemThumbnail')
+          }}</label>
+          <input
+            :value="props.xpathItemThumbnail"
+            type="text"
+            :placeholder="xpathPlaceholders.xpathItemThumbnail"
+            class="input-field"
+            @input="emit('update:xpath-item-thumbnail', ($event.target as HTMLInputElement).value)"
+          />
+        </div>
+        <div>
+          <label class="block mb-1 font-semibold text-xs text-text-secondary">{{
+            t('modal.feed.xpathItemCategories')
+          }}</label>
+          <input
+            :value="props.xpathItemCategories"
+            type="text"
+            :placeholder="xpathPlaceholders.xpathItemCategories"
+            class="input-field"
+            @input="emit('update:xpath-item-categories', ($event.target as HTMLInputElement).value)"
+          />
+        </div>
+      </div>
+
+      <div class="mb-3">
         <label class="block mb-1 font-semibold text-xs text-text-secondary">{{
-          t('modal.feed.xpathItemTimestamp')
+          t('modal.feed.xpathItemUid')
         }}</label>
         <input
-          :value="props.xpathItemTimestamp"
+          :value="props.xpathItemUid"
           type="text"
-          :placeholder="xpathPlaceholders.xpathItemTimestamp"
+          :placeholder="xpathPlaceholders.xpathItemUid"
           class="input-field"
-          @input="emit('update:xpath-item-timestamp', ($event.target as HTMLInputElement).value)"
+          @input="emit('update:xpath-item-uid', ($event.target as HTMLInputElement).value)"
         />
       </div>
-      <div>
-        <label class="block mb-1 font-semibold text-xs text-text-secondary">{{
-          t('modal.feed.xpathItemTimeFormat')
-        }}</label>
-        <input
-          :value="props.xpathItemTimeFormat"
-          type="text"
-          :placeholder="xpathPlaceholders.xpathItemTimeFormat"
-          class="input-field"
-          @input="emit('update:xpath-item-time-format', ($event.target as HTMLInputElement).value)"
-        />
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-      <div>
-        <label class="block mb-1 font-semibold text-xs text-text-secondary">{{
-          t('modal.feed.xpathItemThumbnail')
-        }}</label>
-        <input
-          :value="props.xpathItemThumbnail"
-          type="text"
-          :placeholder="xpathPlaceholders.xpathItemThumbnail"
-          class="input-field"
-          @input="emit('update:xpath-item-thumbnail', ($event.target as HTMLInputElement).value)"
-        />
-      </div>
-      <div>
-        <label class="block mb-1 font-semibold text-xs text-text-secondary">{{
-          t('modal.feed.xpathItemCategories')
-        }}</label>
-        <input
-          :value="props.xpathItemCategories"
-          type="text"
-          :placeholder="xpathPlaceholders.xpathItemCategories"
-          class="input-field"
-          @input="emit('update:xpath-item-categories', ($event.target as HTMLInputElement).value)"
-        />
-      </div>
-    </div>
-
-    <div class="mb-3">
-      <label class="block mb-1 font-semibold text-xs text-text-secondary">{{
-        t('modal.feed.xpathItemUid')
-      }}</label>
-      <input
-        :value="props.xpathItemUid"
-        type="text"
-        :placeholder="xpathPlaceholders.xpathItemUid"
-        class="input-field"
-        @input="emit('update:xpath-item-uid', ($event.target as HTMLInputElement).value)"
-      />
-    </div>
-
-    <div class="flex flex-col sm:flex-row gap-2 sm:gap-3 mt-4">
-      <button
-        v-if="props.xpathType === 'HTML+XPath'"
-        type="button"
-        class="text-xs sm:text-sm text-accent hover:underline flex items-center gap-1 disabled:opacity-50"
-        :disabled="!/^https?:\/\//i.test(props.url)"
-        @click="showPicker = true"
-      >
-        <PhCursorClick :size="14" />{{ t('modal.feed.picker.title') }}
-      </button>
-      <button
-        type="button"
-        class="text-xs sm:text-sm text-accent hover:underline flex items-center gap-1"
-        @click="openDocumentation"
-      >
-        <PhBookOpen :size="14" />
-        {{ t('modal.feed.xpathDocumentation') }}
-      </button>
-    </div>
+    </details>
     <XPathPicker
       v-if="showPicker"
       :url="props.url"

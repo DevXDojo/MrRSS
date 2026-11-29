@@ -650,12 +650,14 @@ const currentSessionTitle = computed(() => {
       <div
         v-if="isOpen"
         ref="panelElement"
-        class="chat-panel fixed bottom-10 right-4 md:bottom-14 md:right-6 w-[500px] h-[600px] bg-bg-primary text-text-primary border border-border rounded-xl shadow-2xl grid grid-cols-1 grid-rows-[auto_minmax(0,auto)_minmax(0,1fr)_auto] z-50"
+        class="chat-panel overlay-surface overlay-dialog fixed bottom-10 right-4 z-50 grid h-[600px] w-[500px] grid-cols-1 grid-rows-[auto_minmax(0,auto)_minmax(0,1fr)_auto] md:bottom-14 md:right-6"
         :class="{ 'select-none': isResizing }"
+        role="region"
+        :aria-label="t('article.chat.aiChat')"
       >
         <!-- Header -->
         <div
-          class="flex items-center justify-between p-3 border-b border-border bg-bg-secondary rounded-t-xl relative"
+          class="overlay-heading overlay-divider chat-panel-header flex items-center justify-between gap-2 border-b px-3 py-2"
         >
           <div class="flex min-w-0 items-center gap-2 flex-1">
             <PhChatCircleText :size="20" class="shrink-0 text-accent" />
@@ -673,25 +675,17 @@ const currentSessionTitle = computed(() => {
             <span v-else class="truncate text-sm font-medium">{{ currentSessionTitle }}</span>
           </div>
           <div class="flex shrink-0 items-center gap-1">
-            <BaseSelect
-              v-if="profileOptions.length > 0"
-              v-model="selectedProfileId"
-              class="chat-profile-selector"
-              :options="profileOptions"
-              width="w-28 sm:w-36"
-              size="xs"
-              :disabled="isLoading"
-              :title="t('article.chat.selectProfile')"
-            />
             <button
-              class="p-1 hover:bg-bg-tertiary rounded-lg transition-colors"
+              type="button"
+              class="overlay-icon-button"
               :title="t('article.chat.openAISettings')"
               @click.stop="openAISettings"
             >
               <PhGear :size="18" class="text-text-secondary" />
             </button>
             <button
-              class="p-1 hover:bg-bg-tertiary rounded-lg transition-colors"
+              type="button"
+              class="overlay-icon-button"
               :disabled="isLoading"
               :title="t('article.chat.newChat')"
               data-testid="chat-new-session"
@@ -700,8 +694,10 @@ const currentSessionTitle = computed(() => {
               <PhPlus :size="18" class="text-text-secondary" />
             </button>
             <button
-              class="p-1 hover:bg-bg-tertiary rounded-lg transition-colors"
+              type="button"
+              class="overlay-icon-button"
               :title="t('common.close')"
+              :aria-label="t('common.close')"
               @click="closePanel"
               data-testid="chat-close"
             >
@@ -720,7 +716,7 @@ const currentSessionTitle = computed(() => {
         </div>
 
         <div
-          class="min-h-0 max-h-40 overflow-y-auto border-b border-border px-3 py-2"
+          class="overlay-divider min-h-0 max-h-40 overflow-y-auto border-b px-3 py-2"
           data-testid="chat-context-article"
           :data-context-article-id="boundArticle.id"
         >
@@ -762,7 +758,7 @@ const currentSessionTitle = computed(() => {
         <Transition name="slide-in">
           <div
             v-if="showSessions"
-            class="col-start-1 row-start-3 z-10 min-h-0 bg-bg-secondary border-b border-border rounded-b-xl overflow-y-auto scroll-smooth"
+            class="overlay-divider chat-panel-history col-start-1 row-start-3 z-10 min-h-0 overflow-y-auto scroll-smooth border-b"
           >
             <div class="p-2 space-y-1">
               <div
@@ -842,12 +838,12 @@ const currentSessionTitle = computed(() => {
               <h3 class="text-xs font-semibold uppercase tracking-wide text-text-tertiary">
                 {{ t('article.chat.summarySuggestions') }}
               </h3>
-              <div class="grid gap-2 sm:grid-cols-3">
+              <div class="chat-prompt-list">
                 <button
                   v-for="prompt in summaryPrompts"
                   :key="prompt"
                   type="button"
-                  class="cursor-pointer rounded-lg border border-border bg-bg-secondary px-3 py-2 text-left text-text-primary transition-colors hover:border-accent hover:bg-bg-tertiary"
+                  class="overlay-menu-item chat-prompt"
                   :disabled="isLoading || showSessions || articleMismatch"
                   @click="sendSuggestedPrompt(prompt)"
                 >
@@ -860,12 +856,12 @@ const currentSessionTitle = computed(() => {
               <h3 class="text-xs font-semibold uppercase tracking-wide text-text-tertiary">
                 {{ t('article.chat.questionSuggestions') }}
               </h3>
-              <div class="grid gap-2 sm:grid-cols-2">
+              <div class="chat-prompt-list">
                 <button
                   v-for="prompt in questionPrompts"
                   :key="prompt"
                   type="button"
-                  class="cursor-pointer rounded-lg border border-border bg-bg-secondary px-3 py-2 text-left text-text-primary transition-colors hover:border-accent hover:bg-bg-tertiary"
+                  class="overlay-menu-item chat-prompt"
                   :disabled="isLoading || showSessions || articleMismatch"
                   @click="sendSuggestedPrompt(prompt)"
                 >
@@ -878,12 +874,12 @@ const currentSessionTitle = computed(() => {
               <h3 class="text-xs font-semibold uppercase tracking-wide text-text-tertiary">
                 {{ t('article.chat.customSuggestions') }}
               </h3>
-              <div class="grid gap-2 sm:grid-cols-2">
+              <div class="chat-prompt-list">
                 <button
                   v-for="prompt in customPrompts"
                   :key="prompt"
                   type="button"
-                  class="cursor-pointer rounded-lg border border-border bg-bg-secondary px-3 py-2 text-left text-text-primary transition-colors hover:border-accent hover:bg-bg-tertiary"
+                  class="overlay-menu-item chat-prompt"
                   :disabled="isLoading || showSessions || articleMismatch"
                   @click="sendSuggestedPrompt(prompt)"
                 >
@@ -906,7 +902,7 @@ const currentSessionTitle = computed(() => {
                 class="py-2 text-sm select-text cursor-text"
                 :class="
                   msg.role === 'user'
-                    ? 'max-w-[80%] rounded-lg px-3 bg-accent text-white'
+                    ? 'chat-user-message max-w-[80%] rounded-lg px-3'
                     : 'min-w-0 flex-1 text-text-primary'
                 "
               >
@@ -946,13 +942,24 @@ const currentSessionTitle = computed(() => {
         </div>
 
         <!-- Input -->
-        <div class="row-start-4 p-3 border-t border-border bg-bg-secondary rounded-b-xl">
+        <div class="overlay-divider chat-panel-composer row-start-4 space-y-2 border-t p-3">
+          <BaseSelect
+            v-if="profileOptions.length > 0"
+            v-model="selectedProfileId"
+            class="chat-profile-selector"
+            :options="profileOptions"
+            width="w-36"
+            size="xs"
+            :disabled="isLoading"
+            :title="t('article.chat.selectProfile')"
+            :aria-label="t('article.chat.selectProfile')"
+          />
           <div class="flex gap-2">
             <input
               v-model="inputMessage"
               type="text"
               :placeholder="t('article.chat.aiChatInputPlaceholder')"
-              class="flex-1 px-3 py-2 bg-bg-tertiary border border-border rounded-lg text-sm focus:outline-none focus:border-accent"
+              class="chat-panel-input min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm"
               :disabled="isLoading || showSessions || articleMismatch"
               @keydown="handleKeydown"
             />
@@ -961,7 +968,8 @@ const currentSessionTitle = computed(() => {
               :title="t('article.chat.stopGenerating')"
               :aria-label="t('article.chat.stopGenerating')"
               data-testid="chat-stop-generation"
-              class="px-3 py-2 bg-accent text-white rounded-lg hover:bg-accent-hover transition-colors"
+              type="button"
+              class="overlay-button overlay-primary"
               @click="stopGeneration"
             >
               <PhStop :size="18" weight="fill" />
@@ -970,7 +978,9 @@ const currentSessionTitle = computed(() => {
               v-else
               data-testid="chat-send-message"
               :disabled="showSessions || articleMismatch || !inputMessage.trim()"
-              class="px-3 py-2 bg-accent text-white rounded-lg hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              type="button"
+              class="overlay-button overlay-primary"
+              :aria-label="t('article.chat.sendMessage')"
               @click="sendMessage"
             >
               <PhPaperPlaneRight :size="18" />
@@ -986,14 +996,47 @@ const currentSessionTitle = computed(() => {
 .chat-panel {
   min-width: min(420px, calc(100vw - 2rem));
   max-width: calc(100vw - 2rem);
-  max-height: calc(100vh - 3.5rem);
+  max-height: calc(100dvh - 3.5rem);
   user-select: text !important;
   -webkit-user-select: text !important;
   -moz-user-select: text !important;
   -ms-user-select: text !important;
-  box-shadow:
-    0 24px 70px rgba(0, 0, 0, 0.32),
-    0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+.chat-panel-header {
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+}
+
+.chat-panel-composer {
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+}
+
+.chat-panel-history {
+  background-color: var(--overlay-paper);
+}
+
+.chat-panel-input {
+  background-color: var(--overlay-inset);
+  border-color: var(--overlay-line);
+}
+
+.chat-prompt-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  column-gap: 0.875rem;
+}
+
+.chat-prompt {
+  border-radius: 0;
+  border-bottom: 1px solid var(--overlay-line);
+  padding-inline: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.chat-user-message {
+  background-color: var(--overlay-hover);
 }
 
 .chat-panel button:not(:disabled),
@@ -1005,7 +1048,7 @@ const currentSessionTitle = computed(() => {
   .chat-panel {
     min-width: min(420px, calc(100vw - 2.5rem));
     max-width: calc(100vw - 2.5rem);
-    max-height: calc(100vh - 4.5rem);
+    max-height: calc(100dvh - 4.5rem);
   }
 }
 
@@ -1039,19 +1082,26 @@ const currentSessionTitle = computed(() => {
 
 .chat-panel-enter-active,
 .chat-panel-leave-active {
-  transition: all 0.3s ease;
+  transition: opacity 150ms ease, transform 150ms ease;
 }
 
 .chat-panel-enter-from,
 .chat-panel-leave-to {
   opacity: 0;
-  transform: translateY(20px) scale(0.95);
+  transform: translateX(8px);
 }
 
 .chat-panel-enter-to,
 .chat-panel-leave-from {
   opacity: 1;
   transform: translateY(0) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-panel-enter-active,
+  .chat-panel-leave-active {
+    transition: none;
+  }
 }
 
 .slide-in-enter-active,

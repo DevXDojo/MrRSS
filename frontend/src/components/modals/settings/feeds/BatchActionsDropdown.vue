@@ -1,15 +1,10 @@
 <script setup lang="ts">
-import { ref, type Ref } from 'vue';
-import { PhDotsThree, PhFolder, PhTag, PhImage } from '@phosphor-icons/vue';
+import { computed, ref, useTemplateRef } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { PhDotsThree } from '@phosphor-icons/vue';
+import ContextMenu from '@/components/common/ContextMenu.vue';
 
-interface Props {
-  disabled?: boolean;
-}
-
-const props = withDefaults(defineProps<Props>(), {
-  disabled: false,
-});
-
+defineProps<{ disabled?: boolean }>();
 const emit = defineEmits<{
   move: [];
   'add-tags': [];
@@ -17,136 +12,63 @@ const emit = defineEmits<{
   'unset-image-mode': [];
 }>();
 
-const showMenu = ref(false);
-const menuRef: Ref<HTMLDivElement | null> = ref(null);
+const { t } = useI18n();
+const trigger = useTemplateRef<HTMLButtonElement>('trigger');
+const position = ref<{ x: number; y: number } | null>(null);
+const items = computed(() => [
+  { label: t('common.action.moveSelected'), action: 'move', icon: 'PhFolderSimple' },
+  { label: t('common.action.addTags'), action: 'add-tags', icon: 'PhTag' },
+  { separator: true },
+  { label: t('common.action.setImageMode'), action: 'set-image-mode', icon: 'PhImage' },
+]);
 
 function toggleMenu() {
-  if (props.disabled) return;
-  showMenu.value = !showMenu.value;
+  if (position.value) {
+    position.value = null;
+    return;
+  }
+  const rect = trigger.value?.getBoundingClientRect();
+  if (rect) position.value = { x: rect.left, y: rect.bottom + 4 };
 }
 
 function handleAction(action: string) {
-  showMenu.value = false;
-  switch (action) {
-    case 'move':
-      emit('move');
-      break;
-    case 'add-tags':
-      emit('add-tags');
-      break;
-    case 'set-image-mode':
-      emit('set-image-mode');
-      break;
-    // case 'unset-image-mode':
-    //   emit('unset-image-mode');
-    //   break;
-    default:
-      // Handle unrecognized action silently
-      break;
-  }
+  if (action === 'move') emit('move');
+  if (action === 'add-tags') emit('add-tags');
+  if (action === 'set-image-mode') emit('set-image-mode');
 }
-
-function handleClickOutside(event: MouseEvent) {
-  if (menuRef.value && event.target instanceof Node && !menuRef.value.contains(event.target)) {
-    showMenu.value = false;
-  }
-}
-
-// Add click outside listener when menu is shown
-import { watch, onUnmounted } from 'vue';
-
-watch(showMenu, (newValue) => {
-  if (newValue) {
-    setTimeout(() => {
-      document.addEventListener('click', handleClickOutside);
-    }, 0);
-  } else {
-    document.removeEventListener('click', handleClickOutside);
-  }
-});
-
-onUnmounted(() => {
-  document.removeEventListener('click', handleClickOutside);
-});
 </script>
 
 <template>
-  <div ref="menuRef" class="relative">
-    <button type="button" class="batch-more-btn" :aria-label="$t('setting.feed.batchActions')" :aria-expanded="showMenu" :disabled="disabled" @click="toggleMenu">
-      <PhDotsThree :size="16" aria-hidden="true" />
-    </button>
-
-    <!-- Dropdown Menu -->
-    <div
-      v-if="showMenu"
-      class="absolute left-0 top-full mt-1 bg-bg-primary border border-border rounded-lg shadow-xl py-1 min-w-[200px] z-50 animate-fade-in"
-    >
-      <!-- Move to Category -->
-      <div
-        class="px-4 py-2 flex items-center gap-3 cursor-pointer hover:bg-bg-tertiary text-sm transition-colors text-text-primary"
-        @click="handleAction('move')"
-      >
-        <PhFolder :size="18" class="text-text-secondary" />
-        <span>{{ $t('common.action.moveSelected') }}</span>
-      </div>
-
-      <!-- Add Tags -->
-      <div
-        class="px-4 py-2 flex items-center gap-3 cursor-pointer hover:bg-bg-tertiary text-sm transition-colors text-text-primary"
-        @click="handleAction('add-tags')"
-      >
-        <PhTag :size="18" class="text-text-secondary" />
-        <span>{{ $t('common.action.addTags') }}</span>
-      </div>
-
-      <div class="h-px bg-border my-1"></div>
-
-      <!-- Set Image Mode -->
-      <div
-        class="px-4 py-2 flex items-center gap-3 cursor-pointer hover:bg-bg-tertiary text-sm transition-colors text-text-primary"
-        @click="handleAction('set-image-mode')"
-      >
-        <PhImage :size="18" class="text-text-secondary" />
-        <span>{{ $t('common.action.setImageMode') }}</span>
-      </div>
-
-      <!-- Unset Image Mode (Commented out but preserved for future use) -->
-      <!--
-      <div
-        class="px-4 py-2 flex items-center gap-3 cursor-pointer hover:bg-bg-tertiary text-sm transition-colors text-text-primary"
-        @click="handleAction('unset-image-mode')"
-      >
-        <PhProhibit :size="18" class="text-text-secondary" />
-        <span>{{ $t('common.action.unsetImageMode') }}</span>
-      </div>
-      -->
-    </div>
-  </div>
+  <button
+    ref="trigger"
+    type="button"
+    class="overlay-icon-button batch-more-btn"
+    :aria-label="t('setting.feed.batchActions')"
+    aria-haspopup="menu"
+    :aria-expanded="Boolean(position)"
+    :disabled="disabled"
+    @click="toggleMenu"
+  >
+    <PhDotsThree :size="16" aria-hidden="true" />
+  </button>
+  <Teleport to="body">
+    <ContextMenu
+      v-if="position"
+      :items="items"
+      :x="position.x"
+      :y="position.y"
+      :label="t('setting.feed.batchActions')"
+      :anchor="trigger"
+      @action="handleAction"
+      @close="position = null"
+    />
+  </Teleport>
 </template>
 
 <style scoped>
-@reference "../../../../style.css";
 .batch-more-btn {
-  @apply flex w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-bg-tertiary text-text-primary transition-colors hover:bg-bg-secondary;
   min-height: var(--ui-control-height);
-}
-
-.batch-more-btn:disabled {
-  @apply opacity-50 cursor-not-allowed;
-}
-
-.animate-fade-in {
-  animation: fadeIn 0.1s ease-out;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(-5px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  border: 1px solid var(--overlay-line);
+  background-color: var(--overlay-inset);
 }
 </style>

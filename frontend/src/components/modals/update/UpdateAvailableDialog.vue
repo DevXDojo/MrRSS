@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhArrowCircleUp, PhDownloadSimple, PhCircleNotch, PhGear } from '@phosphor-icons/vue';
+import { PhDownloadSimple, PhCircleNotch, PhGear } from '@phosphor-icons/vue';
 import BaseModal from '@/components/common/BaseModal.vue';
 import ModalFooter from '@/components/common/ModalFooter.vue';
 import { openInBrowser } from '@/utils/browser';
@@ -41,6 +41,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const busy = computed(() => props.downloadingUpdate || props.installingUpdate);
 
 function handleClose() {
   emit('close');
@@ -97,60 +98,31 @@ const downloadErrorMessage = computed(() => {
 function openReleasePage() {
   openInBrowser('https://github.com/DevXDojo/MrRSS/releases/latest');
 }
-
-function handleKeyDown(e: KeyboardEvent) {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    // Only trigger update if not downloading/installing and download URL is available
-    if (!props.downloadingUpdate && !props.installingUpdate && props.updateInfo.download_url) {
-      handleUpdate();
-    }
-  } else if (e.key === 'Escape') {
-    e.preventDefault();
-    // Only allow closing if not downloading/installing
-    if (!props.downloadingUpdate && !props.installingUpdate) {
-      handleClose();
-    }
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('keydown', handleKeyDown);
-});
-
-onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeyDown);
-});
 </script>
 
 <template>
-  <BaseModal size="md" :closable="true" @close="handleClose">
-    <!-- Custom Header -->
-    <template #header>
-      <div class="flex items-center gap-3">
-        <div class="bg-green-500/20 rounded-full p-2">
-          <PhArrowCircleUp :size="28" class="text-green-500" />
+  <BaseModal
+    :title="t('setting.update.updateAvailable')"
+    size="md"
+    :loading="busy"
+    :before-close="() => !busy"
+    @close="handleClose"
+  >
+    <div class="px-4 py-3 sm:px-5 sm:py-4">
+      <dl class="grid grid-cols-2 gap-3">
+        <div class="min-w-0">
+          <dt class="text-xs text-text-secondary">{{ t('setting.update.currentVersion') }}</dt>
+          <dd class="break-words text-sm font-medium tabular-nums">
+            {{ updateInfo.current_version }}
+          </dd>
         </div>
-        <h3 class="text-lg sm:text-xl font-bold">{{ t('setting.update.updateAvailable') }}</h3>
-      </div>
-    </template>
-
-    <!-- Content -->
-    <div class="p-4 sm:p-6">
-      <p class="text-text-secondary text-sm mb-4">
-        {{ t('modal.update.newVersionAvailable', { version: updateInfo.latest_version }) }}
-      </p>
-
-      <div class="bg-bg-secondary rounded-lg p-3 sm:p-4 space-y-2 text-sm">
-        <div class="flex justify-between items-center">
-          <span class="text-text-secondary">{{ t('setting.update.currentVersion') }}:</span>
-          <span class="font-mono font-medium">{{ updateInfo.current_version }}</span>
+        <div class="min-w-0">
+          <dt class="text-xs text-text-secondary">{{ t('setting.update.latestVersion') }}</dt>
+          <dd class="break-words text-xl font-semibold tabular-nums text-accent">
+            {{ updateInfo.latest_version }}
+          </dd>
         </div>
-        <div class="flex justify-between items-center">
-          <span class="text-text-secondary">{{ t('setting.update.latestVersion') }}:</span>
-          <span class="font-mono font-medium text-green-500">{{ updateInfo.latest_version }}</span>
-        </div>
-      </div>
+      </dl>
 
       <div v-if="props.downloadingUpdate" class="mt-4" data-testid="update-download-progress">
         <div class="mb-1 flex items-center justify-between text-xs text-text-secondary">
@@ -175,7 +147,8 @@ onUnmounted(() => {
 
       <div
         v-if="props.downloadErrorCode"
-        class="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-text-secondary"
+        role="alert"
+        class="overlay-divider mt-4 border-t pt-3 text-sm text-[var(--overlay-danger)]"
       >
         <p>{{ downloadErrorMessage }}</p>
         <button type="button" class="mt-2 text-accent hover:underline" @click="openReleasePage">
@@ -184,13 +157,6 @@ onUnmounted(() => {
       </div>
       <p v-if="!updateInfo.download_url" class="text-text-secondary text-xs mt-4">
         {{ t('setting.update.noInstallerAvailable') }}
-        <a
-          href="https://github.com/DevXDojo/MrRSS/releases/latest"
-          target="_blank"
-          class="text-accent hover:underline"
-        >
-          {{ t('setting.about.viewOnGitHub') }}
-        </a>
       </p>
     </div>
 
@@ -200,20 +166,31 @@ onUnmounted(() => {
         align="right"
         :secondary-button="{
           label: t('setting.update.notNow'),
-          disabled: props.downloadingUpdate || props.installingUpdate,
+          disabled: busy,
+          initialFocus: true,
           onClick: handleClose,
         }"
       >
-        <template v-if="props.updateInfo.download_url" #right>
+        <template #right>
           <button
-            class="btn-primary"
-            :disabled="props.downloadingUpdate || props.installingUpdate"
+            v-if="updateInfo.download_url"
+            type="button"
+            class="overlay-button overlay-primary"
+            :disabled="busy"
             @click="handleUpdate"
           >
             <PhCircleNotch v-if="props.downloadingUpdate" :size="20" class="animate-spin" />
             <PhGear v-else-if="props.installingUpdate" :size="20" class="animate-spin" />
             <PhDownloadSimple v-else :size="20" />
             <span>{{ updateButtonText }}</span>
+          </button>
+          <button
+            v-else
+            type="button"
+            class="overlay-button overlay-primary"
+            @click="openReleasePage"
+          >
+            {{ t('setting.about.viewOnGitHub') }}
           </button>
         </template>
       </ModalFooter>
@@ -223,13 +200,6 @@ onUnmounted(() => {
 
 <style scoped>
 @reference "../../../style.css";
-.btn-primary {
-  @apply bg-accent text-white border-none px-5 py-2.5 rounded-lg cursor-pointer font-semibold hover:bg-accent-hover transition-colors flex items-center gap-2;
-}
-.btn-primary:disabled {
-  @apply opacity-50 cursor-not-allowed;
-}
-
 .download-progress {
   appearance: none;
   border: 0;

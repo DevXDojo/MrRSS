@@ -105,14 +105,13 @@ const {
   resetIndex,
   registerAsOpen,
   unregisterAsOpen,
+  handleNavigation,
   handleMouseLeave,
   updateDropdownPosition,
   setupScrollListener,
   cleanupScrollListener,
 } = useSelect({
-  options: [],
   isOpen,
-  dropdownId,
   position: positionRef,
   width: widthRef,
   maxWidth: maxWidthRef,
@@ -121,6 +120,7 @@ const {
 
 // Use dropdown position style directly (maxHeight is calculated dynamically)
 const dropdownStyle = computed(() => dropdownPositionStyle.value);
+watch(searchQuery, resetIndex);
 
 // Check if an option is selected
 function isSelected(value: string | number): boolean {
@@ -205,6 +205,10 @@ function handleTriggerClick(event: MouseEvent) {
   toggleDropdown();
 }
 
+function onDropdownKeydown(event: KeyboardEvent) {
+  handleNavigation(event, flatOptions.value, toggleOption, toggleDropdown);
+}
+
 // Get option class
 function getOptionClass(option: SelectOption, index: number): string {
   const classes = ['select-option'];
@@ -212,8 +216,7 @@ function getOptionClass(option: SelectOption, index: number): string {
   if (isOptionSelected) {
     classes.push('selected');
   }
-  // Don't add focused class to selected items
-  if (index === selectedIndex.value && isOpen.value && !isOptionSelected) {
+  if (index === selectedIndex.value && isOpen.value) {
     classes.push('focused');
   }
   if (option.disabled) {
@@ -271,7 +274,10 @@ onUnmounted(() => {
       :class="getTriggerClass()"
       :disabled="disabled"
       :tabindex="disabled ? -1 : 0"
+      :aria-expanded="isOpen"
+      :aria-controls="isOpen ? dropdownId : undefined"
       @click="handleTriggerClick"
+      @keydown="onDropdownKeydown"
     >
       <PhChecks :size="16" class="text-accent flex-shrink-0 mr-1.5" />
       <span class="select-text truncate flex-1 text-left">
@@ -284,10 +290,12 @@ onUnmounted(() => {
     <Teleport :to="teleportTarget" :disabled="!shouldTeleport">
       <div
         v-if="isOpen"
+        :id="dropdownId"
         ref="dropdownRef"
-        class="select-dropdown"
+        class="select-dropdown overlay-popover"
         :style="dropdownStyle"
         @mouseleave="handleMouseLeave"
+        @keydown="onDropdownKeydown"
       >
         <!-- Search input -->
         <div v-if="searchable" class="select-search">
@@ -329,7 +337,7 @@ onUnmounted(() => {
               type="text"
               :placeholder="addPlaceholder || t('common.select.addNewPlaceholder')"
               class="input-field w-full text-xs sm:text-sm"
-              @keydown.enter="handleAddOption"
+              @keydown.enter.stop="!$event.isComposing && handleAddOption()"
             />
             <button
               type="button"

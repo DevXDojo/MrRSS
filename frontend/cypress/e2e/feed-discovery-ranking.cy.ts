@@ -34,6 +34,9 @@ describe('Feed discovery ranking', () => {
       win.dispatchEvent(new win.CustomEvent('show-discover-blogs', { detail: source }))
     );
     cy.contains('h2', 'Discover Feeds').should('be.visible');
+    const dialog = '[role="dialog"].overlay-dialog';
+    cy.get(dialog).find('button[aria-label="Close"]').should('have.length', 1);
+    cy.get(dialog).find('button.overlay-primary').should('have.length', 1).and('be.disabled');
     cy.contains('h3', 'SQL Performance Notes')
       .should('be.visible')
       .closest('div')
@@ -43,6 +46,9 @@ describe('Feed discovery ranking', () => {
       .filter((_, title) => candidates.some(({ name }) => title.textContent === name))
       .first()
       .should('have.text', 'SQL Performance Notes');
+    cy.contains(dialog + ' label', 'SQL Performance Notes').click();
+    cy.get(dialog).find('input[type="checkbox"]').first().should('be.checked');
+    cy.contains(dialog + ' button', 'Subscribe Selected (1)').should('be.enabled');
   });
 
   it('can rescan subscriptions after the normal batch has already completed', () => {

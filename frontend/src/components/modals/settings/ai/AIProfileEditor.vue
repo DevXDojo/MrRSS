@@ -1,19 +1,11 @@
 <script setup lang="ts">
-import { ref, computed, watch, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onBeforeUnmount, useId, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
-import {
-  PhRobot,
-  PhKey,
-  PhLink,
-  PhBrain,
-  PhSliders,
-  PhArrowClockwise,
-  PhBookOpen,
-} from '@phosphor-icons/vue';
-import { ButtonControl, SettingItem, KeyValueList, StatusBoxGroup } from '@/components/settings';
+import { PhCheckCircle, PhArrowClockwise, PhBookOpen } from '@phosphor-icons/vue';
+import { KeyValueList } from '@/components/settings';
+import OverlayTabs from '@/components/common/OverlayTabs.vue';
 import SettingsEditorDialog from '@/components/settings/base/SettingsEditorDialog.vue';
 import type { AIProfileFormData, AIProfileTestResult } from '@/types/aiProfile';
-import type { Status } from '@/components/settings/base/StatusBox.vue';
 import { defaultAIProfileFormData } from '@/types/aiProfile';
 import { useAIProfiles } from '@/composables/ai/useAIProfiles';
 import { getAIErrorMessage } from '@/utils/aiError';
@@ -22,6 +14,12 @@ import { openInBrowser } from '@/utils/browser';
 
 const { t, locale } = useI18n();
 const { testConfig, createProfile, updateProfile } = useAIProfiles();
+const paneId = useId();
+const activePane = ref<'connection' | 'headers'>('connection');
+const panes = computed(() => [
+  { id: 'connection' as const, label: t('setting.ai.connectionSettings') },
+  { id: 'headers' as const, label: t('setting.ai.aiCustomHeaders') },
+]);
 
 interface Props {
   editProfileId?: number | null;
@@ -40,6 +38,8 @@ const emit = defineEmits<{
 // Form data
 const initialData = { ...(props.initialData ?? defaultAIProfileFormData) };
 const formData = ref<AIProfileFormData>({ ...initialData });
+type RequiredField = 'name' | 'model' | 'endpoint';
+const requiredField = ref<RequiredField | null>(null);
 const isSaving = ref(false);
 const saveError = ref<string | null>(null);
 const isDirty = computed(() => JSON.stringify(formData.value) !== JSON.stringify(initialData));
@@ -71,17 +71,25 @@ watch(
   () => {
     testResult.value = null;
     testError.value = null;
+    if (requiredField.value && formData.value[requiredField.value].trim()) {
+      requiredField.value = null;
+    }
   },
   { deep: true }
 );
 
+function checkRequired(fields: RequiredField[]) {
+  const missing = fields.find((field) => !formData.value[field].trim());
+  requiredField.value = missing ?? null;
+  if (!missing) return true;
+  activePane.value = 'connection';
+  void nextTick(() => document.getElementById(`${paneId}-${missing}`)?.focus());
+  return false;
+}
+
 // Test the current configuration
 async function testConfiguration() {
-  if (isTesting.value) return;
-  if (!formData.value.endpoint.trim() || !formData.value.model.trim()) {
-    testError.value = t('setting.ai.configIncomplete');
-    return;
-  }
+  if (isTesting.value || isSaving.value || !checkRequired(['model', 'endpoint'])) return;
 
   isTesting.value = true;
   testError.value = null;
@@ -116,7 +124,13 @@ async function testConfiguration() {
     }
   } catch (e) {
     console.error('Test failed:', e);
-    testError.value = t('setting.ai.aiTestFailed');
+    if (
+      mounted &&
+      profileId === props.editProfileId &&
+      snapshot === JSON.stringify(formData.value)
+    ) {
+      testError.value = t('setting.ai.aiTestFailed');
+    }
   } finally {
     isTesting.value = false;
   }
@@ -125,22 +139,9 @@ async function testConfiguration() {
 // Save the profile
 async function saveProfile() {
   if (isSaving.value) return;
-  // Validate required fields
-  if (!formData.value.name.trim()) {
-    saveError.value = t('setting.ai.nameRequired');
-    return;
-  }
-  if (!formData.value.endpoint.trim()) {
-    saveError.value = t('setting.ai.endpointRequired');
-    return;
-  }
-  if (!formData.value.model.trim()) {
-    saveError.value = t('setting.ai.modelRequired');
-    return;
-  }
-
-  isSaving.value = true;
   saveError.value = null;
+  if (!checkRequired(['name', 'model', 'endpoint'])) return;
+  isSaving.value = true;
 
   try {
     let savedProfile;
@@ -172,107 +173,108 @@ function openDocumentation() {
     : 'https://github.com/DevXDojo/MrRSS/blob/main/docs/AI_CONFIGURATION.md';
   openInBrowser(docUrl);
 }
-
-// Status display for test results
-const testStatuses = computed((): Status[] => {
-  return [
-    {
-      label: t('setting.ai.configValid'),
-      value: testResult.value
-        ? testResult.value.config_valid
-          ? t('common.action.yes')
-          : t('common.action.no')
-        : '-',
-      type: testResult.value
-        ? testResult.value.config_valid
-          ? ('success' as const)
-          : ('error' as const)
-        : ('neutral' as const),
-    },
-    {
-      label: t('setting.ai.connectionSuccess'),
-      value: testResult.value
-        ? testResult.value.connection_success
-          ? t('common.action.yes')
-          : t('common.action.no')
-        : '-',
-      type: testResult.value
-        ? testResult.value.connection_success
-          ? ('success' as const)
-          : ('error' as const)
-        : ('neutral' as const),
-    },
-    {
-      label: t('setting.ai.responseTime'),
-      value:
-        testResult.value && testResult.value.response_time_ms > 0
-          ? testResult.value.response_time_ms
-          : '-',
-      unit: testResult.value && testResult.value.response_time_ms > 0 ? t('common.time.ms') : '',
-      type:
-        testResult.value && testResult.value.response_time_ms > 0
-          ? ('neutral' as const)
-          : ('neutral' as const),
-    },
-  ];
-});
 </script>
 
 <template>
-  <SettingsEditorDialog :title="editorTitle" :busy="isSaving" :before-close="canLeave" @close="emit('close')">
-    <fieldset :disabled="isSaving" class="profile-form min-w-0">
-      <!-- Profile Name -->
-      <SettingItem :icon="PhRobot" :title="t('setting.ai.profileName')" required>
-        <input
-          v-model="formData.name"
-          type="text"
-          :aria-label="t('setting.ai.profileName')"
-          :placeholder="t('setting.ai.profileNamePlaceholder')"
-          class="input-field w-full sm:w-48 text-xs sm:text-sm"
-        />
-      </SettingItem>
+  <SettingsEditorDialog
+    :title="editorTitle"
+    :busy="isSaving"
+    :before-close="canLeave"
+    @close="emit('close')"
+  >
+    <fieldset :disabled="isSaving" class="min-w-0">
+      <OverlayTabs
+        v-model="activePane"
+        :id-prefix="paneId"
+        :label="editorTitle"
+        :items="panes"
+        :disabled="isSaving"
+      />
 
-      <!-- API Key -->
-      <SettingItem :icon="PhKey" :title="t('setting.ai.aiApiKey')">
-        <input
-          v-model="formData.api_key"
-          type="password"
-          :aria-label="t('setting.ai.aiApiKey')"
-          :placeholder="t('setting.ai.aiApiKeyPlaceholder')"
-          class="input-field w-full sm:w-48 text-xs sm:text-sm"
-        />
-      </SettingItem>
-
-      <!-- Endpoint -->
-      <SettingItem
-        :icon="PhLink"
-        :title="t('setting.ai.aiEndpoint')"
-        :description="t('setting.ai.aiEndpointDesc')"
-        layout="column"
-        required
+      <div
+        v-show="activePane === 'connection'"
+        :id="paneId + '-panel-connection'"
+        :aria-labelledby="paneId + '-tab-connection'"
+        role="tabpanel"
+        class="profile-fields"
       >
-        <input
-          v-model="formData.endpoint"
-          type="text"
-          :aria-label="t('setting.ai.aiEndpoint')"
-          :placeholder="t('setting.ai.aiEndpointPlaceholder')"
-          class="input-field w-full text-sm"
-        />
-      </SettingItem>
+        <div class="profile-field">
+          <label :for="paneId + '-name'">{{ t('setting.ai.profileName') }}</label>
+          <input
+            :id="paneId + '-name'"
+            v-model="formData.name"
+            type="text"
+            :placeholder="t('setting.ai.profileNamePlaceholder')"
+            :aria-invalid="requiredField === 'name' || undefined"
+            :aria-describedby="requiredField === 'name' ? paneId + '-name-error' : undefined"
+            class="input-field"
+            required
+          />
+          <small v-if="requiredField === 'name'" :id="paneId + '-name-error'" class="profile-error">
+            {{ t('setting.ai.nameRequired') }}
+          </small>
+        </div>
+        <div class="profile-field">
+          <label :for="paneId + '-model'">{{ t('setting.ai.aiModel') }}</label>
+          <input
+            :id="paneId + '-model'"
+            v-model="formData.model"
+            type="text"
+            :placeholder="t('setting.ai.aiModelPlaceholder')"
+            :aria-invalid="requiredField === 'model' || undefined"
+            :aria-describedby="requiredField === 'model' ? paneId + '-model-error' : undefined"
+            class="input-field"
+            required
+          />
+          <small
+            v-if="requiredField === 'model'"
+            :id="paneId + '-model-error'"
+            class="profile-error"
+          >
+            {{ t('setting.ai.modelRequired') }}
+          </small>
+        </div>
+        <div class="profile-field profile-field-wide">
+          <label :for="paneId + '-endpoint'">{{ t('setting.ai.aiEndpoint') }}</label>
+          <input
+            :id="paneId + '-endpoint'"
+            v-model="formData.endpoint"
+            type="text"
+            :placeholder="t('setting.ai.aiEndpointPlaceholder')"
+            class="input-field"
+            :aria-invalid="requiredField === 'endpoint' || undefined"
+            :aria-describedby="`${paneId}-endpoint-hint${requiredField === 'endpoint' ? ` ${paneId}-endpoint-error` : ''}`"
+            required
+          />
+          <small
+            v-if="requiredField === 'endpoint'"
+            :id="paneId + '-endpoint-error'"
+            class="profile-error"
+          >
+            {{ t('setting.ai.endpointRequired') }}
+          </small>
+          <small :id="paneId + '-endpoint-hint'" class="text-xs text-text-secondary">
+            {{ t('setting.ai.aiEndpointDesc') }}
+          </small>
+        </div>
+        <label class="profile-field profile-field-wide">
+          <span>{{ t('setting.ai.aiApiKey') }}</span>
+          <input
+            v-model="formData.api_key"
+            type="password"
+            :placeholder="t('setting.ai.aiApiKeyPlaceholder')"
+            class="input-field"
+          />
+        </label>
+      </div>
 
-      <!-- Model -->
-      <SettingItem :icon="PhBrain" :title="t('setting.ai.aiModel')" required>
-        <input
-          v-model="formData.model"
-          type="text"
-          :aria-label="t('setting.ai.aiModel')"
-          :placeholder="t('setting.ai.aiModelPlaceholder')"
-          class="input-field w-full sm:w-48 text-xs sm:text-sm"
-        />
-      </SettingItem>
-
-      <!-- Custom Headers -->
-      <SettingItem :icon="PhSliders" :title="t('setting.ai.aiCustomHeaders')" layout="column">
+      <div
+        v-show="activePane === 'headers'"
+        :id="paneId + '-panel-headers'"
+        :aria-labelledby="paneId + '-tab-headers'"
+        role="tabpanel"
+        class="profile-headers"
+      >
         <KeyValueList
           v-model="formData.custom_headers"
           :key-placeholder="t('setting.ai.aiCustomHeadersName')"
@@ -282,49 +284,43 @@ const testStatuses = computed((): Status[] => {
           :debounce-ms="0"
           ascii-only
         />
-      </SettingItem>
-
-      <!-- Test Configuration Section -->
-      <div class="rounded-lg border border-border bg-bg-primary py-2">
-        <!-- Test Status Display -->
-        <StatusBoxGroup
-          :statuses="testStatuses"
-          :action-button="{
-            label: isTesting ? t('setting.ai.testing') : t('setting.ai.testAIConfig'),
-            icon: PhArrowClockwise,
-            loading: isTesting,
-            disabled: !formData.endpoint.trim() || !formData.model.trim(),
-            onClick: testConfiguration,
-          }"
-        />
-
-        <!-- Test Error -->
-        <div
-          v-if="testError"
-          role="alert"
-          class="mx-3 mb-1 rounded bg-red-500/10 px-2 py-1 text-xs text-red-500"
-        >
-          {{ testError }}
-        </div>
-
-        <!-- Test Success (when all checks pass) -->
-        <div
-          v-if="testResult?.config_valid && testResult?.connection_success && !testError"
-          role="status"
-          class="mx-3 mb-1 rounded bg-green-500/10 px-2 py-1 text-xs text-green-600 dark:text-green-400"
-        >
-          {{ t('setting.ai.aiConfigAllGood') }}
-        </div>
       </div>
 
-      <!-- Documentation Link -->
-      <div class="px-3 py-1">
+      <div class="profile-support">
+        <p v-if="testError" role="alert" class="text-sm" style="color: var(--overlay-danger)">
+          {{ testError }}
+        </p>
+        <p
+          v-else-if="testResult?.config_valid && testResult.connection_success"
+          role="status"
+          class="flex items-center gap-1.5 text-sm"
+          style="color: var(--overlay-success)"
+        >
+          <PhCheckCircle :size="16" class="shrink-0" aria-hidden="true" />
+          {{ t('setting.ai.aiConfigAllGood') }}
+        </p>
+        <dl v-if="testResult" class="profile-test-details">
+          <div>
+            <dt>{{ t('setting.ai.configValid') }}</dt>
+            <dd>{{ t(testResult.config_valid ? 'common.action.yes' : 'common.action.no') }}</dd>
+          </div>
+          <div>
+            <dt>{{ t('setting.ai.connectionSuccess') }}</dt>
+            <dd>
+              {{ t(testResult.connection_success ? 'common.action.yes' : 'common.action.no') }}
+            </dd>
+          </div>
+          <div v-if="testResult.response_time_ms > 0">
+            <dt>{{ t('setting.ai.responseTime') }}</dt>
+            <dd>{{ testResult.response_time_ms }} {{ t('common.time.ms') }}</dd>
+          </div>
+        </dl>
         <button
           type="button"
-          class="text-xs sm:text-sm text-accent hover:underline flex items-center gap-1"
+          class="inline-flex items-center gap-1.5 text-xs text-accent hover:underline"
           @click="openDocumentation"
         >
-          <PhBookOpen :size="14" />
+          <PhBookOpen :size="14" aria-hidden="true" />
           {{ t('setting.ai.aiConfigurationGuide') }}
         </button>
       </div>
@@ -334,39 +330,116 @@ const testStatuses = computed((): Status[] => {
       <p
         v-if="saveError"
         role="alert"
-        class="mr-auto min-w-0 wrap-anywhere text-xs text-red-600 dark:text-red-400"
+        class="w-full break-words text-xs"
+        style="color: var(--overlay-danger)"
       >
         {{ saveError }}
       </p>
-      <ButtonControl
-        type="secondary"
-        :label="t('common.action.cancel')"
+      <button
+        type="button"
+        class="overlay-button overlay-ghost me-auto"
+        data-testid="test-connection"
+        :disabled="isSaving || isTesting"
+        @click="testConfiguration"
+      >
+        <PhArrowClockwise
+          :size="16"
+          :class="{ 'motion-safe:animate-spin': isTesting }"
+          aria-hidden="true"
+        />
+        {{ isTesting ? t('setting.ai.testing') : t('setting.ai.testAIConfig') }}
+      </button>
+      <button
+        type="button"
+        class="overlay-button overlay-secondary"
         :disabled="isSaving"
         @click="dismiss"
-      />
-      <ButtonControl
-        type="primary"
-        :label="isSaving ? t('common.action.saving') : t('common.action.save')"
-        :loading="isSaving"
+      >
+        {{ t('common.action.cancel') }}
+      </button>
+      <button
+        type="button"
+        class="overlay-button overlay-primary"
+        :disabled="isSaving"
         @click="saveProfile"
-      />
+      >
+        {{ isSaving ? t('common.action.saving') : t('common.action.save') }}
+      </button>
     </template>
   </SettingsEditorDialog>
 </template>
 
 <style scoped>
-@reference "../../../../style.css";
-.profile-form {
-  --settings-row-inline: 0;
+.profile-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  padding-block: 1rem;
+}
+
+.profile-field {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+}
+
+.profile-field-wide {
+  grid-column: 1 / -1;
 }
 
 .input-field {
-  @apply rounded-md border border-border bg-bg-secondary px-2 py-1 text-text-primary transition-colors focus:border-accent focus:outline-none;
+  width: 100%;
   min-height: var(--ui-control-height);
+  padding: 0.375rem 0.625rem;
+  border: 1px solid var(--overlay-line);
+  border-radius: var(--ui-radius-control);
+  background-color: var(--overlay-inset);
+  color: var(--text-primary);
 }
 
-@container settings-pane (max-width: 25rem) {
-  .profile-form :deep(.setting-item-action) { width: 100%; }
-  .profile-form .input-field { width: 100%; }
+.input-field[aria-invalid='true'] {
+  border-color: var(--overlay-danger);
+}
+
+.profile-error {
+  color: var(--overlay-danger);
+  font-size: 0.75rem;
+}
+
+.profile-headers {
+  padding-block: 1rem;
+}
+
+.profile-support {
+  display: grid;
+  justify-items: start;
+  gap: 0.45rem;
+  padding-block-start: 0.75rem;
+  border-top: 1px solid var(--overlay-line);
+}
+
+.profile-test-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1rem;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.profile-test-details div {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.profile-test-details dd {
+  color: var(--text-primary);
+}
+
+@container settings-pane (max-width: 23rem) {
+  .profile-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

@@ -61,6 +61,7 @@ function closeFindInPage() {
 }
 
 function handleKeydown(e: KeyboardEvent) {
+  if (e.defaultPrevented || e.isComposing || document.querySelector('[data-modal-open="true"]')) return;
   // Open find in page with Ctrl+F or Cmd+F
   if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
     // Only if we're showing an article in content mode (not webpage view)
@@ -126,6 +127,14 @@ onBeforeUnmount(() => {
         @export-to-obsidian="exportToObsidian"
         @export-to-notion="exportToNotion"
         @export-to-zotero="exportToZotero"
+      />
+
+      <!-- Find in Page (only shown in content mode) -->
+      <FindInPage
+        v-if="showFindInPage && showContent"
+        container-selector=".prose-content"
+        :article-id="article?.id"
+        @close="closeFindInPage"
       />
 
       <!-- Original webpage view -->
@@ -197,13 +206,6 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- Find in Page (only shown in content mode) -->
-    <FindInPage
-      v-if="showFindInPage && showContent"
-      container-selector=".prose-content"
-      :article-id="article?.id"
-      @close="closeFindInPage"
-    />
 
     <!-- Image Viewer Modal -->
     <ImageViewer

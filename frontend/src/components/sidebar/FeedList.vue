@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import BaseModal from '@/components/common/BaseModal.vue';
+import ModalFooter from '@/components/common/ModalFooter.vue';
 import FeedContentOptions from '@/components/modals/feed/parts/FeedContentOptions.vue';
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { nextTick, ref, computed, useTemplateRef, watch, onMounted, onUnmounted } from 'vue';
 import { useAppStore } from '@/stores/app';
 import { useI18n } from 'vue-i18n';
 import { useSidebarSort, sidebarSortModes } from '@/composables/ui/useSidebarSort';
@@ -32,6 +33,7 @@ const props = defineProps<{
   isExpanded?: boolean;
   isPinned?: boolean;
 }>();
+const extraction = useTemplateRef<InstanceType<typeof FeedContentOptions>>('extraction');
 
 const emit = defineEmits<{
   expand: [];
@@ -189,8 +191,20 @@ function handleSortMenuClickOutside(event: MouseEvent) {
   }
 }
 
-function selectSidebarSortMode(mode: string) {
+function closeSidebarSortMenu() {
   showSortMenu.value = false;
+  sortMenuRef.value?.querySelector('button')?.focus();
+}
+
+async function toggleSidebarSortMenu() {
+  if (showSortMenu.value) return closeSidebarSortMenu();
+  showSortMenu.value = true;
+  await nextTick();
+  sortMenuRef.value?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+}
+
+function selectSidebarSortMode(mode: string) {
+  closeSidebarSortMenu();
   void setSidebarSortMode(mode);
 }
 
@@ -572,6 +586,7 @@ function onFilterContextMenu(event: MouseEvent, filter: SavedFilter) {
       detail: {
         x: event.clientX,
         y: event.clientY,
+        subject: filter.name,
         items: menuItems,
         data: filter,
         callback: handleFilterAction,
@@ -631,12 +646,15 @@ function handleFilterDragEnd() {
   >
     <div
       v-if="isExpanded || isPinned"
+      role="complementary"
+      :aria-label="drawerTitle"
       class="w-[280px] min-w-[280px] max-w-[80vw] md:w-[280px] md:min-w-[280px] flex flex-col h-full flex-shrink-0 relative border-r border-border feed-drawer-width z-20"
-      :class="[isPinned ? 'bg-bg-primary' : 'bg-bg-secondary shadow-2xl']"
+      :class="isPinned ? 'bg-bg-primary' : 'overlay-surface feed-drawer-floating'"
     >
       <!-- Drawer Header -->
       <div
-        class="p-2 sm:p-4 border-b border-border flex items-center justify-between flex-shrink-0 bg-bg-primary"
+        class="p-2 sm:p-4 border-b border-border flex items-center justify-between flex-shrink-0"
+        :class="isPinned ? 'bg-bg-primary' : 'overlay-heading overlay-heading--soft'"
       >
         <h3 class="m-0 text-base sm:text-lg font-semibold">{{ drawerTitle }}</h3>
         <div class="flex items-center gap-1 sm:gap-2">
@@ -657,8 +675,7 @@ function handleFilterDragEnd() {
               :title="`${t('sidebar.order.sort')}: ${currentSidebarSortLabel}`"
               :aria-label="t('sidebar.order.sort')"
               :aria-expanded="showSortMenu"
-              @click="showSortMenu = !showSortMenu"
-              @keydown.esc="showSortMenu = false"
+              @click="toggleSidebarSortMenu"
             >
               <PhSortAscending :size="18" class="sm:w-5 sm:h-5" />
             </button>
@@ -672,14 +689,15 @@ function handleFilterDragEnd() {
             >
               <div
                 v-if="showSortMenu"
-                class="absolute right-0 w-48 top-full z-30 overflow-hidden rounded-lg border border-border bg-bg-primary py-1 shadow-xl"
+                class="overlay-popover absolute right-0 top-full z-30 w-48 p-1.5"
+                @keydown.esc.stop.prevent="closeSidebarSortMenu"
               >
                 <button
                   v-for="mode in sidebarSortModes"
                   :key="mode"
                   type="button"
-                  class="flex w-full items-center gap-2 px-2.5 py-2 text-left text-xs text-text-primary transition-colors hover:bg-bg-tertiary"
-                  :class="sidebarSortMode === mode ? 'bg-bg-secondary text-accent' : ''"
+                  class="overlay-menu-item"
+                  :aria-pressed="sidebarSortMode === mode"
                   @click="selectSidebarSortMode(mode)"
                 >
                   <PhCheck
@@ -708,14 +726,15 @@ function handleFilterDragEnd() {
         <!-- Feeds Drawer (for all filters including imageGallery) -->
         <template v-if="drawerType === 'feeds'">
           <!-- Search Box -->
-          <div class="border-b border-border">
-            <div class="flex items-center">
+          <div class="overlay-divider border-b px-2 py-2">
+            <div class="flex items-center gap-1.5">
               <div class="relative flex-1">
                 <input
                   v-model="searchQuery"
                   type="text"
+                  :aria-label="t('common.search.searchFeeds')"
                   :placeholder="t('common.search.searchFeeds')"
-                  class="w-full bg-bg-tertiary px-3 py-2 pl-8 text-sm focus:outline-none transition-colors"
+                  class="drawer-search w-full rounded-md border py-1.5 ps-8 pe-7 text-sm"
                 />
                 <PhMagnifyingGlass
                   :size="14"
@@ -723,6 +742,8 @@ function handleFilterDragEnd() {
                 />
                 <button
                   v-if="searchQuery"
+                  type="button"
+                  :aria-label="t('common.clear')"
                   class="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-text-secondary hover:text-text-primary"
                   @click="searchQuery = ''"
                 >
@@ -731,9 +752,11 @@ function handleFilterDragEnd() {
               </div>
               <!-- Edit Toggle Button -->
               <button
-                class="text-text-secondary hover:text-accent p-1 sm:p-1.5 transition-colors flex-shrink-0"
+                type="button"
+                class="overlay-icon-button"
                 :class="isEditMode ? 'text-accent' : ''"
                 :title="isEditMode ? t('common.done') : t('common.edit')"
+                :aria-pressed="isEditMode"
                 @click="toggleEditMode"
               >
                 <PhPencil v-if="!isEditMode" :size="16" class="sm:w-5 sm:h-5" />
@@ -910,17 +933,43 @@ function handleFilterDragEnd() {
       @save="handleEditFilter"
     />
   </Teleport>
-  <BaseModal
-    v-if="contentOptionsFeed"
-    :title="t('modal.feed.contentOptions') + ' · ' + contentOptionsFeed.title"
-    size="lg"
-    @close="contentOptionsFeed = null"
-  >
-    <FeedContentOptions :feed-id="contentOptionsFeed.id" />
-  </BaseModal>
+  <Teleport to="body">
+    <BaseModal
+      v-if="contentOptionsFeed"
+      size="lg"
+      :loading="extraction?.saving"
+      :before-close="() => !extraction?.saving"
+      @close="contentOptionsFeed = null"
+    >
+      <template #header>
+        <h3 class="text-base font-semibold sm:text-lg">{{ t('modal.feed.contentOptions') }}</h3>
+        <p class="mt-1 break-words text-sm text-text-secondary">{{ contentOptionsFeed.title }}</p>
+      </template>
+      <div class="px-4 py-3 sm:px-5 sm:py-4">
+        <FeedContentOptions ref="extraction" :feed-id="contentOptionsFeed.id" standalone />
+      </div>
+      <template #footer>
+        <ModalFooter
+          :secondary-button="{ label: t('common.close'), disabled: extraction?.saving }"
+          :primary-button="{ label: t('modal.feed.saveContentOptions'), disabled: !extraction?.canSave, loading: extraction?.saving }"
+          @secondary-click="contentOptionsFeed = null"
+          @primary-click="extraction?.save()"
+        />
+      </template>
+    </BaseModal>
+  </Teleport>
 </template>
 
 <style scoped>
+.feed-drawer-floating {
+  border-radius: 0 var(--overlay-dialog-radius) var(--overlay-dialog-radius) 0;
+}
+
+.drawer-search {
+  border-color: var(--overlay-line);
+  background: var(--overlay-inset);
+}
+
 .sidebar-hover-scrollbar {
   scrollbar-gutter: stable;
 }
@@ -958,6 +1007,13 @@ function handleFilterDragEnd() {
   .feed-drawer-width {
     width: 240px !important;
     min-width: 240px !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .feed-drawer-width {
+    width: min(17rem, calc(100vw - 3.25rem)) !important;
+    min-width: min(17rem, calc(100vw - 3.25rem)) !important;
   }
 }
 </style>

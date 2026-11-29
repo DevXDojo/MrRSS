@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch, onMounted } from 'vue';
+import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhSparkle, PhCopy, PhArrowSquareOut, PhSpinner } from '@phosphor-icons/vue';
+import { PhSparkle, PhCopy, PhArrowSquareOut, PhSpinner, PhCaretDown } from '@phosphor-icons/vue';
 import BaseModal from '@/components/common/BaseModal.vue';
 import BaseSelect from '@/components/common/BaseSelect.vue';
 import ModalFooter from '@/components/common/ModalFooter.vue';
@@ -33,9 +33,18 @@ const visibleLimit = ref(pageSize);
 const previewPending = ref(false);
 const focus = ref('');
 const profile = ref('0');
+const setupExpanded = ref(true);
+const setupId = useId();
+const resultTitle = useTemplateRef<HTMLElement>('resultTitle');
 const { profiles, fetchProfiles } = useAIProfiles();
 const { sources, result, previewing, generating, error, preview, generate, cancel } =
   useReadingReport();
+watch(result, async (current) => {
+  if (!current) return;
+  setupExpanded.value = false;
+  await nextTick();
+  resultTitle.value?.focus();
+});
 const ids = computed(() =>
   candidates.filter((article) => selected.value.has(article.id)).map((article) => article.id)
 );
@@ -144,114 +153,134 @@ async function copyReport() {
 <template>
   <BaseModal :title="t('article.report.title')" size="4xl" @close="emit('close')">
     <div class="space-y-5 p-4 sm:p-6 text-text-primary" data-testid="reading-report">
-      <p class="text-sm text-text-secondary">{{ t('article.report.description') }}</p>
-      <div v-if="candidates.length" class="grid items-start gap-4 sm:grid-cols-2">
-        <fieldset :disabled="generating" class="min-w-0 space-y-2 text-sm">
-          <legend class="font-medium">
-            {{ t('article.report.selection', { count: ids.length, max: maxArticles }) }}
-          </legend>
-          <div class="flex items-center gap-2">
-            <input
-              v-model="articleFilter"
-              type="search"
-              :aria-label="t('article.report.filterArticles')"
-              :placeholder="t('article.report.filterArticles')"
-              class="min-w-0 flex-1 rounded-lg border border-border bg-bg-secondary px-3 py-2"
-            />
-            <button
-              type="button"
-              :aria-pressed="selectedOnly"
-              class="rounded-lg border border-border px-2 py-2 hover:bg-bg-tertiary"
-              :class="{ 'text-accent': selectedOnly }"
-              @click="selectedOnly = !selectedOnly"
-            >
-              {{ t('article.report.selectedOnly') }}
-            </button>
-          </div>
-          <ul class="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-border p-2">
-            <li v-for="article in filteredCandidates.slice(0, visibleLimit)" :key="article.id">
-              <label class="flex items-start gap-2 rounded px-1 py-1 hover:bg-bg-secondary">
-                <input
-                  type="checkbox"
-                  :checked="selected.has(article.id)"
-                  :disabled="!selected.has(article.id) && ids.length >= maxArticles"
-                  class="mt-1 shrink-0 accent-accent"
-                  @change="toggleArticle(article.id, ($event.target as HTMLInputElement).checked)"
-                />
-                <span class="min-w-0 break-words">
-                  {{ article.title }}
-                  <span v-if="article.feed_title" class="block text-xs text-text-secondary">{{
-                    article.feed_title
-                  }}</span>
-                </span>
-              </label>
-            </li>
-            <li v-if="!filteredCandidates.length" class="px-1 text-text-secondary">
-              {{ t('aiSearch.noResults') }}
-            </li>
-            <li v-if="filteredCandidates.length > visibleLimit">
+      <button
+        v-if="result"
+        type="button"
+        :aria-controls="setupId"
+        :aria-expanded="setupExpanded"
+        class="overlay-button overlay-ghost -ms-2"
+        @click="setupExpanded = !setupExpanded"
+      >
+        <PhCaretDown :size="14" :class="{ 'rotate-180': setupExpanded }" aria-hidden="true" />
+        {{ t('article.report.configure') }}
+      </button>
+      <div v-show="setupExpanded" :id="setupId" class="space-y-4">
+        <p class="text-sm text-text-secondary">{{ t('article.report.description') }}</p>
+        <div
+          v-if="candidates.length"
+          class="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
+        >
+          <fieldset :disabled="generating" class="min-w-0 space-y-2 text-sm">
+            <legend class="font-medium">
+              {{ t('article.report.selection', { count: ids.length, max: maxArticles }) }}
+            </legend>
+            <div class="flex items-center gap-2">
+              <input
+                v-model="articleFilter"
+                type="search"
+                :aria-label="t('article.report.filterArticles')"
+                :placeholder="t('article.report.filterArticles')"
+                class="min-w-0 flex-1 rounded-lg border border-border bg-bg-secondary px-3 py-2"
+              />
               <button
                 type="button"
-                class="px-1 py-1 text-accent hover:underline"
-                @click="visibleLimit += pageSize"
+                :aria-pressed="selectedOnly"
+                class="rounded-lg border border-border px-2 py-2 hover:bg-bg-tertiary"
+                :class="{ 'text-accent': selectedOnly }"
+                @click="selectedOnly = !selectedOnly"
               >
-                {{ t('article.report.showMore') }}
+                {{ t('article.report.selectedOnly') }}
               </button>
-            </li>
-          </ul>
-        </fieldset>
-        <div class="space-y-2 text-sm">
-          <span>{{ t('article.report.profile') }}</span>
-          <BaseSelect
-            v-model="profile"
-            :options="profileOptions"
-            :disabled="generating"
-            width="w-full"
-          />
-        </div>
-      </div>
-      <label class="block space-y-2 text-sm">
-        <span>{{ t('article.report.focus') }}</span>
-        <textarea
-          v-model="focus"
-          :disabled="generating"
-          maxlength="500"
-          rows="2"
-          :placeholder="t('article.report.focusPlaceholder')"
-          class="block w-full rounded-lg border border-border bg-bg-secondary px-3 py-2"
-          data-testid="report-focus"
-        />
-      </label>
-      <div class="rounded-xl border border-border bg-bg-secondary p-3">
-        <div class="flex items-center justify-between gap-2 text-sm font-medium">
-          <span>{{ t('article.report.coverage', { available, total: sources.length }) }}</span>
-          <PhSpinner v-if="previewing || previewPending" :size="18" class="animate-spin" />
-        </div>
-        <p class="mt-1 text-xs text-text-secondary">{{ t('article.report.localOnly') }}</p>
-        <ol class="mt-3 max-h-52 space-y-2 overflow-y-auto">
-          <li v-for="source in sources" :key="source.id" class="text-sm">
-            <details>
-              <summary class="cursor-pointer">
-                <span class="font-medium">[{{ source.id }}] {{ source.title }}</span>
-                <span class="text-xs text-text-secondary"
-                  >· {{ t(`article.report.${source.kind}`)
-                  }}{{ source.truncated ? ` · ${t('article.report.truncated')}` : '' }}</span
+            </div>
+            <ul
+              class="overlay-divider max-h-48 divide-y divide-[var(--overlay-line)] overflow-y-auto border-y"
+            >
+              <li v-for="article in filteredCandidates.slice(0, visibleLimit)" :key="article.id">
+                <label class="flex items-start gap-2 rounded px-1 py-1 hover:bg-bg-secondary">
+                  <input
+                    type="checkbox"
+                    :checked="selected.has(article.id)"
+                    :disabled="!selected.has(article.id) && ids.length >= maxArticles"
+                    class="mt-1 shrink-0 accent-accent"
+                    @change="toggleArticle(article.id, ($event.target as HTMLInputElement).checked)"
+                  />
+                  <span class="min-w-0 break-words">
+                    {{ article.title }}
+                    <span v-if="article.feed_title" class="block text-xs text-text-secondary">{{
+                      article.feed_title
+                    }}</span>
+                  </span>
+                </label>
+              </li>
+              <li v-if="!filteredCandidates.length" class="px-1 text-text-secondary">
+                {{ t('aiSearch.noResults') }}
+              </li>
+              <li v-if="filteredCandidates.length > visibleLimit">
+                <button
+                  type="button"
+                  class="px-1 py-1 text-accent hover:underline"
+                  @click="visibleLimit += pageSize"
                 >
-              </summary>
-              <p class="mt-1 pl-4 text-xs text-text-secondary">
-                {{ source.excerpt || t('article.report.noExcerpt') }}
-              </p>
-            </details>
-          </li>
-        </ol>
-        <p
-          v-if="ids.length && !previewing && !previewPending && !available"
-          class="mt-2 text-sm text-text-secondary"
-        >
-          {{ t('article.report.noContent') }}
-        </p>
+                  {{ t('article.report.showMore') }}
+                </button>
+              </li>
+            </ul>
+          </fieldset>
+          <div class="min-w-0 space-y-3 text-sm">
+            <div class="space-y-1.5">
+              <span>{{ t('article.report.profile') }}</span>
+              <BaseSelect
+                v-model="profile"
+                :options="profileOptions"
+                :disabled="generating"
+                width="w-full"
+              />
+            </div>
+            <label class="block space-y-1.5">
+              <span>{{ t('article.report.focus') }}</span>
+              <textarea
+                v-model="focus"
+                :disabled="generating"
+                maxlength="500"
+                rows="3"
+                :placeholder="t('article.report.focusPlaceholder')"
+                class="block w-full rounded-lg border border-border bg-bg-secondary px-3 py-2"
+                data-testid="report-focus"
+              />
+            </label>
+          </div>
+        </div>
+        <div class="overlay-divider border-t pt-4">
+          <div class="flex items-center justify-between gap-2 text-sm font-medium">
+            <span>{{ t('article.report.coverage', { available, total: sources.length }) }}</span>
+            <PhSpinner v-if="previewing || previewPending" :size="18" class="animate-spin" />
+          </div>
+          <p class="mt-1 text-xs text-text-secondary">{{ t('article.report.localOnly') }}</p>
+          <ol class="mt-3 max-h-52 space-y-2 overflow-y-auto">
+            <li v-for="source in sources" :key="source.id" class="text-sm">
+              <details>
+                <summary class="cursor-pointer">
+                  <span class="font-medium">[{{ source.id }}] {{ source.title }}</span>
+                  <span class="text-xs text-text-secondary"
+                    >· {{ t(`article.report.${source.kind}`)
+                    }}{{ source.truncated ? ` · ${t('article.report.truncated')}` : '' }}</span
+                  >
+                </summary>
+                <p class="mt-1 pl-4 text-xs text-text-secondary">
+                  {{ source.excerpt || t('article.report.noExcerpt') }}
+                </p>
+              </details>
+            </li>
+          </ol>
+          <p
+            v-if="ids.length && !previewing && !previewPending && !available"
+            class="mt-2 text-sm text-text-secondary"
+          >
+            {{ t('article.report.noContent') }}
+          </p>
+        </div>
       </div>
-      <div v-if="error" role="alert" class="rounded-lg border border-border p-3 text-sm">
+      <div v-if="error" role="alert" class="overlay-divider border-t pt-3 text-sm">
         {{ error }}
         <button class="ml-2 text-accent hover:underline" @click="openSettings">
           {{ t('article.report.settings') }}
@@ -271,14 +300,12 @@ async function copyReport() {
       >
         <PhSparkle :size="18" class="text-accent" />{{ t('article.report.generating') }}
       </p>
-      <section
-        v-if="result"
-        class="space-y-5 border-t border-border pt-5"
-        data-testid="report-result"
-      >
-        <div class="flex items-center justify-between gap-3">
-          <div>
-            <h4 class="font-semibold">{{ t('article.report.result') }}</h4>
+      <section v-if="result" class="report-result space-y-5" data-testid="report-result">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="min-w-0">
+            <h4 ref="resultTitle" tabindex="-1" class="text-xl font-semibold tracking-tight">
+              {{ t('article.report.result') }}
+            </h4>
             <p class="text-xs text-text-secondary">
               {{
                 t('article.report.provenance', {
@@ -288,20 +315,17 @@ async function copyReport() {
               }}
             </p>
           </div>
-          <button
-            class="flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-sm hover:bg-bg-tertiary"
-            @click="copyReport"
-          >
+          <button type="button" class="overlay-button overlay-secondary" @click="copyReport">
             <PhCopy :size="16" />{{ t('article.report.copy') }}
           </button>
         </div>
         <p class="whitespace-pre-line leading-relaxed">{{ result.report.overview }}</p>
-        <div
+        <section
           v-for="(topic, index) in result.report.topics"
           :key="index"
-          class="rounded-xl border border-border p-4"
+          class="overlay-divider border-t pt-4"
         >
-          <h4 class="mb-2 font-semibold">{{ topic.title }}</h4>
+          <h5 class="mb-2 font-semibold">{{ topic.title }}</h5>
           <p class="whitespace-pre-line text-sm leading-relaxed">{{ topic.summary }}</p>
           <ul class="mt-3 space-y-2">
             <li
@@ -329,7 +353,7 @@ async function copyReport() {
               </p>
             </li>
           </ul>
-        </div>
+        </section>
         <div v-if="result.report.reading_order.length">
           <h4 class="mb-2 font-semibold">{{ t('article.report.readingOrder') }}</h4>
           <ol class="space-y-2 text-sm">
@@ -377,3 +401,11 @@ async function copyReport() {
     </template>
   </BaseModal>
 </template>
+
+<style scoped>
+.report-result {
+  max-width: 72ch;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+</style>
