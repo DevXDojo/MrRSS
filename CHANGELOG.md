@@ -7,6 +7,15 @@ All notable changes to MrRSS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1-beta.1] - 2026-11-29
+
+### Changed
+
+- Reorganize the Settings window with denser rows, more consistent controls, and clearer group actions. Narrow windows use a horizontal tab bar.
+- Move longer setting descriptions into on-demand help and keep previews visible next to their controls.
+- Show the current data directory alongside a Change button. Browse or enter a new location when needed, and review or cancel a pending move from the same section.
+- Group related controls for AI profiles, translation, feed management, shortcuts, and integrations so actions appear alongside the settings they affect.
+
 ## [1.4.0-beta.1] - 2026-11-29
 
 ### Added
