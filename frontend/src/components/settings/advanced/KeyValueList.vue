@@ -20,6 +20,7 @@ interface Props {
   debounceMs?: number;
   /** Only allow ASCII characters (for HTTP headers) */
   asciiOnly?: boolean;
+  compact?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -142,9 +143,8 @@ defineOptions({
 </script>
 
 <template>
-  <div class="key-value-list w-full">
-    <!-- Pairs List -->
-    <div class="mt-2 sm:mt-3 space-y-1.5 sm:space-y-2">
+  <div class="key-value-list w-full" :class="{ 'key-value-list-compact': compact && pairs.length }">
+    <div v-if="pairs.length" class="key-value-pairs min-w-0 space-y-1">
       <div v-for="pair in pairs" :key="pair.id" class="flex items-center gap-1.5 sm:gap-2">
         <KeyValueInput
           :model-value="pair.key"
@@ -160,23 +160,46 @@ defineOptions({
         />
         <button
           type="button"
-          class="p-1.5 sm:p-2 rounded hover:bg-red-50 dark:hover:bg-red-900/20 text-text-secondary hover:text-red-500 transition-all shrink-0"
+          class="setting-icon-action setting-icon-action-danger"
           :title="removeButtonTitle"
+          :aria-label="removeButtonTitle"
           @click="removePair(pair.id)"
         >
           <PhTrash :size="14" class="sm:w-4 sm:h-4" />
         </button>
       </div>
-
-      <!-- Add Pair Button -->
-      <button
-        type="button"
-        class="!w-full p-1.5 sm:p-2 rounded border border-dashed border-border text-text-secondary hover:border-accent hover:text-accent hover:bg-accent/5 transition-all text-xs font-medium flex items-center justify-center gap-1.5 sm:gap-2"
-        @click="addPair"
-      >
-        <PhPlus :size="14" class="sm:w-4 sm:h-4" />
-        <span>{{ addButtonText }}</span>
-      </button>
     </div>
+    <button
+      type="button"
+      class="key-value-add btn-secondary text-xs"
+      @click="addPair"
+    >
+      <PhPlus :size="14" class="sm:w-4 sm:h-4" />
+      <span>{{ addButtonText }}</span>
+    </button>
   </div>
 </template>
+
+<style scoped>
+.key-value-pairs + .key-value-add {
+  margin-block-start: 0.25rem;
+}
+
+@media (pointer: fine) {
+  .key-value-list-compact {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.25rem 0.5rem;
+  }
+
+  .key-value-list-compact .key-value-pairs {
+    flex: 1 1 14rem;
+  }
+
+  .key-value-list-compact .key-value-add {
+    margin-block-start: 0;
+    margin-inline-start: auto;
+  }
+}
+</style>

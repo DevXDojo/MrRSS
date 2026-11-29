@@ -2,6 +2,7 @@
 import { useAppStore } from '@/stores/app';
 import { useAdvertisementsStore } from '@/stores/advertisements';
 import PartnerAdvertisement from '@/components/common/PartnerAdvertisement.vue';
+import '@/components/settings/styles.css';
 import { useI18n } from 'vue-i18n';
 import { computed, nextTick, ref, onMounted, onBeforeUnmount, type Component } from 'vue';
 import { System } from '@wailsio/runtime';
@@ -442,21 +443,21 @@ function handleDiscoverAll() {
     data-settings-modal="true"
   >
     <div
-      class="bg-bg-primary w-full min-w-0 max-w-5xl h-full sm:h-[800px] sm:max-h-[90vh] flex flex-col rounded-none sm:rounded-2xl shadow-2xl border border-border overflow-hidden animate-fade-in m-0 sm:mx-4 sm:my-4"
+      class="settings-window bg-bg-primary w-full min-w-0 max-w-5xl h-full sm:h-[800px] sm:max-h-[90vh] flex flex-col rounded-none sm:rounded-xl shadow-2xl border border-border overflow-hidden animate-fade-in m-0 sm:mx-4 sm:my-4"
     >
       <div
-        class="settings-header grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_minmax(12rem,20rem)_minmax(0,1fr)] items-center gap-3 border-b border-border p-3 sm:p-5 shrink-0"
+        class="settings-header grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_minmax(12rem,20rem)_minmax(0,1fr)] items-center gap-2 border-b border-border px-3 py-2 shrink-0"
       >
         <h3
-          class="justify-self-start text-text-secondary sm:text-lg font-semibold m-0 flex items-center gap-2"
+          class="m-0 flex items-center gap-2 justify-self-start text-sm font-semibold"
         >
-          <PhGear :size="20" :weight="'fill'" class="sm:w-6 sm:h-6" />
+          <PhGear :size="16" :weight="'fill'" class="text-text-secondary" />
           {{ t('setting.tab.settingsTitle') }}
         </h3>
         <button
           v-if="activeTab !== 'search'"
           type="button"
-          class="settings-search flex w-full min-w-0 items-center gap-2 justify-self-center rounded-lg border border-border bg-bg-secondary px-3 py-2 text-left text-sm text-text-secondary transition-colors hover:border-accent focus-visible:border-accent"
+          class="settings-search flex min-h-8 w-full min-w-0 items-center gap-2 justify-self-center rounded-md border border-border bg-bg-secondary px-2.5 text-left text-sm text-text-secondary transition-colors hover:border-accent focus-visible:border-accent"
           @click="selectSettingsTab('search', true)"
         >
           <PhMagnifyingGlass :size="16" class="shrink-0" />
@@ -464,22 +465,22 @@ function handleDiscoverAll() {
         </button>
         <button
           type="button"
-          class="flex h-10 w-10 cursor-pointer items-center justify-center justify-self-end col-start-2 row-start-1 sm:col-start-3 rounded-lg text-text-secondary transition-colors hover:bg-bg-tertiary hover:text-text-primary"
+          class="flex size-8 cursor-pointer items-center justify-center justify-self-end col-start-2 row-start-1 sm:col-start-3 rounded-md text-text-secondary transition-colors hover:bg-bg-tertiary hover:text-text-primary"
           :aria-label="t('common.close')"
           :title="t('common.close')"
           @click="emit('close')"
         >
-          <PhX :size="22" />
+          <PhX :size="18" />
         </button>
       </div>
 
       <div class="flex flex-col sm:flex-row flex-1 min-h-0 min-w-0 overflow-hidden">
         <!-- Sidebar Navigation -->
         <div
-          class="w-full sm:w-56 border-b sm:border-b-0 sm:border-r border-border bg-bg-secondary shrink-0 overflow-x-auto sm:overflow-x-hidden sm:overflow-y-auto"
+          class="w-full shrink-0 overflow-x-auto border-b border-border bg-bg-secondary sm:w-40 sm:overflow-x-hidden sm:overflow-y-auto sm:border-r sm:border-b-0 lg:w-44"
         >
           <nav
-            class="flex w-max gap-1 p-2 sm:block sm:w-full sm:space-y-1"
+            class="flex w-max gap-1 p-2 sm:block sm:w-full sm:space-y-0.5"
             :aria-label="t('setting.tab.settingsTitle')"
           >
             <button
@@ -488,7 +489,7 @@ function handleDiscoverAll() {
               :aria-current="activeTab === 'search' ? 'page' : undefined"
               @click="selectSettingsTab('search')"
             >
-              <PhMagnifyingGlass :size="22" />
+              <PhMagnifyingGlass :size="16" />
               <span>{{ t('setting.search.tab') }}</span>
             </button>
             <div
@@ -503,7 +504,7 @@ function handleDiscoverAll() {
               :aria-current="activeTab === tab ? 'page' : undefined"
               @click="selectSettingsTab(tab)"
             >
-              <component :is="tabIcons[tab]" :size="22" />
+              <component :is="tabIcons[tab]" :size="16" />
               <span>{{ t(settingsTabLabels[tab]) }}</span>
             </button>
           </nav>
@@ -512,7 +513,7 @@ function handleDiscoverAll() {
         <!-- Content Area -->
         <div
           ref="settingsContentRef"
-          class="settings-content flex-1 min-w-0 overflow-x-hidden overflow-y-auto p-3 sm:p-6 min-h-0 scroll-smooth overscroll-contain"
+          class="settings-content min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 sm:px-5 sm:py-4 scroll-smooth overscroll-contain"
           :class="{ 'flex flex-col': activeTab === 'search' }"
           tabindex="-1"
           data-settings-content
@@ -633,8 +634,54 @@ function handleDiscoverAll() {
 
 <style scoped>
 @reference "../../style.css";
+.settings-window {
+  --ui-control-height: 1.9375rem;
+  --ui-radius-control: 0.375rem;
+  --ui-radius-surface: 0.5rem;
+  --setting-field-width: min(10.5rem, 43vw);
+  --setting-number-width: min(7.25rem, 43vw);
+  --setting-editor-width: 62%;
+  --setting-list-row-height: 2.625rem;
+}
+
+@media (min-width: 640px) and (pointer: fine) {
+  .settings-window {
+    --setting-row-height: 2.25rem;
+    --setting-sub-row-height: 2.125rem;
+    --setting-row-padding: 0.125rem;
+  }
+}
+
+.settings-window :deep(.select-trigger),
+.settings-window :deep(.btn-secondary),
+.settings-window :deep(.btn-primary),
+.settings-window :deep(.btn-danger),
+.settings-window :deep(.input-field:not(textarea)) {
+  padding-block: 0.25rem;
+}
+
+.settings-window :deep(:is(.setting-item-action:not(.setting-item-action-column), .sub-setting-item-action:not(.setting-item-action-editor)) > :is(.select-container, input.input-field, .ai-profile-selector):not(.setting-numeric-field)) {
+  width: var(--setting-field-width);
+}
+
+.settings-window :deep(.setting-numeric-field) {
+  width: var(--setting-number-width);
+}
+
+.settings-window :deep(.ai-profile-selector .select-container) {
+  width: 100%;
+}
+
+.settings-window :deep(.btn-secondary > svg),
+.settings-window :deep(.btn-primary > svg),
+.settings-window :deep(.btn-danger > svg) {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
 .sidebar-tab-btn {
-  @apply w-auto sm:w-full whitespace-nowrap flex items-center gap-3 px-3 py-2.5 rounded-lg bg-transparent text-text-secondary font-medium cursor-pointer transition-all relative;
+  @apply flex min-h-8 w-auto cursor-pointer items-center gap-2 rounded-md bg-transparent px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-text-secondary transition-colors sm:w-full;
 }
 
 .sidebar-tab-btn:hover {
@@ -644,36 +691,22 @@ function handleDiscoverAll() {
 
 .sidebar-tab-btn.active {
   @apply text-accent;
-  background-color: rgba(128, 128, 128, 0.08);
-}
-
-.sidebar-tab-btn.active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 6px;
-  bottom: 6px;
-  width: 3px;
-  background: var(--accent-color);
-  border-radius: 0 2px 2px 0;
+  background-color: color-mix(in srgb, var(--accent-color) 9%, var(--bg-secondary));
 }
 
 .settings-content {
+  container: settings-pane / inline-size;
   overflow-anchor: none;
 }
 
 @media (max-width: 639px) {
+  .settings-window {
+    --setting-field-width: min(10.5rem, 38vw);
+  }
+
   .settings-search {
     grid-column: 1 / -1;
     grid-row: 2;
-  }
-  .sidebar-tab-btn.active::before {
-    top: auto;
-    bottom: 0;
-    left: 6px;
-    right: 6px;
-    height: 3px;
-    width: auto;
   }
 }
 

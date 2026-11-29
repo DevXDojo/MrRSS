@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import { PhArticleNyTimes, PhImages, PhPlayCircle } from '@phosphor-icons/vue';
+import { PhArticleNyTimes, PhImages } from '@phosphor-icons/vue';
 import {
   SettingGroup,
   SettingWithToggle,
@@ -45,9 +45,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
     <NestedSettingsContainer v-if="settings.full_text_fetch_enabled">
       <SubSettingItem
         data-setting-id="setting.reading.autoShowAllContent"
-        :icon="PhPlayCircle"
         :title="t('setting.reading.autoShowAllContent')"
-        :description="t('setting.reading.autoShowAllContentDesc')"
       >
         <ToggleControl
           :model-value="settings.auto_show_all_content"

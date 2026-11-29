@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import { PhArrowClockwise, PhArrowsClockwise, PhBell, PhClock } from '@phosphor-icons/vue';
+import { PhArrowClockwise, PhArrowsClockwise, PhBell } from '@phosphor-icons/vue';
 import {
   SettingGroup,
   SettingWithToggle,
@@ -49,7 +49,6 @@ function updateSetting(key: keyof SettingsData, value: any) {
       data-setting-id="setting.feed.refreshMode"
       :icon="PhArrowsClockwise"
       :title="t('setting.feed.refreshMode')"
-      :description="t('setting.feed.refreshModeDesc')"
       :model-value="settings.refresh_mode"
       :options="[
         { value: 'fixed', label: t('setting.feed.fixedInterval') },
@@ -64,17 +63,13 @@ function updateSetting(key: keyof SettingsData, value: any) {
     <NestedSettingsContainer v-if="settings.refresh_mode === 'fixed'">
       <SubSettingItem
         data-setting-id="setting.update.autoUpdateInterval"
-        :icon="PhClock"
         :title="t('setting.update.autoUpdateInterval')"
-        :description="t('setting.update.autoUpdateIntervalDesc')"
       >
-        <template #extraInfo>
-          <div class="text-xs text-text-secondary mt-1">
-            {{ t('sidebar.activity.lastGlobalRefresh') }}:
-            <span class="theme-number">{{
-              formatDate(props.settings.last_global_refresh, props.settings.language, t)
-            }}</span>
-          </div>
+        <template #meta>
+          {{ t('sidebar.activity.lastGlobalRefresh') }}:
+          <span class="theme-number">{{
+            formatDate(props.settings.last_global_refresh, props.settings.language, t)
+          }}</span>
         </template>
         <NumberControl
           :model-value="settings.update_interval"

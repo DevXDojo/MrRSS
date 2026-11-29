@@ -97,7 +97,6 @@ const autoReadOptions = computed(() => [
         data-setting-id="setting.reading.autoMarkReadCustomDays"
         v-if="autoReadPresetDays === 'custom'"
         :title="t('setting.reading.autoMarkReadCustomDays')"
-        :description="t('setting.reading.autoMarkReadCustomDaysDesc')"
       >
         <NumberControl
           :model-value="settings.auto_mark_read_days"
@@ -113,7 +112,6 @@ const autoReadOptions = computed(() => [
       data-setting-id="setting.reading.rememberArticlePosition"
       :icon="PhBookmarkSimple"
       :title="t('setting.reading.rememberArticlePosition')"
-      :description="t('setting.reading.rememberArticlePositionDesc')"
       :model-value="settings.remember_article_position"
       @update:model-value="updateSetting('remember_article_position', $event)"
     />
@@ -122,7 +120,6 @@ const autoReadOptions = computed(() => [
       data-setting-id="setting.reading.showHiddenArticles"
       :icon="PhEyeSlash"
       :title="t('setting.reading.showHiddenArticles')"
-      :description="t('setting.reading.showHiddenArticlesDesc')"
       :model-value="settings.show_hidden_articles"
       @update:model-value="updateSetting('show_hidden_articles', $event)"
     />

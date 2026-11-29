@@ -17,7 +17,7 @@ import {
   PhCalendarX,
   PhCalendarStar,
 } from '@phosphor-icons/vue';
-import { ButtonControl } from '@/components/settings';
+import { ButtonControl, SettingGroup } from '@/components/settings';
 import BaseSelect from '@/components/common/BaseSelect.vue';
 import BaseDatePicker from '@/components/common/BaseDatePicker.vue';
 import { formatCalendarDate } from '@/utils/date';
@@ -228,31 +228,21 @@ onBeforeUnmount(() => statisticsRequest?.abort());
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
-    <div data-setting-id="setting.statistic.statistics" class="flex items-center justify-between mb-3">
-      <div class="flex items-center gap-2 sm:gap-3">
-        <PhChartBar :size="20" class="text-text-secondary sm:w-6 sm:h-6" />
-        <div>
-          <h3 class="font-semibold text-sm sm:text-base">
-            {{ t('setting.statistic.statistics') }}
-          </h3>
-          <p class="text-xs text-text-secondary hidden sm:block">
-            {{ t('setting.statistic.description') }}
-          </p>
-        </div>
-      </div>
+  <SettingGroup data-setting-id="setting.statistic.statistics" :icon="PhChartBar" :title="t('setting.statistic.statistics')">
+    <template #actions>
       <ButtonControl
         data-setting-id="setting.statistic.resetToDefault"
         :label="t('setting.statistic.resetToDefault')"
         :icon="PhArrowCounterClockwise"
         :disabled="isResetting"
         type="secondary"
+        class="text-xs"
         @click="resetStatistics"
       />
-    </div>
+    </template>
 
     <!-- Period Selector -->
-    <div class="flex flex-col gap-1.5">
+    <div class="flex flex-wrap items-center justify-between gap-1.5 px-3 py-1.5">
       <div class="flex flex-wrap gap-1.5">
         <!-- All Time -->
         <button
@@ -309,12 +299,35 @@ onBeforeUnmount(() => statisticsRequest?.abort());
           {{ t('setting.statistic.customRange') }}
         </button>
       </div>
+      <div v-if="showNavigation" class="ml-auto flex min-w-0 items-center gap-1">
+        <button
+          type="button"
+          class="setting-icon-action"
+          :aria-label="t('setting.statistic.previousPeriod')"
+          :disabled="!stats?.has_previous || loading"
+          @click="navigatePeriod(-1)"
+        >
+          <PhCaretLeft :size="16" />
+        </button>
+        <div class="min-w-0 text-center text-xs font-medium tabular-nums">
+          {{ displayLabel }}
+        </div>
+        <button
+          type="button"
+          class="setting-icon-action"
+          :aria-label="t('setting.statistic.nextPeriod')"
+          :disabled="!stats?.has_next || loading"
+          @click="navigatePeriod(1)"
+        >
+          <PhCaretRight :size="16" />
+        </button>
+      </div>
     </div>
 
     <!-- Custom Date Range Pickers -->
     <div
       v-if="showCustomDatePickers"
-      class="flex flex-wrap gap-3 p-3 bg-bg-secondary rounded-lg items-end"
+      class="flex flex-wrap items-end gap-2 border-t border-border bg-bg-secondary px-3 py-1.5"
     >
       <div data-setting-id="setting.statistic.startDate" class="flex flex-col gap-1.5 flex-1 min-w-[150px]">
         <label class="flex items-center gap-1.5 text-xs text-text-primary font-medium">
@@ -352,64 +365,47 @@ onBeforeUnmount(() => statisticsRequest?.abort());
       />
     </div>
 
-    <!-- Navigation -->
-    <div
-      v-if="showNavigation"
-      class="flex items-center justify-center gap-1.5 p-2 bg-bg-secondary rounded-lg"
-    >
-      <button
-        class="nav-btn"
-        :disabled="!stats?.has_previous || loading"
-        @click="navigatePeriod(-1)"
-      >
-        <PhCaretLeft :size="20" />
-      </button>
-      <div class="text-xs font-semibold text-text-primary min-w-[180px] text-center">
-        {{ displayLabel }}
-      </div>
-      <button class="nav-btn" :disabled="!stats?.has_next || loading" @click="navigatePeriod(1)">
-        <PhCaretRight :size="20" />
-      </button>
-    </div>
-
     <!-- Error State -->
-    <div v-if="error" class="flex items-center justify-center p-8 gap-4">
+    <div v-if="error" role="alert" class="px-3 py-2 text-sm">
       <p class="text-red-500">{{ t('common.error') }}: {{ error }}</p>
     </div>
 
     <!-- Statistics Display -->
-    <div v-else class="flex flex-col gap-6">
-      <div class="grid grid-cols-3 gap-3">
+    <div v-else class="border-t border-border bg-bg-secondary">
+      <div class="grid grid-cols-2 gap-px bg-border sm:grid-cols-3">
         <div v-for="stat in totalStats" :data-setting-id="'statistic.' + stat.key" :key="stat.key" class="stat-card">
           <div class="stat-icon-wrapper">
-            <component :is="stat.icon" :size="28" class="text-text-tertiary" />
+            <component :is="stat.icon" :size="19" class="text-text-secondary" aria-hidden="true" />
           </div>
-          <div class="flex flex-col gap-1 flex-1">
-            <p class="text-xs font-semibold uppercase tracking-wider m-0 text-text-secondary">
+          <div class="stat-value min-w-0 flex-1">
+            <p class="m-0 text-xs text-text-secondary">
               {{ stat.label }}
             </p>
-            <p class="text-[1.75rem] font-bold text-accent m-0 leading-none">{{ stat.value }}</p>
+            <p class="m-0 text-sm leading-tight font-semibold text-text-primary tabular-nums">{{ stat.value }}</p>
           </div>
         </div>
       </div>
     </div>
-  </div>
+  </SettingGroup>
 </template>
 
 <style scoped>
 @reference "../../../../style.css";
 .period-btn {
-  @apply flex items-center gap-1.5 px-3 py-2 border rounded-lg cursor-pointer text-xs font-medium transition-all;
+  @apply flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer;
+  min-height: var(--ui-control-height);
+  border-radius: var(--ui-radius-control);
 }
 
 /* Fixed-interval segmented control: one pill made of a label + inline select.
    It is filled with the accent color while one of the fixed intervals is active. */
 .interval-group {
-  @apply inline-flex items-stretch border rounded-lg cursor-pointer text-xs font-medium transition-all;
+  @apply inline-flex items-stretch border text-xs font-medium transition-colors;
+  border-radius: var(--ui-radius-control);
 }
 
 .interval-group-label {
-  @apply flex items-center gap-1.5 px-3 py-2 bg-transparent border-0 text-xs font-medium cursor-pointer;
+  @apply flex items-center gap-1.5 border-0 bg-transparent px-2.5 py-1 text-xs font-medium cursor-pointer;
   /* Inherit the pill's text color */
   color: inherit;
   white-space: nowrap;
@@ -426,8 +422,8 @@ onBeforeUnmount(() => statisticsRequest?.abort());
 .interval-group-select :deep(.select-trigger) {
   @apply flex items-center justify-between w-full cursor-pointer;
   height: auto;
-  min-height: 0;
-  padding: 0.5rem;
+  min-height: calc(var(--ui-control-height) - 2px);
+  padding: 0.25rem 0.5rem;
   border: 0;
   border-radius: 0 calc(var(--ui-radius-control) - 1px) calc(var(--ui-radius-control) - 1px) 0;
   background-color: transparent;
@@ -465,20 +461,18 @@ onBeforeUnmount(() => statisticsRequest?.abort());
   @apply border-border bg-bg-secondary text-text-primary hover:border-accent;
 }
 
-.nav-btn {
-  @apply flex items-center justify-center w-7 h-7 border border-border bg-bg-primary text-text-secondary rounded-md cursor-pointer transition-all hover:bg-accent hover:text-white hover:border-accent disabled:opacity-40 disabled:cursor-not-allowed;
-}
-
 .stat-card {
-  @apply relative flex items-center gap-3 px-4 py-3 bg-bg-secondary border-2 border-border rounded-lg transition-all hover:shadow-sm;
-}
-
-.stat-card:hover {
-  border-color: color-mix(in srgb, var(--accent-color) 50%, transparent);
+  @apply flex min-w-0 items-center gap-1.5 bg-bg-primary px-3 py-1.5;
+  min-height: var(--setting-row-height, 2.5rem);
 }
 
 .stat-icon-wrapper {
-  @apply flex items-center justify-center w-12 h-12 rounded-lg flex-shrink-0;
-  background-color: color-mix(in srgb, var(--bg-tertiary) 50%, transparent);
+  @apply flex size-5 shrink-0 items-center justify-center;
+}
+
+@container settings-pane (min-width: 30rem) {
+  .stat-value {
+    @apply flex flex-wrap items-baseline justify-between gap-x-2;
+  }
 }
 </style>

@@ -39,11 +39,6 @@ function updateSetting(key: keyof SettingsData, value: any) {
   <SettingGroup data-setting-id="setting.tab.typography" :icon="PhTextT" :title="t('setting.tab.typography')">
     <!-- Content Font Family -->
     <SettingItem data-setting-id="setting.typography.contentFontFamily" :icon="PhTextT" :title="t('setting.typography.contentFontFamily')">
-      <template #description>
-        <div class="text-xs text-text-secondary hidden sm:block">
-          {{ t('setting.typography.contentFontFamilyDesc') }}
-        </div>
-      </template>
       <FontFamilySelect
         :model-value="settings.content_font_family"
         @update:model-value="updateSetting('content_font_family', $event)"
@@ -52,11 +47,6 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
     <!-- Content Font Size -->
     <SettingItem data-setting-id="setting.typography.contentFontSize" :icon="PhTextAa" :title="t('setting.typography.contentFontSize')">
-      <template #description>
-        <div class="text-xs text-text-secondary hidden sm:block">
-          {{ t('setting.typography.contentFontSizeDesc') }}
-        </div>
-      </template>
       <NumberControl
         :model-value="displayContentSize"
         :min="10"
@@ -68,11 +58,6 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
     <!-- Content Line Height -->
     <SettingItem data-setting-id="setting.typography.contentLineHeight" :icon="PhTextIndent" :title="t('setting.typography.contentLineHeight')">
-      <template #description>
-        <div class="text-xs text-text-secondary hidden sm:block">
-          {{ t('setting.typography.contentLineHeightDesc') }}
-        </div>
-      </template>
       <NumberControl
         :model-value="displayLineHeight"
         :min="1"

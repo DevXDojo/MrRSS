@@ -4,16 +4,7 @@ import { useI18n } from 'vue-i18n';
 import {
   PhGlobe,
   PhTranslate,
-  PhList,
-  PhLink,
-  PhPackage,
-  PhSliders,
-  PhCode,
-  PhTrash,
   PhBroom,
-  PhTimer,
-  PhRobot,
-  PhKey,
 } from '@phosphor-icons/vue';
 import {
   SettingGroup,
@@ -136,7 +127,6 @@ async function clearTranslationCache() {
       data-setting-id="setting.content.enableTranslation"
       :icon="PhTranslate"
       :title="t('setting.content.enableTranslation')"
-      :description="t('setting.content.enableTranslationDesc')"
       :model-value="settings.translation_enabled"
       @update:model-value="updateSetting('translation_enabled', $event)"
     />
@@ -144,9 +134,7 @@ async function clearTranslationCache() {
     <NestedSettingsContainer v-if="settings.translation_enabled">
       <SubSettingItem
         data-setting-id="setting.content.translationTriggerMode"
-        :icon="PhTranslate"
         :title="t('setting.content.translationTriggerMode')"
-        :description="t('setting.content.translationTriggerModeDesc')"
       >
         <BaseSelect
           :model-value="settings.translation_trigger_mode"
@@ -159,9 +147,7 @@ async function clearTranslationCache() {
       </SubSettingItem>
       <SubSettingItem
         data-setting-id="setting.content.translationKeepOriginalTitles"
-        :icon="PhTranslate"
         :title="t('setting.content.translationKeepOriginalTitles')"
-        :description="t('setting.content.translationKeepOriginalTitlesDesc')"
       >
         <ToggleControl
           :model-value="settings.translation_skip_title"
@@ -170,7 +156,6 @@ async function clearTranslationCache() {
       </SubSettingItem>
       <SubSettingItem
         data-setting-id="setting.content.translationOnlyMode"
-        :icon="PhTranslate"
         :title="t('setting.content.translationOnlyMode')"
         :description="t('setting.content.translationOnlyModeDesc')"
       >
@@ -182,9 +167,7 @@ async function clearTranslationCache() {
 
       <SubSettingItem
         data-setting-id="setting.content.translationProvider"
-        :icon="PhPackage"
         :title="t('setting.content.translationProvider')"
-        :description="t('setting.content.translationProviderDesc')"
       >
         <BaseSelect
           :model-value="settings.translation_provider"
@@ -215,7 +198,6 @@ async function clearTranslationCache() {
       <SubSettingItem
         data-setting-id="setting.content.googleTranslateEndpoint"
         v-if="settings.translation_provider === 'google'"
-        :icon="PhLink"
         :title="t('setting.content.googleTranslateEndpoint')"
         :description="t('setting.content.googleTranslateEndpointDesc')"
       >
@@ -240,9 +222,7 @@ async function clearTranslationCache() {
       <SubSettingItem
         data-setting-id="setting.content.deeplApiKey"
         v-if="settings.translation_provider === 'deepl'"
-        :icon="PhKey"
         :title="t('setting.content.deeplApiKey')"
-        :description="t('setting.content.deeplApiKeyDesc')"
         :required="!settings.deepl_endpoint?.trim()"
       >
         <InputControl
@@ -263,15 +243,15 @@ async function clearTranslationCache() {
       <SubSettingItem
         data-setting-id="setting.content.deeplEndpoint"
         v-if="settings.translation_provider === 'deepl'"
-        :icon="PhLink"
         :title="t('setting.content.deeplEndpoint')"
         :description="t('setting.content.deeplEndpointDesc')"
+        layout="editor"
       >
         <InputControl
           :model-value="settings.deepl_endpoint"
           type="text"
           :placeholder="t('setting.content.deeplEndpointPlaceholder')"
-          width="md"
+          width="w-full"
           @update:model-value="updateSetting('deepl_endpoint', $event)"
         />
       </SubSettingItem>
@@ -280,9 +260,7 @@ async function clearTranslationCache() {
       <template v-if="settings.translation_provider === 'baidu'">
         <SubSettingItem
           data-setting-id="setting.content.baiduAppId"
-          :icon="PhKey"
           :title="t('setting.content.baiduAppId')"
-          :description="t('setting.content.baiduAppIdDesc')"
           required
         >
           <InputControl
@@ -297,9 +275,7 @@ async function clearTranslationCache() {
 
         <SubSettingItem
           data-setting-id="setting.content.baiduSecretKey"
-          :icon="PhKey"
           :title="t('setting.content.baiduSecretKey')"
-          :description="t('setting.content.baiduSecretKeyDesc')"
           required
         >
           <InputControl
@@ -317,9 +293,7 @@ async function clearTranslationCache() {
       <template v-if="settings.translation_provider === 'microsoft'">
         <SubSettingItem
           data-setting-id="setting.content.microsoftApiKey"
-          :icon="PhKey"
           :title="t('setting.content.microsoftApiKey')"
-          :description="t('setting.content.microsoftApiKeyDesc')"
           required
         >
           <InputControl
@@ -336,7 +310,6 @@ async function clearTranslationCache() {
 
         <SubSettingItem
           data-setting-id="setting.content.microsoftRegion"
-          :icon="PhLink"
           :title="t('setting.content.microsoftRegion')"
           :description="t('setting.content.microsoftRegionDesc')"
         >
@@ -351,15 +324,15 @@ async function clearTranslationCache() {
 
         <SubSettingItem
           data-setting-id="setting.content.microsoftEndpoint"
-          :icon="PhLink"
           :title="t('setting.content.microsoftEndpoint')"
           :description="t('setting.content.microsoftEndpointDesc')"
+          layout="editor"
         >
           <InputControl
             :model-value="settings.microsoft_endpoint"
             type="text"
             :placeholder="t('setting.content.microsoftEndpointPlaceholder')"
-            width="lg"
+            width="w-full"
             @update:model-value="updateSetting('microsoft_endpoint', $event)"
           />
         </SubSettingItem>
@@ -369,9 +342,7 @@ async function clearTranslationCache() {
       <template v-if="settings.translation_provider === 'tencent'">
         <SubSettingItem
           data-setting-id="setting.content.tencentSecretId"
-          :icon="PhKey"
           :title="t('setting.content.tencentSecretId')"
-          :description="t('setting.content.tencentSecretIdDesc')"
           required
         >
           <InputControl
@@ -388,9 +359,7 @@ async function clearTranslationCache() {
 
         <SubSettingItem
           data-setting-id="setting.content.tencentSecretKey"
-          :icon="PhKey"
           :title="t('setting.content.tencentSecretKey')"
-          :description="t('setting.content.tencentSecretKeyDesc')"
           required
         >
           <InputControl
@@ -407,9 +376,7 @@ async function clearTranslationCache() {
 
         <SubSettingItem
           data-setting-id="setting.content.tencentRegion"
-          :icon="PhGlobe"
           :title="t('setting.content.tencentRegion')"
-          :description="t('setting.content.tencentRegionDesc')"
         >
           <BaseSelect
             :model-value="settings.tencent_region || 'ap-guangzhou'"
@@ -437,9 +404,7 @@ async function clearTranslationCache() {
         <!-- AI Profile Selection -->
         <SubSettingItem
           data-setting-id="translationProfile"
-          :icon="PhRobot"
           :title="t('setting.ai.selectProfile')"
-          :description="t('setting.ai.selectProfileForTranslation')"
         >
           <AIProfileSelector
             :model-value="settings.ai_translation_profile_id"
@@ -447,75 +412,55 @@ async function clearTranslationCache() {
           />
         </SubSettingItem>
 
-        <div data-setting-id="setting.content.aiTranslationPrompt" class="sub-setting-item-col">
-          <div class="flex items-center sm:items-start gap-2 sm:gap-3 min-w-0">
-            <PhRobot :size="20" class="text-text-secondary mt-0.5 shrink-0 sm:w-6 sm:h-6" />
-            <div class="flex-1 min-w-0">
-              <div class="font-medium mb-0 sm:mb-1 text-xs sm:text-sm">
-                {{ t('setting.content.aiTranslationPrompt') }}
-              </div>
-              <div class="text-[10px] sm:text-xs text-text-secondary hidden sm:block">
-                {{ t('setting.content.aiTranslationPromptDesc') }}
-              </div>
-            </div>
-          </div>
+        <SubSettingItem data-setting-id="setting.content.aiTranslationPrompt" :title="t('setting.content.aiTranslationPrompt')" layout="editor">
           <TextAreaControl
             :model-value="settings.ai_translation_prompt"
             :placeholder="t('setting.content.aiTranslationPromptPlaceholder')"
             :rows="3"
+            compact
             @update:model-value="updateSetting('ai_translation_prompt', $event)"
           />
-        </div>
+        </SubSettingItem>
       </template>
 
       <!-- Custom Translation Provider -->
       <template v-if="settings.translation_provider === 'custom'">
         <!-- Template Selection -->
-        <div data-setting-id="setting.translation.custom.template" class="sub-setting-item">
-          <div class="flex items-center sm:items-start justify-between gap-2 sm:gap-4 w-full">
-            <div class="flex-1 flex items-center sm:items-start gap-2 sm:gap-3 min-w-0">
-              <PhList :size="20" class="text-text-secondary mt-0.5 shrink-0 sm:w-6 sm:h-6" />
-              <div class="flex-1 min-w-0">
-                <div class="font-medium mb-0 sm:mb-1 text-xs sm:text-sm">
-                  {{ t('setting.translation.custom.template') }}
-                </div>
-                <div class="text-[10px] sm:text-xs text-text-secondary hidden sm:block">
-                  {{ t('setting.translation.custom.templateDesc') }}
-                </div>
-              </div>
-            </div>
-            <div class="relative shrink-0">
+        <SubSettingItem
+          data-setting-id="setting.translation.custom.template"
+          :title="t('setting.translation.custom.template')"
+        >
+          <div class="relative">
+            <button
+              type="button"
+              class="btn-secondary text-xs"
+              :aria-expanded="showCustomTemplates"
+              @click="showCustomTemplates = !showCustomTemplates"
+            >
+              {{ t('setting.content.custom.selectTemplate') }}
+            </button>
+            <div
+              v-if="showCustomTemplates"
+              class="absolute right-0 z-50 mt-1 overflow-hidden rounded-md border border-border bg-bg-primary shadow-lg"
+            >
               <button
+                v-for="tmpl in customTemplates"
+                :key="tmpl.name"
                 type="button"
-                class="btn-secondary"
-                @click="showCustomTemplates = !showCustomTemplates"
+                class="w-full cursor-pointer px-3 py-1.5 text-left text-sm hover:bg-bg-secondary"
+                @click="applyTemplate(tmpl)"
               >
-                {{ t('setting.content.custom.selectTemplate') || 'Select Template' }}
+                {{ tmpl.name }}
               </button>
-              <div
-                v-if="showCustomTemplates"
-                class="absolute top-full right-0 mt-1 z-50 bg-bg-secondary border border-border rounded-lg shadow-lg overflow-hidden"
-              >
-                <button
-                  v-for="tmpl in customTemplates"
-                  :key="tmpl.name"
-                  type="button"
-                  class="w-full px-4 py-2 text-left hover:bg-bg-tertiary text-sm"
-                  @click="applyTemplate(tmpl)"
-                >
-                  {{ tmpl.name }}
-                </button>
-              </div>
             </div>
           </div>
-        </div>
+        </SubSettingItem>
 
         <!-- Custom Translation Endpoint -->
         <SubSettingItem
           data-setting-id="setting.translation.custom.endpoint"
-          :icon="PhLink"
           :title="t('setting.translation.custom.endpoint')"
-          :description="t('setting.translation.custom.endpointDesc')"
+          layout="editor"
           required
         >
           <InputControl
@@ -526,7 +471,7 @@ async function clearTranslationCache() {
               settings.translation_provider === 'custom' &&
               !settings.custom_translation_endpoint?.trim()
             "
-            width="lg"
+            width="w-full"
             @update:model-value="updateSetting('custom_translation_endpoint', $event)"
           />
         </SubSettingItem>
@@ -534,9 +479,7 @@ async function clearTranslationCache() {
         <!-- Custom Translation Method -->
         <SubSettingItem
           data-setting-id="setting.translation.custom.method"
-          :icon="PhCode"
           :title="t('setting.translation.custom.method')"
-          :description="t('setting.translation.custom.methodDesc')"
         >
           <BaseSelect
             :model-value="settings.custom_translation_method || 'POST'"
@@ -550,19 +493,7 @@ async function clearTranslationCache() {
         </SubSettingItem>
 
         <!-- Custom Translation Headers -->
-        <div data-setting-id="setting.translation.custom.headers" class="sub-setting-item-col">
-          <div class="flex items-center gap-2 sm:gap-3">
-            <PhSliders :size="20" class="text-text-secondary shrink-0 sm:w-6 sm:h-6" />
-            <div class="flex-1 min-w-0">
-              <div class="font-medium text-sm">
-                {{ t('setting.translation.custom.headers') }}
-              </div>
-              <div class="text-xs text-text-secondary">
-                {{ t('setting.translation.custom.headersDesc') }}
-              </div>
-            </div>
-          </div>
-
+        <SubSettingItem data-setting-id="setting.translation.custom.headers" :title="t('setting.translation.custom.headers')" layout="editor">
           <KeyValueList
             :model-value="settings.custom_translation_headers"
             :key-placeholder="t('setting.content.custom.headerName') || 'Header name'"
@@ -570,47 +501,40 @@ async function clearTranslationCache() {
             :add-button-text="t('setting.content.addHeader')"
             :remove-button-title="t('common.action.remove') || 'Remove'"
             ascii-only
+            compact
             @update:model-value="updateSetting('custom_translation_headers', $event)"
           />
-        </div>
+        </SubSettingItem>
 
         <!-- Custom Translation Body Template -->
-        <div
+        <SubSettingItem
           data-setting-id="setting.translation.custom.bodyTemplate"
           v-if="(settings.custom_translation_method || 'POST') === 'POST'"
-          class="sub-setting-item-col"
+          :title="t('setting.translation.custom.bodyTemplate')"
+          :description="t('setting.translation.custom.bodyTemplateDesc')"
+          layout="editor"
+          required
         >
-          <div class="flex items-center sm:items-start gap-2 sm:gap-3 min-w-0">
-            <PhCode :size="20" class="text-text-secondary mt-0.5 shrink-0 sm:w-6 sm:h-6" />
-            <div class="flex-1 min-w-0">
-              <div class="font-medium mb-0 sm:mb-1 text-sm">
-                {{ t('setting.translation.custom.bodyTemplate') }}
-                <span class="text-red-500">*</span>
-              </div>
-              <div class="text-xs text-text-secondary hidden sm:block">
-                {{ t('setting.translation.custom.bodyTemplateDesc') }}
-              </div>
-            </div>
-          </div>
           <TextAreaControl
             :model-value="settings.custom_translation_body_template"
             :placeholder="
               t('setting.translation.custom.bodyTemplatePlaceholder') ||
               'Enter request body template'
             "
-            :rows="4"
-            :resize="false"
+            :rows="3"
+            compact
+            resize
             :font-mono="true"
             @update:model-value="updateSetting('custom_translation_body_template', $event)"
           />
-        </div>
+        </SubSettingItem>
 
         <!-- Custom Translation Response Path -->
         <SubSettingItem
           data-setting-id="setting.translation.custom.responsePath"
-          :icon="PhCode"
           :title="t('setting.translation.custom.responsePath')"
           :description="t('setting.translation.custom.responsePathDesc')"
+          layout="editor"
           required
         >
           <InputControl
@@ -621,26 +545,15 @@ async function clearTranslationCache() {
               settings.translation_provider === 'custom' &&
               !settings.custom_translation_response_path?.trim()
             "
-            width="lg"
+            width="w-full"
             @update:model-value="updateSetting('custom_translation_response_path', $event)"
           />
         </SubSettingItem>
 
         <!-- Custom Translation Language Mapping -->
-        <div data-setting-id="setting.translation.custom.langMapping" class="sub-setting-item-col">
-          <div class="flex items-center gap-2 sm:gap-3">
-            <PhGlobe :size="20" class="text-text-secondary shrink-0 sm:w-6 sm:h-6" />
-            <div class="flex-1 min-w-0">
-              <div class="font-medium text-sm">
-                {{ t('setting.translation.custom.langMapping') }}
-              </div>
-              <div class="text-xs text-text-secondary">
-                {{ t('setting.translation.custom.langMappingDesc') }}
-              </div>
-            </div>
-          </div>
-
+        <SubSettingItem data-setting-id="setting.translation.custom.langMapping" :title="t('setting.translation.custom.langMapping')" :description="t('setting.translation.custom.langMappingDesc')" layout="editor">
           <KeyValueList
+            compact
             :model-value="settings.custom_translation_lang_mapping"
             :key-placeholder="
               t('setting.content.custom.mrssLangCode') || 'MrRSS code (en, zh, ...)'
@@ -650,21 +563,18 @@ async function clearTranslationCache() {
             :remove-button-title="t('common.action.remove') || 'Remove'"
             @update:model-value="updateSetting('custom_translation_lang_mapping', $event)"
           />
-        </div>
+        </SubSettingItem>
 
         <!-- Custom Translation Timeout -->
         <SubSettingItem
           data-setting-id="setting.translation.custom.timeout"
-          :icon="PhTimer"
           :title="t('setting.translation.custom.timeout')"
-          :description="t('setting.translation.custom.timeoutDesc')"
         >
           <NumberControl
             :model-value="settings.custom_translation_timeout || 10"
             :min="1"
             :max="60"
             :suffix="t('common.time.seconds')"
-            width="sm"
             @update:model-value="updateSetting('custom_translation_timeout', $event)"
           />
         </SubSettingItem>
@@ -672,9 +582,7 @@ async function clearTranslationCache() {
 
       <SubSettingItem
         data-setting-id="setting.content.targetLanguage"
-        :icon="PhGlobe"
         :title="t('setting.content.targetLanguage')"
-        :description="t('setting.content.targetLanguageDesc')"
       >
         <BaseSelect
           :model-value="settings.target_language"
@@ -696,9 +604,7 @@ async function clearTranslationCache() {
       <!-- Cache Management -->
       <SubSettingItem
         data-setting-id="setting.content.clearTranslationCache"
-        :icon="PhTrash"
         :title="t('setting.content.clearTranslationCache')"
-        :description="t('setting.content.clearTranslationCacheDesc')"
       >
         <button
           type="button"

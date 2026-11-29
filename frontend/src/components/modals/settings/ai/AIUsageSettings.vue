@@ -156,11 +156,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <SettingGroup data-setting-id="setting.ai.aiUsage" :icon="PhChartLine" :title="t('setting.ai.aiUsage')">
+  <SettingGroup data-setting-id="setting.ai.aiUsage" :icon="PhChartLine" :title="t('setting.ai.aiUsage')" :description="t('setting.ai.aiUsageCounting')">
     <!-- AI Usage Display -->
     <StatusBoxGroup
       data-testid="ai-usage-status"
-      class="ai-usage-status-group"
       :statuses="[
         {
           label: t('setting.ai.aiUsageTokens'),
@@ -183,14 +182,13 @@ onUnmounted(() => {
           : undefined
       "
     />
-    <p class="text-xs text-text-secondary">{{ t('setting.ai.aiUsageCounting') }}</p>
-
     <!-- Set AI Usage Limit -->
     <SettingItem
       data-setting-id="setting.ai.setUsageLimit"
       :icon="PhChartLine"
       :title="t('setting.ai.setUsageLimit')"
       :description="t('setting.ai.setUsageLimitDesc')"
+      class="border-t border-border"
     >
       <input
         data-testid="ai-usage-limit-input"
@@ -198,7 +196,7 @@ onUnmounted(() => {
         type="number"
         min="0"
         :placeholder="t('setting.ai.aiUsageLimitPlaceholder')"
-        class="input-field w-32 sm:w-48 text-xs sm:text-sm"
+        class="input-field setting-numeric-field text-sm tabular-nums"
         @input="
           (e) =>
             emit('update:settings', {
@@ -214,10 +212,9 @@ onUnmounted(() => {
 <style scoped>
 @reference "../../../../style.css";
 .input-field {
-  @apply p-1.5 sm:p-2.5 border border-border rounded-md bg-bg-secondary text-text-primary focus:border-accent focus:outline-none transition-colors;
+  @apply border border-border bg-bg-secondary px-2 text-text-primary transition-colors focus:border-accent focus:outline-none;
+  min-height: var(--ui-control-height);
+  border-radius: var(--ui-radius-control);
 }
 
-.ai-usage-status-group :deep(.status-box) {
-  @apply sm:min-w-[180px];
-}
 </style>

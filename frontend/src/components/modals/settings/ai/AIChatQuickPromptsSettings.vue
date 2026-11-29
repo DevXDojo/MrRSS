@@ -37,20 +37,21 @@ function removePrompt(index: number) {
 </script>
 
 <template>
-  <div class="w-full max-w-xl space-y-2">
-    <div v-if="prompts.length > 0" class="space-y-1.5">
+  <div class="w-full space-y-1">
+    <div v-if="prompts.length > 0" class="divide-y divide-border rounded-md border border-border bg-bg-primary">
       <div
         v-for="(prompt, index) in prompts"
         :key="`${prompt}-${index}`"
-        class="flex items-center gap-2 rounded-lg border border-border bg-bg-primary px-3 py-2"
+        class="flex min-w-0 items-center gap-1 ps-2 pe-0.5"
       >
         <span class="min-w-0 flex-1 truncate text-sm text-text-primary" :title="prompt">
           {{ prompt }}
         </span>
         <button
           type="button"
-          class="shrink-0 cursor-pointer rounded p-1 text-text-secondary hover:bg-bg-tertiary hover:text-red-500"
+          class="setting-icon-action setting-icon-action-danger"
           :title="t('setting.ai.removeQuickPrompt')"
+          :aria-label="t('setting.ai.removeQuickPrompt')"
           @click="removePrompt(index)"
         >
           <PhTrash :size="16" />
@@ -58,13 +59,14 @@ function removePrompt(index: number) {
       </div>
     </div>
 
-    <div class="flex gap-2">
+    <div class="flex flex-wrap gap-1">
       <input
         v-model="newPrompt"
         type="text"
         maxlength="500"
-        class="min-w-0 flex-1 rounded-lg border border-border bg-bg-primary px-3 py-2 text-sm text-text-primary outline-none transition-colors focus:border-accent"
+        class="min-h-[var(--ui-control-height)] min-w-24 flex-1 rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary outline-none transition-colors focus:border-accent"
         :placeholder="t('setting.ai.quickPromptPlaceholder')"
+        :aria-label="t('setting.ai.quickPromptPlaceholder')"
         @keydown.enter.prevent="addPrompt"
       />
       <button
@@ -77,6 +79,5 @@ function removePrompt(index: number) {
         {{ t('common.action.add') }}
       </button>
     </div>
-    <p class="text-xs text-text-tertiary">{{ t('setting.ai.quickPromptsHint') }}</p>
   </div>
 </template>

@@ -2,20 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { Call } from '@wailsio/runtime';
 import { useI18n } from 'vue-i18n';
-import {
-  PhRss,
-  PhEye,
-  PhFunnel,
-  PhPalette,
-  PhTextT,
-  PhSlidersHorizontal,
-  PhMonitor,
-  PhArrowSquareOut,
-  PhPause,
-  PhClock,
-  PhPushPin,
-  PhWarningCircle,
-} from '@phosphor-icons/vue';
+import { PhRss } from '@phosphor-icons/vue';
 import BaseMultiSelect from '@/components/common/BaseMultiSelect.vue';
 import { SubSettingItem, SelectControl, ToggleControl, NumberControl } from '@/components/settings';
 import type { SettingsData } from '@/types/settings';
@@ -58,15 +45,12 @@ const displayOptions = computed(() => [
 ]);
 const behaviorOptions = [
   {
-    icon: PhPause,
     key: 'ticker_pause_on_hover',
     label: 'pauseOnHover',
-    description: 'pauseOnHoverHint',
   },
-  { icon: PhRss, key: 'ticker_show_source', label: 'showSource', description: 'showSourceHint' },
-  { icon: PhClock, key: 'ticker_show_time', label: 'showTime', description: 'showTimeHint' },
+  { key: 'ticker_show_source', label: 'showSource' },
+  { key: 'ticker_show_time', label: 'showTime' },
   {
-    icon: PhPushPin,
     key: 'ticker_always_on_top',
     label: 'alwaysOnTop',
     description: 'alwaysOnTopHint',
@@ -158,9 +142,7 @@ onUnmounted(() => {
 <template>
   <SubSettingItem
     data-setting-id="setting.ticker.preview"
-    :icon="PhEye"
     :title="t('setting.ticker.preview')"
-    :description="t('setting.ticker.previewHint')"
   >
     <div class="ticker-preview w-48 sm:w-64" :style="previewStyle">
       <PhRss :size="16" class="shrink-0 opacity-60" />
@@ -173,7 +155,6 @@ onUnmounted(() => {
   </SubSettingItem>
   <SubSettingItem
     data-setting-id="setting.ticker.feed"
-    :icon="PhRss"
     :title="t('setting.ticker.feed')"
     :description="t('setting.ticker.localRefreshHint')"
   >
@@ -189,9 +170,9 @@ onUnmounted(() => {
   </SubSettingItem>
   <SubSettingItem
     v-if="feedError"
-    :icon="PhWarningCircle"
     :title="t('setting.ticker.loadFailed')"
     :description="t('setting.ticker.sourcesRetryHint')"
+    description-display="inline"
   >
     <button class="text-xs text-accent hover:underline" @click="loadFeeds">
       {{ t('setting.ticker.retry') }}
@@ -199,9 +180,7 @@ onUnmounted(() => {
   </SubSettingItem>
   <SubSettingItem
     data-setting-id="setting.ticker.onlyUnread"
-    :icon="PhFunnel"
     :title="t('setting.ticker.onlyUnread')"
-    :description="t('setting.ticker.onlyUnreadHint')"
   >
     <ToggleControl
       :model-value="settings.ticker_only_unread"
@@ -210,9 +189,7 @@ onUnmounted(() => {
   </SubSettingItem>
   <SubSettingItem
     data-setting-id="setting.ticker.appearance"
-    :icon="PhPalette"
     :title="t('setting.ticker.appearance')"
-    :description="t('setting.ticker.appearanceHint')"
   >
     <SelectControl
       :model-value="activePalette"
@@ -222,9 +199,7 @@ onUnmounted(() => {
   </SubSettingItem>
   <SubSettingItem
     data-setting-id="setting.ticker.speed"
-    :icon="PhSlidersHorizontal"
     :title="t('setting.ticker.speed')"
-    :description="t('setting.ticker.speedHint')"
   >
     <NumberControl
       :model-value="settings.ticker_speed"
@@ -236,9 +211,7 @@ onUnmounted(() => {
   </SubSettingItem>
   <SubSettingItem
     data-setting-id="setting.ticker.fontSize"
-    :icon="PhTextT"
     :title="t('setting.ticker.fontSize')"
-    :description="t('setting.ticker.fontSizeHint')"
   >
     <NumberControl
       :model-value="settings.ticker_font_size"
@@ -250,9 +223,8 @@ onUnmounted(() => {
   </SubSettingItem>
   <SubSettingItem
     data-setting-id="setting.ticker.position"
-    :icon="PhMonitor"
     :title="t('setting.ticker.position')"
-    :description="t(`setting.ticker.placementHints.${position}`)"
+    :description="position === 'floating' || tickerUsesShellPlacement(position) ? t(`setting.ticker.placementHints.${position}`) : undefined"
   >
     <SelectControl
       :model-value="position"
@@ -264,9 +236,7 @@ onUnmounted(() => {
   <SubSettingItem
     data-setting-id="setting.ticker.display"
     v-if="displays.length > 1"
-    :icon="PhMonitor"
     :title="t('setting.ticker.display')"
-    :description="t('setting.ticker.displayHint')"
   >
     <SelectControl
       :model-value="settings.ticker_screen_id"
@@ -279,9 +249,8 @@ onUnmounted(() => {
     v-for="item in behavior"
     :data-setting-id="item.key"
     :key="item.key"
-    :icon="item.icon"
     :title="t(`setting.ticker.${item.label}`)"
-    :description="t(`setting.ticker.${item.description}`)"
+    :description="'description' in item ? t(`setting.ticker.${item.description}`) : undefined"
   >
     <ToggleControl
       :model-value="settings[item.key]"
@@ -290,9 +259,7 @@ onUnmounted(() => {
   </SubSettingItem>
   <SubSettingItem
     data-setting-id="setting.ticker.openArticle"
-    :icon="PhArrowSquareOut"
     :title="t('setting.ticker.openArticle')"
-    :description="t('setting.ticker.openArticleHint')"
   >
     <SelectControl
       :model-value="settings.ticker_open_in_browser ? 1 : 0"
@@ -309,10 +276,11 @@ onUnmounted(() => {
 .ticker-preview {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  padding: 10px 16px;
-  border-radius: var(--ui-radius-surface);
+  gap: 8px;
+  min-height: var(--ui-control-height);
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: var(--ui-radius-control);
   background: linear-gradient(110deg, var(--ticker-start), var(--ticker-end));
   color: var(--ticker-ink);
   font-size: var(--ticker-size);
@@ -324,7 +292,7 @@ onUnmounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 10px;
+  font-size: 0.75rem;
   opacity: 0.65;
 }
 </style>

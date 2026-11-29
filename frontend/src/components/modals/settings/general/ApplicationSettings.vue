@@ -12,7 +12,6 @@ import {
   PhArchiveTray,
   PhTextT,
   PhTextAa,
-  PhArrowLineDown,
   PhRss,
 } from '@phosphor-icons/vue';
 import {
@@ -69,7 +68,6 @@ function updateUiFontSize(value: number) {
       data-setting-id="setting.general.startupOnBoot"
       :icon="PhPower"
       :title="t('setting.general.startupOnBoot')"
-      :description="t('setting.general.startupOnBootDesc')"
       :model-value="settings.startup_on_boot"
       @update:model-value="updateSetting('startup_on_boot', $event)"
     />
@@ -77,9 +75,7 @@ function updateUiFontSize(value: number) {
     <NestedSettingsContainer v-if="settings.startup_on_boot">
       <SubSettingItem
         data-setting-id="setting.general.startupMinimized"
-        :icon="PhArrowLineDown"
         :title="t('setting.general.startupMinimized')"
-        :description="t('setting.general.startupMinimizedDesc')"
       >
         <ToggleControl
           :model-value="settings.startup_minimized"
@@ -92,7 +88,6 @@ function updateUiFontSize(value: number) {
       data-setting-id="setting.general.closeToTray"
       :icon="PhArchiveTray"
       :title="t('setting.general.closeToTray')"
-      :description="t('setting.general.closeToTrayDesc')"
       :model-value="settings.close_to_tray"
       @update:model-value="updateSetting('close_to_tray', $event)"
     />
@@ -101,7 +96,6 @@ function updateUiFontSize(value: number) {
       data-setting-id="setting.general.theme"
       :icon="PhMoon"
       :title="t('setting.general.theme')"
-      :description="t('setting.general.themeDesc')"
       :model-value="settings.theme"
       :options="[
         { value: 'light', label: t('setting.general.light') },
@@ -116,10 +110,8 @@ function updateUiFontSize(value: number) {
       data-setting-id="setting.general.themeColor"
       :icon="PhSwatches"
       :title="t('setting.general.themeColor')"
-      :description="t('setting.general.themeColorDesc')"
-      layout="column"
     >
-      <fieldset class="flex min-w-0 flex-wrap gap-2" :aria-label="t('setting.general.themeColor')">
+      <fieldset class="flex min-w-0 flex-wrap justify-end gap-1" :aria-label="t('setting.general.themeColor')">
         <label v-for="color in themeColors" :key="color" class="relative cursor-pointer">
           <input
             type="radio"
@@ -130,14 +122,14 @@ function updateUiFontSize(value: number) {
             @change="updateSetting('theme_color', color)"
           />
           <span
-            class="flex min-h-10 items-center gap-2 rounded-lg border border-border bg-bg-primary px-2.5 py-1.5 text-sm transition-colors hover:bg-bg-tertiary peer-checked:border-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
+            class="flex min-h-7 items-center gap-1 rounded-md border border-border bg-bg-primary px-1.5 text-xs transition-colors hover:bg-bg-tertiary peer-checked:border-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
           >
             <span
               :data-theme-color="color"
-              class="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--accent-color)] text-bg-primary"
+              class="grid size-3.5 shrink-0 place-items-center rounded-full bg-[var(--accent-color)] text-bg-primary"
               aria-hidden="true"
             >
-              <PhCheck v-if="color === selectedThemeColor" :size="14" weight="bold" />
+              <PhCheck v-if="color === selectedThemeColor" :size="11" weight="bold" />
             </span>
             {{ t(`setting.general.themeColors.${color}`) }}
           </span>
@@ -149,7 +141,6 @@ function updateUiFontSize(value: number) {
       data-setting-id="setting.general.language"
       :icon="PhTranslate"
       :title="t('setting.general.language')"
-      :description="t('setting.general.languageDesc')"
       :model-value="settings.language"
       :options="[
         { value: 'en-US', label: t('common.language.english') },
@@ -160,11 +151,6 @@ function updateUiFontSize(value: number) {
     />
 
     <SettingItem data-setting-id="setting.general.uiFontFamily" :icon="PhTextT" :title="t('setting.general.uiFontFamily')">
-      <template #description>
-        <div class="text-xs text-text-secondary hidden sm:block">
-          {{ t('setting.general.uiFontFamilyDesc') }}
-        </div>
-      </template>
       <FontFamilySelect
         :model-value="settings.ui_font_family"
         @update:model-value="updateSetting('ui_font_family', $event)"
@@ -172,11 +158,6 @@ function updateUiFontSize(value: number) {
     </SettingItem>
 
     <SettingItem data-setting-id="setting.general.uiFontSize" :icon="PhTextAa" :title="t('setting.general.uiFontSize')">
-      <template #description>
-        <div class="text-xs text-text-secondary hidden sm:block">
-          {{ t('setting.general.uiFontSizeDesc') }}
-        </div>
-      </template>
       <NumberControl
         :model-value="displayUiSize"
         :min="12"
@@ -191,7 +172,6 @@ function updateUiFontSize(value: number) {
         data-setting-id="setting.ticker.title"
         :icon="PhRss"
         :title="t('setting.ticker.title')"
-        :description="t('setting.ticker.description')"
       >
         <ToggleControl
           :model-value="settings.ticker_enabled"

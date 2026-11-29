@@ -18,6 +18,7 @@ import type { Status } from '@/components/settings/base/StatusBox.vue';
 import { defaultAIProfileFormData } from '@/types/aiProfile';
 import { useAIProfiles } from '@/composables/ai/useAIProfiles';
 import { getAIErrorMessage } from '@/utils/aiError';
+import { LARGE_MODAL_Z_INDEX } from '@/composables/ui/useModalClose';
 import { openInBrowser } from '@/utils/browser';
 
 const { t, locale } = useI18n();
@@ -234,14 +235,13 @@ function handleClose() {
 
 <template>
   <Teleport to="body">
-    <BaseModal v-if="isOpen" :title="modalTitle" size="2xl" :z-index="60" @close="handleClose">
+    <BaseModal v-if="isOpen" :title="modalTitle" size="2xl" :z-index="LARGE_MODAL_Z_INDEX + 10" @close="handleClose">
       <!-- Form Content -->
-      <div class="p-4 sm:p-6 space-y-4 text-text-primary">
+      <div class="profile-form px-2 py-2 text-text-primary sm:px-3">
         <!-- Profile Name -->
         <SettingItem
           :icon="PhRobot"
           :title="t('setting.ai.profileName')"
-          :description="t('setting.ai.profileNameDesc')"
           required
         >
           <input
@@ -256,7 +256,6 @@ function handleClose() {
         <SettingItem
           :icon="PhKey"
           :title="t('setting.ai.aiApiKey')"
-          :description="t('setting.ai.aiApiKeyDesc')"
         >
           <input
             v-model="formData.api_key"
@@ -285,7 +284,6 @@ function handleClose() {
         <SettingItem
           :icon="PhBrain"
           :title="t('setting.ai.aiModel')"
-          :description="t('setting.ai.aiModelDesc')"
           required
         >
           <input
@@ -297,19 +295,7 @@ function handleClose() {
         </SettingItem>
 
         <!-- Custom Headers -->
-        <div class="setting-item-col">
-          <div class="flex items-center gap-2 sm:gap-3">
-            <PhSliders :size="20" class="text-text-secondary shrink-0 sm:w-6 sm:h-6" />
-            <div class="flex-1 min-w-0">
-              <div class="font-medium text-sm text-text-primary">
-                {{ t('setting.ai.aiCustomHeaders') }}
-              </div>
-              <div class="text-xs text-text-secondary hidden sm:block">
-                {{ t('setting.ai.aiCustomHeadersDesc') }}
-              </div>
-            </div>
-          </div>
-
+        <SettingItem :icon="PhSliders" :title="t('setting.ai.aiCustomHeaders')" layout="column">
           <KeyValueList
             v-model="formData.custom_headers"
             :key-placeholder="t('setting.ai.aiCustomHeadersName')"
@@ -317,11 +303,12 @@ function handleClose() {
             :add-button-text="t('setting.ai.aiCustomHeadersAdd')"
             :remove-button-title="t('setting.ai.aiCustomHeadersRemove')"
             ascii-only
+            compact
           />
-        </div>
+        </SettingItem>
 
         <!-- Test Configuration Section -->
-        <div class="border-t border-border pt-4 mt-4">
+        <div class="border-t border-border">
           <!-- Test Status Display -->
           <StatusBoxGroup
             :statuses="testStatuses"
@@ -337,7 +324,8 @@ function handleClose() {
           <!-- Test Error -->
           <div
             v-if="testError"
-            class="bg-red-500/10 border border-red-500/30 rounded-lg p-2 sm:p-3 text-xs sm:text-sm text-red-500 mt-3"
+            role="alert"
+            class="mx-3 mb-1 rounded bg-red-500/10 px-2 py-1 text-xs text-red-500"
           >
             {{ testError }}
           </div>
@@ -345,14 +333,15 @@ function handleClose() {
           <!-- Test Success (when all checks pass) -->
           <div
             v-if="testResult?.config_valid && testResult?.connection_success && !testError"
-            class="bg-green-500/10 border border-green-500/30 rounded-lg p-2 sm:p-3 text-xs sm:text-sm text-green-500 mt-3"
+            role="status"
+            class="mx-3 mb-1 rounded bg-green-500/10 px-2 py-1 text-xs text-green-600 dark:text-green-400"
           >
             {{ t('setting.ai.aiConfigAllGood') }}
           </div>
         </div>
 
         <!-- Documentation Link -->
-        <div class="mt-3">
+        <div class="px-3 py-1">
           <button
             type="button"
             class="text-xs sm:text-sm text-accent hover:underline flex items-center gap-1"
@@ -395,7 +384,14 @@ function handleClose() {
 
 <style scoped>
 @reference "../../../../style.css";
+.profile-form {
+  --ui-control-height: 1.9375rem;
+  --setting-row-height: 2.25rem;
+  --setting-row-padding: 0.125rem;
+}
+
 .input-field {
-  @apply p-1.5 sm:p-2.5 border border-border rounded-md bg-bg-secondary text-text-primary focus:border-accent focus:outline-none transition-colors;
+  @apply rounded-md border border-border bg-bg-secondary px-2 py-1 text-text-primary transition-colors focus:border-accent focus:outline-none;
+  min-height: var(--ui-control-height);
 }
 </style>

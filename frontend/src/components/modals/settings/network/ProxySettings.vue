@@ -3,11 +3,6 @@ import { useI18n } from 'vue-i18n';
 import {
   PhWall,
   PhGlobe,
-  PhPlug,
-  PhUsb,
-  PhUser,
-  PhKey,
-  PhLink,
   PhArrowClockwise,
   PhTimer,
 } from '@phosphor-icons/vue';
@@ -17,7 +12,6 @@ import {
   SettingItem,
   SubSettingItem,
   NestedSettingsContainer,
-  TipBox,
   InputControl,
   NumberControl,
 } from '@/components/settings';
@@ -47,15 +41,13 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
 <template>
   <!-- Proxy Settings -->
-  <SettingGroup data-setting-id="setting.network.proxySettings" :icon="PhWall" :title="t('setting.network.proxySettings')">
-    <TipBox type="tip" :title="t('setting.network.systemProxyInfo')" />
+  <SettingGroup data-setting-id="setting.network.proxySettings" :icon="PhWall" :title="t('setting.network.proxySettings')" :description="t('setting.network.systemProxyInfo')">
 
     <!-- Enable Proxy Toggle -->
     <SettingWithToggle
       data-setting-id="setting.network.enableProxy"
       :icon="PhGlobe"
       :title="t('setting.network.enableProxy')"
-      :description="t('setting.network.enableProxyDesc')"
       :model-value="props.settings.proxy_enabled"
       @update:model-value="updateSetting('proxy_enabled', $event)"
     />
@@ -65,9 +57,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
       <!-- Proxy Type -->
       <SubSettingItem
         data-setting-id="setting.network.proxyType"
-        :icon="PhPlug"
         :title="t('setting.network.proxyType')"
-        :description="t('setting.network.proxyTypeDesc')"
       >
         <BaseSelect
           :model-value="props.settings.proxy_type"
@@ -84,9 +74,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
       <!-- Proxy Host -->
       <SubSettingItem
         data-setting-id="setting.network.proxyHost"
-        :icon="PhLink"
         :title="t('setting.network.proxyHost')"
-        :description="t('setting.network.proxyHostDesc')"
         required
       >
         <InputControl
@@ -101,17 +89,15 @@ function updateSetting(key: keyof SettingsData, value: any) {
       <!-- Proxy Port -->
       <SubSettingItem
         data-setting-id="setting.network.proxyPort"
-        :icon="PhUsb"
         :title="t('setting.network.proxyPort')"
-        :description="t('setting.network.proxyPortDesc')"
         required
       >
         <InputControl
           :model-value="props.settings.proxy_port"
           :placeholder="t('setting.network.proxyPortPlaceholder')"
           :error="props.settings.proxy_enabled && !props.settings.proxy_port?.trim()"
-          width="sm"
-          class="text-center"
+          inputmode="numeric"
+          class="setting-numeric-field tabular-nums"
           @update:model-value="updateSetting('proxy_port', $event)"
         />
       </SubSettingItem>
@@ -119,9 +105,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
       <!-- Proxy Username -->
       <SubSettingItem
         data-setting-id="setting.network.proxyUsername"
-        :icon="PhUser"
         :title="t('setting.network.proxyUsername')"
-        :description="t('setting.network.proxyUsernameDesc')"
       >
         <InputControl
           :model-value="props.settings.proxy_username"
@@ -134,9 +118,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
       <!-- Proxy Password -->
       <SubSettingItem
         data-setting-id="setting.network.proxyPassword"
-        :icon="PhKey"
         :title="t('setting.network.proxyPassword')"
-        :description="t('setting.network.proxyPasswordDesc')"
       >
         <InputControl
           :model-value="props.settings.proxy_password"
@@ -163,8 +145,6 @@ function updateSetting(key: keyof SettingsData, value: any) {
         :max="600"
         :step="10"
         :suffix="t('common.time.seconds')"
-        width="xs"
-        class="text-center"
         @update:model-value="updateSetting('retry_timeout_seconds', $event)"
       />
     </SettingItem>

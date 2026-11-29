@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import type { Component } from 'vue';
+import SettingInfo from './SettingInfo.vue';
 
 interface Props {
-  icon?: Component;
   title: string;
   description?: string;
+  descriptionDisplay?: 'info' | 'inline';
   required?: boolean;
   customClass?: string;
-  layout?: 'row' | 'column';
+  layout?: 'row' | 'editor';
 }
 
 withDefaults(defineProps<Props>(), {
-  icon: undefined,
   description: '',
+  descriptionDisplay: 'info',
   required: false,
   customClass: '',
   layout: 'row',
@@ -22,36 +22,36 @@ withDefaults(defineProps<Props>(), {
 <template>
   <div
     class="sub-setting-item"
-    :class="[customClass, { 'sub-setting-item-column': layout === 'column' }]"
+    :class="[customClass, { 'sub-setting-item-editor': layout === 'editor' }]"
   >
     <div
-      class="flex items-stretch sm:items-start justify-between gap-2 sm:gap-4 w-full min-w-0"
-      :class="layout === 'column' ? 'flex-col' : 'flex-col sm:flex-row'"
+      class="flex w-full min-w-0 justify-between gap-x-3 gap-y-1"
+      :class="layout === 'editor' ? 'sub-setting-item-editor-layout' : 'flex-wrap items-center'"
     >
-      <div
-        class="flex-1 flex items-center sm:items-start gap-2 sm:gap-3 min-w-0"
-        :class="{ 'w-full': layout === 'column' }"
-      >
-        <component
-          :is="icon"
-          v-if="icon"
-          :size="20"
-          class="text-text-secondary mt-0.5 shrink-0 sm:w-6 sm:h-6"
-        />
+      <div class="sub-setting-item-copy flex-1">
         <div class="flex-1 min-w-0">
-          <div class="font-medium mb-0 sm:mb-1 text-xs sm:text-sm">
-            {{ title }} <span v-if="required" class="text-red-500">*</span>
+          <div class="setting-label-line">
+            <SettingInfo v-if="description && descriptionDisplay === 'info'" :label="title">
+              <template #label>
+                <span class="text-sm">{{ title }} <span v-if="required" class="text-red-500">*</span></span>
+              </template>
+              {{ description }}
+            </SettingInfo>
+            <div v-else class="text-sm">
+              {{ title }} <span v-if="required" class="text-red-500">*</span>
+            </div>
+            <span v-if="$slots.meta" class="setting-row-meta"><slot name="meta" /></span>
           </div>
           <div
-            v-if="description"
-            class="text-[10px] sm:text-xs text-text-secondary hidden sm:block"
+            v-if="description && descriptionDisplay === 'inline'"
+            class="text-xs text-text-secondary"
           >
             {{ description }}
           </div>
           <slot name="extraInfo" />
         </div>
       </div>
-      <div :class="layout === 'column' ? 'w-full' : 'shrink-0'">
+      <div class="sub-setting-item-action min-w-0 max-w-full" :class="layout === 'editor' ? 'setting-item-action-editor w-full' : 'ml-auto shrink-0'">
         <slot />
       </div>
     </div>
@@ -61,11 +61,53 @@ withDefaults(defineProps<Props>(), {
 <style scoped>
 @reference "../../../style.css";
 .sub-setting-item {
-  @apply flex items-center sm:items-start gap-2 sm:gap-4 p-2 sm:p-2.5 bg-bg-tertiary;
-  border-radius: var(--ui-radius-surface);
+  @apply flex min-w-0 items-center pe-3;
+  min-height: var(--setting-sub-row-height, 2.25rem);
+  padding-block: var(--setting-row-padding, 0.25rem);
+  padding-inline-start: var(--setting-child-inset, 3rem);
 }
 
-.sub-setting-item-column {
+.sub-setting-item :deep(input:not([type='checkbox'])),
+.sub-setting-item :deep(textarea) { max-width: 100%; }
+
+@media (max-width: 639px) {
+  .sub-setting-item:not(.sub-setting-item-editor) .sub-setting-item-copy {
+    min-width: min(5rem, 100%);
+  }
+
+  .sub-setting-item:not(.sub-setting-item-editor) :deep(input:not([type='checkbox'])),
+  .sub-setting-item:not(.sub-setting-item-editor) :deep(.select-container) {
+    max-width: min(11rem, 43vw);
+  }
+}
+
+.sub-setting-item-editor {
   @apply items-stretch;
+}
+
+.sub-setting-item-editor-layout {
+  @apply flex-col;
+}
+
+.sub-setting-item-copy {
+  min-width: min(7rem, 100%);
+}
+
+@container settings-pane (min-width: 30rem) {
+  .sub-setting-item-editor-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--setting-editor-width));
+    align-items: center;
+  }
+
+  .sub-setting-item-editor .sub-setting-item-copy {
+    min-width: 0;
+    align-self: start;
+    padding-block-start: 0.375rem;
+  }
+
+  .sub-setting-item-editor .sub-setting-item-action > :deep(:is(.input-field, .select-container)) {
+    width: 100%;
+  }
 }
 </style>

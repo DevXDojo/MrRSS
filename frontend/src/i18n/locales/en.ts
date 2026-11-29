@@ -514,8 +514,7 @@ const en: TranslationMessages = {
       discoverFeeds: 'Discover Feeds',
       discovering: 'Discovering feeds...',
       discoveryFailed: 'Discovery failed',
-      discoveryLongRunningWarning:
-        'When you have many feeds, this process may take a very long time to complete. Notice that this is not refreshing your feeds.',
+      discoveryLongRunningWarning: "Discovering new sources can take a while when you have many subscriptions.",
       fetchingFriendPage: 'Fetching friend links page',
       fetchingHomepage: 'Fetching homepage',
       foundFeeds: 'Found {count} feeds',
@@ -835,6 +834,7 @@ const en: TranslationMessages = {
     },
   },
   setting: {
+    helpFor: 'About {title}',
     ticker: {
       resizeHint: "Drag either edge to resize; width is saved automatically.",
       previewHint: "Preview the ticker with the selected palette and font size.",
@@ -1049,15 +1049,14 @@ const en: TranslationMessages = {
       aiUsageResetError: 'Failed to reset AI usage counter',
       aiUsageResetSuccess: 'AI usage counter reset successfully',
       aiUsageTokens: 'Tokens Used',
-      aiUsageCounting: 'Uses token counts from the AI service when available and estimates the rest.',
+      aiUsageCounting: "Uses the service's token count when available and estimates the rest.",
       aiUsageLimitPlaceholder: '0',
       responsePreferences: 'Chat response preferences',
-      responsePreferencesDesc:
-        'Apply to every AI chat model, including existing conversations. Leave blank to use the default behavior. Other AI features are unaffected.',
+      responsePreferencesDesc: "Applies to all chat models and existing conversations. Leave blank for defaults.",
       responsePreferencesPlaceholder:
         'For example: answer in Chinese, keep it concise, and avoid repetition.',
       quickPrompts: 'Custom Chat Prompts',
-      quickPromptsDesc: 'Add reusable questions to the AI chat suggestion cards',
+      quickPromptsDesc: "Shows shortcuts in AI chat. Press Enter or select Add to save.",
       quickPromptPlaceholder: 'Enter a question or instruction',
       quickPromptsHint: 'Press Enter or Add to save a prompt. Duplicate prompts are ignored.',
       removeQuickPrompt: 'Remove prompt',
@@ -1072,11 +1071,10 @@ const en: TranslationMessages = {
       connectionSuccess: 'Connection',
       isBeta:
         'This feature is still in beta and may be unstable or have issues. Please use with caution.',
-      isDanger:
-        'Using AI services may incur costs, and some features may consume a significant number of tokens. Please ensure you understand the associated cost structure and monitor the usage accordingly.',
+      isDanger: "AI services may charge per token.",
       responseTime: 'Response Time',
       setUsageLimit: 'Set Usage Limit',
-      setUsageLimitDesc: 'Maximum number of tokens allowed (set to 0 for unlimited)',
+      setUsageLimitDesc: "Enter 0 for unlimited usage.",
       testAIConfig: 'Test Configuration',
       testing: 'Testing...',
       tokens: 'tokens',
@@ -1156,8 +1154,7 @@ const en: TranslationMessages = {
       googleTranslateEndpoint: 'Google Translate Endpoint',
       googleTranslateEndpointAlternate: 'Alternate (clients5.google.com)',
       googleTranslateEndpointDefault: 'Default (translate.googleapis.com)',
-      googleTranslateEndpointDesc:
-        'Select the preferred Google Translate endpoint. If it is rate-limited, the other built-in Google endpoint is tried using the same proxy.',
+      googleTranslateEndpointDesc: "If rate-limited, uses the same proxy to try the backup endpoint.",
       localAlgorithm: 'Local Algorithm',
       noSummaryAvailable: 'Summary not available',
       regenerateSummary: 'Regenerate',
@@ -1192,8 +1189,7 @@ const en: TranslationMessages = {
       translationKeepOriginalTitles: 'Keep original titles',
       translationKeepOriginalTitlesDesc: 'Skip title translation while continuing to translate article text.',
       translationOnlyMode: 'Show translations only',
-      translationOnlyModeDesc:
-        'Hide source text after it is translated; on-demand mode hides only translated titles or paragraphs',
+      translationOnlyModeDesc: "Hides source text for translated titles or paragraphs.",
       translationProvider: 'Translation Provider',
       translationProviderDesc: 'Choose the translation service to use',
       translationSkippedAlreadyTarget: 'Translation skipped',
@@ -1207,7 +1203,7 @@ const en: TranslationMessages = {
     translation: {
       custom: {
         bodyTemplate: 'Request Body Template',
-        bodyTemplateDesc: 'Use placeholders in your request body',
+        bodyTemplateDesc: "Supports the text, source_lang, and target_lang placeholders.",
         bodyTemplatePlaceholder: 'Enter request body template',
         endpoint: 'API Endpoint',
         endpointDesc: 'The API endpoint URL for the translation service',
@@ -1215,11 +1211,11 @@ const en: TranslationMessages = {
         headers: 'HTTP Headers',
         headersDesc: 'Custom HTTP headers',
         langMapping: 'Language Code Mapping',
-        langMappingDesc: 'Map MrRSS language codes to API-specific codes',
+        langMappingDesc: "Maps MrRSS language codes to codes used by the service.",
         method: 'HTTP Method',
         methodDesc: 'HTTP method for the API request',
         responsePath: 'Response Path',
-        responsePathDesc: 'JSONPath to extract translation (e.g., data.translatedText)',
+        responsePathDesc: "Enter the JSON path to the result, such as data.translatedText.",
         responsePathPlaceholder: 'data',
         template: 'Preset Templates',
         templateDesc: 'Load preset configuration for common services',
@@ -1257,8 +1253,8 @@ const en: TranslationMessages = {
       cssApplied: 'Custom CSS is active',
       cssDeleteFailed: 'Failed to delete CSS file',
       cssDeleted: 'CSS file deleted successfully',
-      cssDesc: 'Upload a custom CSS file to style the application and article content',
-      cssGuide: 'View Custom CSS Guide',
+      cssDesc: "Custom CSS can change both articles and the app interface.",
+      cssGuide: "CSS guide",
       cssUpload: 'Upload CSS',
       cssUploadFailed: 'Failed to upload CSS file',
       cssUploaded: 'CSS file uploaded successfully',
@@ -1273,8 +1269,7 @@ const en: TranslationMessages = {
     },
     database: {
       dataDirectory: 'Data directory',
-      directoryDescription:
-        'Choose an empty folder. On the next launch, MrRSS copies subscriptions, articles, settings, scripts and caches before opening the database. The original folder is kept as a backup.',
+      directoryDescription: "Choose an empty folder. Data is copied after a full restart, and the original folder is kept.",
       directoryCurrent: 'Current location:',
       directoryDestination: 'New empty folder',
       directoryBrowse: 'Browse…',
@@ -1313,8 +1308,7 @@ const en: TranslationMessages = {
       mediaCacheCleanup: 'Clean Media Cache',
       mediaCacheCleanupDesc: 'Remove old cached media files',
       mediaCacheEnabled: 'Enable Media Cache',
-      mediaCacheEnabledDesc:
-        'Cache media files locally to avoid broken links from anti-hotlinking protection and fix image loading issues',
+      mediaCacheEnabledDesc: "Caches media locally to reduce loading failures caused by hotlink protection.",
       mediaCacheMaxAge: 'Max Cache Age',
       mediaCacheMaxAgeDesc: 'Delete cached media older than this many days',
       mediaCacheMaxSize: 'Max Cache Size',
@@ -1325,6 +1319,7 @@ const en: TranslationMessages = {
         'Are you sure you want to clear all media cache? This action cannot be undone.',
     },
     feed: {
+      batchActions: 'Batch actions',
       addFeed: 'Add Feed',
       articleViewMode: 'Article View Mode',
       articleViewModeDesc: 'Choose how articles from this feed should be displayed',
@@ -1404,10 +1399,8 @@ const en: TranslationMessages = {
       proxyUsernameDesc: 'Username for proxy authentication',
       proxyUsernamePlaceholder: 'username',
       socks5Proxy: 'SOCKS5',
-      systemProxyInfo:
-        "The app automatically uses the operating system's proxy settings by default. You only need to enable this option if you want to use a different proxy than the system proxy.",
-      tunModeInfo:
-        'If you are using a proxy tool (such as Clash, V2Ray, etc.), please ensure TUN mode or Enhanced mode is enabled to allow all applications to use the proxy.',
+      systemProxyInfo: "Uses your system proxy by default. Enable this to set a separate proxy.",
+      tunModeInfo: "If your proxy app is running and requests still fail, check TUN or Enhanced mode.",
       tunModeInfoTitle: 'Can not connect to the Internet?',
       useCustomProxy: 'Use Custom Proxy',
       useGlobalProxy: 'Use Global Proxy',
@@ -1420,14 +1413,13 @@ const en: TranslationMessages = {
       reDetectNetwork: 'Re-detect',
     },
     freshrss: {
-      autoSyncInterval: 'Background sync interval (minutes)',
-      autoSyncIntervalDesc: '0 disables scheduled sync. Changes take effect within 30 seconds, independently of feed refresh.',
+      autoSyncInterval: "Background sync interval",
+      autoSyncIntervalDesc: "Enter 0 to disable scheduled sync. Changes take effect within 30 seconds.",
       syncOnStartup: 'Sync shortly after startup',
       integration: '{name} Integration',
       integrationDesc: 'Configure and sync {name} independently using its Google Reader API.',
       apiPassword: 'Google Reader Password',
-      apiPasswordDesc:
-        'Google Reader API password configured on the server (different from your normal login password)',
+      apiPasswordDesc: "Use the Google Reader API password from your server.",
       apiPasswordPlaceholder: 'Enter your Google Reader password',
       daysAgo: '{count} days ago',
       disableConfirm:
@@ -1451,7 +1443,7 @@ const en: TranslationMessages = {
       provider: 'Provider',
       providerDesc:
         'FreshRSS and Miniflux both use the Google Reader sync protocol. Disable sync before changing provider.',
-      serverUrlDesc: 'Server root URL. Include any configured base path, but no API path.',
+      serverUrlDesc: "Enter the server root URL, including any deployment subpath.",
       serverUrlPlaceholder: 'https://freshrss.example.com',
       sync: 'Sync Now',
       syncedFeed: 'Synced from server',
@@ -1468,8 +1460,7 @@ const en: TranslationMessages = {
         integration: 'SiYuan integration',
         description: 'Clip articles as Markdown documents to a SiYuan notebook.',
         setup: 'Set up SiYuan',
-        instructions:
-          'Keep SiYuan running and its destination notebook open. Copy the API token from SiYuan Settings → Authentication. Images remain links to their original hosts.',
+        instructions: "Keep SiYuan and the target notebook open. Copy the token from Settings → Authentication. Images stay linked to their sources.",
         endpoint: 'SiYuan address',
         endpointDesc:
           'The default connects to SiYuan on the machine running MrRSS. In server mode, use an address reachable from the server.',
@@ -1497,9 +1488,10 @@ const en: TranslationMessages = {
         exporting: 'Exporting to Notion',
         exportTo: 'Export to Notion',
         integration: 'Notion Integration',
+        setupHint: 'Create an internal integration and grant it access to the target page.',
         integrationDescription: 'Export articles directly to Notion',
         pageId: 'Note Page ID',
-        pageIdDesc: 'The ID of the Notion page where articles will be created as sub-pages',
+        pageIdDesc: "Saved articles become subpages of this page.",
         pageIdPlaceholder: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
         setupInstructions: 'To set up Notion integration:',
         step1: 'Go to notion.so/my-integrations and create a new integration',
@@ -1538,6 +1530,7 @@ const en: TranslationMessages = {
         step4: 'Enter your user ID below',
         userId: 'User ID',
         userIdDesc: 'Your Zotero user ID (numeric)',
+        setupHint: 'Find your user ID and a write-enabled API key in your Zotero account settings.',
         userIdPlaceholder: '12345678',
       },
     },
@@ -1551,27 +1544,23 @@ const en: TranslationMessages = {
       timeFormat24: '24-hour clock',
       dateTimePreview: 'Preview: {value}',
       relativeTime: 'Relative article times',
-      relativeTimeDesc:
-        'Show recent dates as “2 hours ago”. Turn off to always show the full date and time. Hover over a date to see its exact time.',
+      relativeTimeDesc: "Hover over a relative date to see the exact time.",
       scrollMarkAsRead: 'Mark articles as read while scrolling',
-      scrollMarkAsReadDesc:
-        'Mark an unread article after it has been visible and then leaves the list viewport.',
+      scrollMarkAsReadDesc: "Marks unread articles as read as they scroll out of view.",
       autoMarkRead: 'Automatically mark old articles as read',
       autoMarkReadAfter: 'Unread age limit',
       autoMarkReadCustom: 'Custom',
       autoMarkReadCustomDays: 'Custom number of days',
       autoMarkReadCustomDaysDesc: 'Choose how long ordinary unread articles are kept.',
       autoMarkReadDaysOption: '{count} day | {count} days',
-      autoMarkReadDesc:
-        'Mark ordinary unread articles as read after the selected age. Favorites and read-later articles are preserved.',
+      autoMarkReadDesc: "Marks older articles as read. Favorites and Read Later are excluded.",
       autoShowAllContent: 'Auto Show All Content',
       autoShowAllContentDesc:
         'Automatically display the full content of all articles when viewed as rendered content (may increase loading time)',
       defaultViewMode: 'Article View Mode',
       defaultViewModeDesc: 'Choose how articles should be displayed',
       confirmMarkAsRead: 'Confirm Bulk Mark as Read',
-      confirmMarkAsReadDesc:
-        'Ask for confirmation before marking all, newer, or older articles as read',
+      confirmMarkAsReadDesc: "Confirm before marking all, newer, or older articles as read.",
       rememberArticlePosition: 'Remember article position',
       rememberArticlePositionDesc: 'Return to the last reading position when reopening an article',
       hideAdvancedSettings: 'Hide Advanced Settings',
@@ -1613,8 +1602,7 @@ const en: TranslationMessages = {
       endpoint: 'RSSHub Endpoint',
       endpointDesc: 'Your RSSHub server address',
       feed: 'RSSHub Feed',
-      notSuggestOfficial:
-        'Visit https://docs.rsshub.app/guide/instances for available public instances or deploy your own instance.',
+      notSuggestOfficial: "Use a public instance or host your own. The example uses rsshub.app.",
       optional: 'Optional',
       testConnection: 'Test Connection',
       testConnectionDesc: 'Verify RSSHub endpoint and credentials',
@@ -1672,6 +1660,8 @@ const en: TranslationMessages = {
       customRange: 'Custom Range',
       description: 'View your usage statistics over time',
       endDate: 'End Date',
+      previousPeriod: 'Previous period',
+      nextPeriod: 'Next period',
       resetConfirm:
         'Are you sure you want to reset all usage statistics? This action cannot be undone.',
       resetFailed: 'Failed to reset statistics',

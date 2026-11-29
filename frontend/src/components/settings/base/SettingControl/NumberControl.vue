@@ -10,7 +10,7 @@ interface Props {
   placeholder?: string;
   disabled?: boolean;
   error?: boolean;
-  width?: string;
+  updateOnInput?: boolean;
 }
 
 const props = defineProps<Props>();
@@ -33,33 +33,22 @@ watch(
 
 function handleInput(event: Event) {
   const target = event.target as HTMLInputElement;
-  const value = parseFloat(target.value) || 0;
-  inputValue.value = value;
-  emit('update:modelValue', value);
+  inputValue.value = parseFloat(target.value) || 0;
+  if (props.updateOnInput) emit('update:modelValue', inputValue.value);
 }
 
-const widthClass = (width?: string) => {
-  switch (width) {
-    case 'sm':
-      return 'w-14 sm:w-16';
-    case 'md':
-      return 'w-20 sm:w-24';
-    case 'lg':
-      return 'w-28 sm:w-32';
-    default:
-      return width || 'w-20 sm:w-24';
+function handleChange(event: Event) {
+  if (!props.updateOnInput) {
+    inputValue.value = parseFloat((event.target as HTMLInputElement).value) || 0;
+    emit('update:modelValue', inputValue.value);
   }
-};
+}
 </script>
 
 <template>
-  <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+  <div class="input-field number-control" :class="{ 'border-red-500': error, 'opacity-50': disabled }">
     <input
-      class="input-field number-input"
-      :class="[
-        widthClass(width),
-        { 'border-red-500': error, 'opacity-50 cursor-not-allowed': disabled },
-      ]"
+      class="number-input"
       type="number"
       :value="inputValue"
       :min="min"
@@ -67,14 +56,10 @@ const widthClass = (width?: string) => {
       :step="step"
       :placeholder="placeholder"
       :disabled="disabled"
-      @input="
-        (e) => {
-          inputValue = parseFloat((e.target as HTMLInputElement).value) || 0;
-        }
-      "
-      @change="handleInput"
+      @input="handleInput"
+      @change="handleChange"
     />
-    <span v-if="suffix" class="text-xs sm:text-sm text-text-secondary">
+    <span v-if="suffix" class="number-unit">
       {{ suffix }}
     </span>
   </div>
@@ -82,18 +67,24 @@ const widthClass = (width?: string) => {
 
 <style scoped>
 @reference "../../../../style.css";
-.input-field {
-  @apply p-1.5 sm:p-2.5 border border-border bg-bg-secondary text-text-primary focus:border-accent focus:outline-none transition-colors text-xs sm:text-sm;
+.number-control {
+  @apply flex shrink-0 items-center gap-1 border border-border bg-bg-secondary px-2 text-sm text-text-primary transition-colors focus-within:border-accent;
+  width: var(--setting-number-width, 7.25rem);
   min-height: var(--ui-control-height);
   border-radius: var(--ui-radius-control);
 }
 
-.input-field:disabled {
+.number-input:disabled {
   @apply cursor-not-allowed;
 }
 
 .number-input {
-  text-align: center;
+  @apply min-w-0 flex-1 border-0 bg-transparent p-0 text-start outline-none tabular-nums;
+  width: 0;
+}
+
+.number-unit {
+  @apply shrink-0 text-xs text-text-secondary;
 }
 
 /* Remove number input spinners */

@@ -6,10 +6,7 @@ import { clearArticleContentCache } from '@/utils/articleContentCache';
 import {
   PhDatabase,
   PhBroom,
-  PhHardDrive,
-  PhCalendarX,
   PhImage,
-  PhTrash,
 } from '@phosphor-icons/vue';
 import {
   SettingGroup,
@@ -173,7 +170,6 @@ watch(
     <NestedSettingsContainer v-if="settings.auto_cleanup_enabled">
       <SubSettingItem
         data-setting-id="setting.database.maxCacheSize"
-        :icon="PhHardDrive"
         :title="t('setting.database.maxCacheSize')"
         :description="t('setting.database.maxCacheSizeDesc')"
       >
@@ -188,7 +184,6 @@ watch(
 
       <SubSettingItem
         data-setting-id="setting.database.maxArticleAge"
-        :icon="PhCalendarX"
         :title="t('setting.database.maxArticleAge')"
         :description="t('setting.database.maxArticleAgeDesc')"
       >
@@ -203,15 +198,11 @@ watch(
 
       <SubSettingItem
         data-setting-id="setting.database.articleContentCacheCleanup"
-        :icon="PhTrash"
         :title="t('setting.database.articleContentCacheCleanup')"
-        :description="t('setting.database.articleContentCacheCleanupDesc')"
       >
-        <template #extraInfo>
-          <div class="text-xs text-text-secondary mt-1">
-            {{ t('setting.database.currentCachedArticles') }}:
-            <span class="theme-number">{{ articleCacheCount }}</span>
-          </div>
+        <template #meta>
+          {{ t('setting.database.currentCachedArticles') }}:
+          <span class="theme-number">{{ articleCacheCount.toLocaleString() }}</span>
         </template>
         <button
           :disabled="isCleaningArticleCache"
@@ -241,9 +232,7 @@ watch(
     <NestedSettingsContainer v-if="settings.media_cache_enabled">
       <SubSettingItem
         data-setting-id="setting.database.mediaCacheMaxSize"
-        :icon="PhHardDrive"
         :title="t('setting.database.mediaCacheMaxSize')"
-        :description="t('setting.database.mediaCacheMaxSizeDesc')"
       >
         <NumberControl
           :model-value="settings.media_cache_max_size_mb"
@@ -256,9 +245,7 @@ watch(
 
       <SubSettingItem
         data-setting-id="setting.database.mediaCacheMaxAge"
-        :icon="PhCalendarX"
         :title="t('setting.database.mediaCacheMaxAge')"
-        :description="t('setting.database.mediaCacheMaxAgeDesc')"
       >
         <NumberControl
           :model-value="settings.media_cache_max_age_days"
@@ -271,15 +258,11 @@ watch(
 
       <SubSettingItem
         data-setting-id="setting.database.mediaCacheCleanup"
-        :icon="PhTrash"
         :title="t('setting.database.mediaCacheCleanup')"
-        :description="t('setting.database.mediaCacheCleanupDesc')"
       >
-        <template #extraInfo>
-          <div class="text-xs text-text-secondary mt-1">
-            {{ t('setting.database.currentCacheSize') }}:
-            <span class="theme-number">{{ mediaCacheSize.toFixed(2) }} MB</span>
-          </div>
+        <template #meta>
+          {{ t('setting.database.currentCacheSize') }}:
+          <span class="theme-number">{{ mediaCacheSize.toFixed(2) }} MB</span>
         </template>
         <button :disabled="isCleaningCache" class="btn-secondary" @click="cleanMediaCache">
           <PhBroom :size="16" class="sm:w-5 sm:h-5" />

@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhLink, PhKey, PhTestTube } from '@phosphor-icons/vue';
 import type { SettingsData } from '@/types/settings';
 import { useAppStore } from '@/stores/app';
 import {
   NestedSettingsContainer,
   SubSettingItem,
   InputControl,
-  TipBox,
+  SettingItem,
+  ToggleControl,
 } from '@/components/settings';
 
 const { t } = useI18n();
@@ -90,45 +90,34 @@ async function testConnection() {
 
 <template>
   <!-- Enable RSSHub -->
-  <div data-setting-id="setting.rsshub.enabled" class="setting-item">
-    <div class="flex-1 flex items-center sm:items-start gap-2 sm:gap-3 min-w-0">
-      <img
-        src="/assets/plugin_icons/rsshub.svg"
-        alt="RSSHub"
-        class="w-5 h-5 sm:w-6 sm:h-6 mt-0.5 shrink-0"
-      />
-      <div class="flex-1 min-w-0">
-        <div class="font-medium mb-0 sm:mb-1 text-sm sm:text-base">
-          {{ t('setting.rsshub.enabled') }}
-        </div>
-        <div class="text-xs text-text-secondary hidden sm:block">
-          {{ t('setting.rsshub.enabledDesc') }}
-        </div>
-      </div>
-    </div>
-    <input
-      type="checkbox"
-      :checked="props.settings.rsshub_enabled"
-      class="toggle"
+  <SettingItem
+    data-setting-id="setting.rsshub.enabled"
+    :title="t('setting.rsshub.enabled')"
+  >
+    <template #icon>
+      <img src="/assets/plugin_icons/rsshub.svg" alt="" class="setting-row-logo" />
+    </template>
+    <ToggleControl
+      :model-value="props.settings.rsshub_enabled"
+      :aria-label="t('setting.rsshub.enabled')"
       @change="handleToggleRSSHub"
     />
-  </div>
+  </SettingItem>
 
   <NestedSettingsContainer v-if="props.settings.rsshub_enabled">
-    <TipBox type="tip" :title="t('setting.rsshub.notSuggestOfficial')" />
 
     <!-- Endpoint -->
     <SubSettingItem
       data-setting-id="setting.rsshub.endpoint"
-      :icon="PhLink"
       :title="t('setting.rsshub.endpoint')"
-      :description="t('setting.rsshub.endpointDesc')"
+      :description="t('setting.rsshub.notSuggestOfficial')"
+      layout="editor"
       required
     >
       <InputControl
         :model-value="props.settings.rsshub_endpoint"
         placeholder="https://rsshub.app"
-        width="md"
+        width="w-full"
         @update:model-value="updateSetting('rsshub_endpoint', $event)"
       />
     </SubSettingItem>
@@ -136,9 +125,7 @@ async function testConnection() {
     <!-- API Key -->
     <SubSettingItem
       data-setting-id="setting.rsshub.apiKey"
-      :icon="PhKey"
       :title="t('setting.rsshub.apiKey')"
-      :description="t('setting.rsshub.apiKeyDesc')"
     >
       <InputControl
         type="password"
@@ -152,9 +139,7 @@ async function testConnection() {
     <!-- Test Connection -->
     <SubSettingItem
       data-setting-id="setting.rsshub.testConnection"
-      :icon="PhTestTube"
       :title="t('setting.rsshub.testConnection')"
-      :description="t('setting.rsshub.testConnectionDesc')"
     >
       <button class="btn-secondary" :disabled="isTesting" @click="testConnection">
         {{ isTesting ? t('setting.rsshub.testing') : t('setting.rsshub.testConnection') }}
@@ -162,28 +147,3 @@ async function testConnection() {
     </SubSettingItem>
   </NestedSettingsContainer>
 </template>
-
-<style scoped>
-@reference "../../../../style.css";
-.toggle {
-  @apply w-10 h-5 appearance-none bg-bg-tertiary rounded-full relative cursor-pointer border border-border transition-colors checked:bg-accent checked:border-accent shrink-0;
-}
-.toggle::after {
-  content: '';
-  @apply absolute top-0.5 left-0.5 w-3.5 h-3.5 bg-white rounded-full shadow-sm transition-transform;
-}
-.toggle:checked::after {
-  transform: translateX(20px);
-}
-
-.setting-item {
-  @apply flex items-center sm:items-start justify-between gap-2 sm:gap-4 p-2 sm:p-3 rounded-lg bg-bg-secondary border border-border;
-}
-
-.btn-secondary {
-  @apply bg-bg-tertiary border border-border text-text-primary px-3 sm:px-4 py-1.5 sm:py-2 rounded-md cursor-pointer flex items-center gap-1.5 sm:gap-2 font-medium hover:bg-bg-secondary transition-colors;
-}
-.btn-secondary:disabled {
-  @apply cursor-not-allowed opacity-50;
-}
-</style>

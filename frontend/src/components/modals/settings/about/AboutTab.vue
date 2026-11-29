@@ -9,7 +9,9 @@ import {
   PhGear,
   PhGithubLogo,
   PhDownloadSimple,
+  PhInfo,
 } from '@phosphor-icons/vue';
+import { SettingGroup } from '@/components/settings';
 import { openInBrowser } from '@/utils/browser';
 
 const { t } = useI18n();
@@ -96,65 +98,69 @@ function formatBytes(bytes: number): string {
 </script>
 
 <template>
-  <div class="text-center py-6 sm:py-10 px-2">
-    <img src="/assets/logo.svg" alt="Logo" class="h-12 sm:h-16 w-auto mb-3 sm:mb-4 mx-auto" />
-    <h3 class="text-lg sm:text-xl font-bold mb-2">{{ t('appName') }}</h3>
-    <p data-setting-id="setting.about.version" class="text-text-secondary text-xs sm:text-sm">
-      {{ t('setting.about.version') }}
-      <span v-if="isLoadingVersion" class="inline-block animate-pulse">Loading...</span>
-      <span v-else>{{ appVersion }}</span>
-    </p>
-
-    <div class="mt-4 sm:mt-6 mb-4 sm:mb-6 flex justify-center">
+  <SettingGroup :icon="PhInfo" :title="t('setting.tab.about')">
+    <template #actions>
       <button
         data-setting-id="setting.update.checkForUpdates"
         :disabled="checkingUpdates"
-        class="btn btn-secondary justify-center text-sm sm:text-base"
+        class="btn btn-secondary text-xs"
         @click="handleCheckUpdates"
       >
         <PhArrowsClockwise
-          :size="18"
-          class="sm:w-5 sm:h-5"
+          :size="15"
           :class="{ 'animate-spin': checkingUpdates }"
         />
         {{ checkingUpdates ? t('common.checking') : t('setting.update.checkForUpdates') }}
+      </button>
+    </template>
+
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5">
+      <img src="/assets/logo.svg" alt="" class="size-6 shrink-0" />
+      <div class="flex min-w-0 flex-wrap items-baseline gap-x-2">
+        <span class="text-sm font-semibold">{{ t('appName') }}</span>
+        <span data-setting-id="setting.about.version" class="break-words text-xs text-text-secondary">
+          {{ t('setting.about.version') }}
+          <span v-if="isLoadingVersion" class="animate-pulse">{{ t('common.state.loading') }}</span>
+          <span v-else>{{ appVersion }}</span>
+        </span>
+      </div>
+      <button data-setting-id="setting.about.viewOnGitHub"
+        type="button"
+        class="btn btn-secondary ml-auto text-xs"
+        @click="openGitHubRepo"
+      >
+        <PhGithubLogo :size="16" aria-hidden="true" />
+        {{ t('setting.about.viewOnGitHub') }}
       </button>
     </div>
 
     <div
       v-if="updateInfo && !updateInfo.error"
-      class="mt-3 sm:mt-4 mx-auto max-w-full text-left bg-bg-secondary p-3 sm:p-4 rounded-lg border border-border"
-      :class="updateInfo.has_update ? 'w-full max-w-md' : 'w-fit'"
+      class="border-t border-border bg-bg-secondary px-3 py-1.5"
     >
-      <div class="flex items-start gap-2 sm:gap-3">
+      <div class="flex items-start gap-2">
         <PhArrowCircleUp
           v-if="updateInfo.has_update"
-          :size="28"
-          class="text-green-500 mt-0.5 shrink-0 sm:w-8 sm:h-8"
+          :size="17"
+          class="mt-0.5 shrink-0 text-green-500"
         />
-        <PhCheckCircle v-else :size="28" class="text-accent mt-0.5 shrink-0 sm:w-8 sm:h-8" />
+        <PhCheckCircle v-else :size="17" class="mt-0.5 shrink-0 text-accent" />
         <div class="flex-1 min-w-0">
-          <h4 class="font-semibold mb-1 text-sm sm:text-base">
-            {{
-              updateInfo.has_update
-                ? t('setting.update.updateAvailable')
-                : t('setting.update.upToDate')
-            }}
-          </h4>
-          <div class="text-xs sm:text-sm text-text-secondary space-y-1">
-            <div class="truncate">
-              {{ t('setting.update.currentVersion') }}: {{ updateInfo.current_version }}
+          <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <div class="flex min-w-0 flex-wrap items-baseline gap-x-2">
+              <h4 class="text-sm font-medium">
+                {{ updateInfo.has_update ? t('setting.update.updateAvailable') : t('setting.update.upToDate') }}
+              </h4>
+              <span v-if="updateInfo.has_update" class="break-words text-xs text-text-secondary">
+                {{ t('setting.update.latestVersion') }}: {{ updateInfo.latest_version }}
+              </span>
             </div>
-            <div v-if="updateInfo.has_update" class="truncate">
-              {{ t('setting.update.latestVersion') }}: {{ updateInfo.latest_version }}
-            </div>
-          </div>
 
-          <!-- Download and Install Button -->
-          <div v-if="updateInfo.has_update && updateInfo.download_url" class="mt-2 sm:mt-3">
             <button
+              v-if="updateInfo.has_update && updateInfo.download_url"
+              type="button"
               :disabled="downloadingUpdate || installingUpdate"
-              class="btn btn-primary w-full justify-center text-sm sm:text-base"
+              class="btn btn-primary ml-auto text-xs"
               @click="handleDownloadInstall"
             >
               <PhCircleNotch
@@ -168,6 +174,17 @@ function formatBytes(bytes: number): string {
               <span v-else-if="installingUpdate">{{ t('setting.update.installingUpdate') }}</span>
               <span v-else>{{ t('modal.update.downloadUpdate') }}</span>
             </button>
+            <button
+              v-else-if="updateInfo.has_update"
+              type="button"
+              class="btn btn-secondary ml-auto text-xs"
+              @click="openGitHubRelease"
+            >
+              {{ t('setting.update.downloadManually') }}
+            </button>
+          </div>
+
+          <template v-if="updateInfo.has_update && updateInfo.download_url">
             <div v-if="downloadingUpdate" class="mt-2 text-xs text-text-secondary">
               <span v-if="downloadProgressKnown">
                 {{ Math.round(downloadProgress) }}% · {{ formatBytes(downloadBytesWritten) }} /
@@ -188,49 +205,25 @@ function formatBytes(bytes: number): string {
                 {{ t('setting.update.downloadManually') }}
               </button>
             </div>
-          </div>
-
-          <!-- Fallback to GitHub if no download URL -->
-          <div
-            v-else-if="updateInfo.has_update && !updateInfo.download_url"
-            class="mt-2 sm:mt-3 text-xs text-text-secondary"
-          >
-            <p class="mb-2">No installer available for your platform. Please download manually:</p>
-            <button
-              type="button"
-              class="text-accent hover:underline break-all"
-              @click="openGitHubRelease"
-            >
-              View on GitHub
-            </button>
-          </div>
+          </template>
         </div>
       </div>
     </div>
 
-    <div class="mt-4 sm:mt-6">
-      <button data-setting-id="setting.about.viewOnGitHub"
-        type="button"
-        class="inline-flex items-center gap-1.5 sm:gap-2 text-accent hover:text-accent-hover transition-colors text-xs sm:text-sm font-medium"
-        @click="openGitHubRepo"
-      >
-        <PhGithubLogo :size="20" class="sm:w-6 sm:h-6" />
-        {{ t('setting.about.viewOnGitHub') }}
-      </button>
-    </div>
-
     <!-- Copyright information at the bottom -->
-    <div class="mt-auto pt-4 text-center">
+    <div class="border-t border-border px-3 py-1.5">
       <p class="text-text-secondary text-xs">© 2026 MrRSS. All rights reserved.</p>
       <p class="text-text-secondary text-xs">Open source and available under GPL-3.0 License.</p>
     </div>
-  </div>
+  </SettingGroup>
 </template>
 
 <style scoped>
 @reference "../../../../style.css";
 .btn {
-  @apply px-3 sm:px-4 py-1.5 sm:py-2 rounded-md cursor-pointer flex items-center gap-1.5 sm:gap-2 font-medium transition-colors;
+  @apply flex cursor-pointer items-center gap-1.5 px-2.5 py-1 font-medium transition-colors;
+  min-height: var(--ui-control-height);
+  border-radius: var(--ui-radius-control);
 }
 .btn:disabled {
   @apply opacity-50 cursor-not-allowed;

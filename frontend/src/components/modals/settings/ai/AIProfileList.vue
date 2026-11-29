@@ -140,17 +140,16 @@ function getTestError(profileId: number): string {
 </script>
 
 <template>
-  <SettingGroup data-setting-id="setting.ai.aiProfiles" :icon="PhRobot" :title="t('setting.ai.aiProfiles')">
-    <!-- Action Buttons -->
-    <div class="flex flex-wrap items-center gap-2">
-      <button data-setting-id="setting.ai.addProfile" type="button" class="btn-secondary" @click="openAddModal">
+  <SettingGroup data-setting-id="setting.ai.aiProfiles" :icon="PhRobot" :title="t('setting.ai.aiProfiles')" :description="t('setting.ai.isDanger')">
+    <template #actions>
+      <button data-setting-id="setting.ai.addProfile" type="button" class="btn-secondary text-xs" @click="openAddModal">
         <PhPlus :size="16" />
         {{ t('setting.ai.addProfile') }}
       </button>
 
       <button
         type="button"
-        class="btn-secondary"
+        class="btn-secondary text-xs"
         data-setting-id="setting.ai.testAllProfiles"
         :disabled="isTestingAll || profiles.length === 0"
         @click="handleTestAllProfiles"
@@ -158,54 +157,43 @@ function getTestError(profileId: number): string {
         <PhArrowClockwise :size="16" :class="{ 'animate-spin': isTestingAll }" />
         {{ isTestingAll ? t('setting.ai.testingAll') : t('setting.ai.testAllProfiles') }}
       </button>
-    </div>
+    </template>
 
     <!-- Loading State -->
-    <div v-if="isLoading && profiles.length === 0" class="py-8 text-center text-text-secondary">
-      <PhArrowClockwise :size="24" class="animate-spin mx-auto mb-2" />
+    <div v-if="isLoading && profiles.length === 0" class="flex items-center gap-2 px-3 py-2 text-sm text-text-secondary" role="status">
+      <PhArrowClockwise :size="16" class="animate-spin" aria-hidden="true" />
       {{ t('common.state.loading') }}
     </div>
 
     <!-- Empty State -->
-    <div v-else-if="profiles.length === 0" class="py-8 text-center">
-      <PhRobot :size="48" class="mx-auto mb-3 text-text-tertiary" />
-      <div class="text-text-secondary mb-2">{{ t('setting.ai.noProfiles') }}</div>
+    <div v-else-if="profiles.length === 0" class="px-3 py-2">
+      <div class="text-sm text-text-secondary">{{ t('setting.ai.noProfiles') }}</div>
       <div class="text-xs text-text-tertiary">{{ t('setting.ai.noProfilesHint') }}</div>
     </div>
 
     <!-- Profiles List -->
-    <div v-else class="space-y-2">
+    <div v-else class="divide-y divide-border">
       <div v-for="profile in profiles" :key="profile.id" class="profile-item">
-        <div class="flex items-center gap-2 sm:gap-4">
+        <div class="flex items-center gap-2.5">
           <!-- AI Provider Logo -->
-          <div class="shrink-0 w-8 h-8 flex items-center justify-center">
+          <div class="flex size-5 shrink-0 items-center justify-center">
             <img
               v-if="getProviderIconUrl(profile.model) ?? undefined"
               :src="getProviderIconUrl(profile.model) ?? undefined"
-              :alt="profile.name"
-              class="w-7 h-7 object-contain"
+              alt=""
+              class="size-4 object-contain"
             />
-            <PhRobot v-else :size="28" class="text-text-tertiary" />
+            <PhRobot v-else :size="16" class="text-text-tertiary" aria-hidden="true" />
           </div>
 
           <!-- Profile Info -->
-          <div class="flex-1 min-w-0">
-            <div class="font-medium text-sm sm:text-base truncate">
+          <div class="profile-info flex-1 min-w-0">
+            <div class="truncate text-sm font-medium" :title="profile.name">
               {{ profile.name }}
             </div>
-            <div class="mt-1.5 flex flex-wrap gap-1.5">
-              <div
-                class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-bg-tertiary text-xs"
-              >
-                <span class="text-text-tertiary">{{ t('setting.ai.endpoint') }}</span>
-                <span class="text-text-secondary font-mono">{{ profile.endpoint }}</span>
-              </div>
-              <div
-                class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-bg-tertiary text-xs"
-              >
-                <span class="text-text-tertiary">{{ t('setting.ai.model') }}</span>
-                <span class="text-text-secondary font-medium">{{ profile.model }}</span>
-              </div>
+            <div class="profile-details flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-text-secondary">
+              <span v-if="profile.model !== profile.name" class="max-w-full truncate" :title="profile.model">{{ profile.model }}</span>
+              <span class="profile-endpoint max-w-full min-w-0 truncate font-mono" :title="profile.endpoint">{{ profile.endpoint }}</span>
             </div>
           </div>
 
@@ -231,28 +219,34 @@ function getTestError(profileId: number): string {
           </div>
 
           <!-- Action buttons -->
-          <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+          <div class="flex shrink-0 items-center gap-1">
             <button
-              class="action-btn"
+              type="button"
+              class="setting-icon-action"
               :disabled="testingProfiles.has(profile.id)"
               :title="t('setting.ai.testProfile')"
+              :aria-label="t('setting.ai.testProfile')"
               @click="handleTestProfile(profile)"
             >
-              <PhTestTube :size="18" class="sm:w-5 sm:h-5" />
+              <PhTestTube :size="16" />
             </button>
             <button
-              class="action-btn"
+              type="button"
+              class="setting-icon-action"
               :title="t('setting.ai.editProfile')"
+              :aria-label="t('setting.ai.editProfile')"
               @click="openEditModal(profile)"
             >
-              <PhPencil :size="18" class="sm:w-5 sm:h-5" />
+              <PhPencil :size="16" />
             </button>
             <button
-              class="action-btn danger"
+              type="button"
+              class="setting-icon-action setting-icon-action-danger"
               :title="t('setting.ai.deleteProfile')"
+              :aria-label="t('setting.ai.deleteProfile')"
               @click="handleDelete(profile)"
             >
-              <PhTrash :size="18" class="sm:w-5 sm:h-5" />
+              <PhTrash :size="16" />
             </button>
           </div>
         </div>
@@ -260,7 +254,8 @@ function getTestError(profileId: number): string {
         <!-- Test Result Details (shown when there's an error) -->
         <div
           v-if="testResults.get(profile.id)?.error_message && getTestStatus(profile.id) === 'error'"
-          class="mt-2 text-xs text-red-500 bg-red-500/5 rounded p-2 break-words"
+          role="status"
+          class="mt-1.5 rounded bg-red-500/5 px-2 py-1 text-xs break-words text-red-500"
         >
           {{ getTestError(profile.id) }}
         </div>
@@ -282,16 +277,29 @@ function getTestError(profileId: number): string {
 @reference "../../../../style.css";
 /* Profile item styling - similar to RuleItem */
 .profile-item {
-  @apply p-2 sm:p-3 rounded-lg bg-bg-secondary border border-border transition-all;
+  @apply px-3 py-1 transition-colors;
+  min-height: var(--setting-list-row-height);
 }
 
 .profile-item:hover {
-  @apply bg-bg-tertiary;
+  @apply bg-bg-secondary;
 }
 
-/* Info badges */
-.info-badge {
-  @apply inline-flex items-center px-1.5 sm:px-2 py-0.5 rounded text-[10px] sm:text-xs bg-bg-tertiary;
+@media (min-width: 760px) and (pointer: fine) {
+  .profile-info {
+    display: grid;
+    grid-template-columns: minmax(90px, 0.78fr) minmax(0, 2.2fr);
+    align-items: center;
+    gap: 8px;
+  }
+
+  .profile-details {
+    flex-wrap: nowrap;
+  }
+
+  .profile-endpoint {
+    flex: 1 1 auto;
+  }
 }
 
 /* Status indicator */
@@ -305,19 +313,6 @@ function getTestError(profileId: number): string {
 
 .status-indicator.status-error {
   @apply bg-red-500/10;
-}
-
-/* Action buttons */
-.action-btn {
-  @apply p-1.5 sm:p-2 rounded-lg bg-transparent border-none cursor-pointer text-text-secondary hover:bg-bg-tertiary hover:text-text-primary transition-all;
-}
-
-.action-btn.danger:hover {
-  @apply text-red-500 bg-red-500/10;
-}
-
-.action-btn:disabled {
-  @apply opacity-50 cursor-not-allowed;
 }
 
 /* Loading spinner */

@@ -212,9 +212,9 @@ async function handleClose(checkUnsaved = false): Promise<void> {
     </template>
 
     <!-- Content -->
-    <div class="px-4 sm:px-6 pt-6 sm:pt-8 pb-20 sm:pb-24 space-y-6">
+    <div class="space-y-3 px-3 pt-3 pb-20 sm:px-4">
       <!-- Rule Name -->
-      <div class="space-y-2">
+      <div class="space-y-1">
         <label class="block text-sm font-medium text-text-primary">{{
           t('modal.rule.name')
         }}</label>
@@ -227,7 +227,7 @@ async function handleClose(checkUnsaved = false): Promise<void> {
       </div>
 
       <!-- Conditions Section -->
-      <div class="space-y-3">
+      <div class="space-y-1.5">
         <div class="flex items-center justify-between">
           <label class="flex items-center gap-2 text-sm font-medium text-text-primary">
             <PhFunnel :size="16" />
@@ -241,13 +241,13 @@ async function handleClose(checkUnsaved = false): Promise<void> {
         <!-- Empty state -->
         <div
           v-if="conditions.length === 0"
-          class="text-center text-text-secondary py-4 bg-bg-secondary rounded-lg border border-border"
+          class="rounded-md border border-border bg-bg-secondary px-2.5 py-1.5 text-text-secondary"
         >
           <p class="text-sm">{{ t('modal.filter.conditionAlways') }}</p>
         </div>
 
         <!-- Condition list -->
-        <div v-else class="space-y-3">
+        <div v-else class="space-y-1.5">
           <div v-for="(condition, index) in conditions" :key="condition.id">
             <!-- Logic connector -->
             <RuleLogicConnector
@@ -277,7 +277,7 @@ async function handleClose(checkUnsaved = false): Promise<void> {
 
         <!-- Add condition button -->
         <button
-          class="btn-secondary w-full flex items-center justify-center gap-2"
+          class="btn-secondary flex items-center gap-1.5 text-xs"
           @click="addCondition"
         >
           <PhPlus :size="16" />
@@ -286,7 +286,7 @@ async function handleClose(checkUnsaved = false): Promise<void> {
       </div>
 
       <!-- Actions Section -->
-      <div class="space-y-3">
+      <div class="space-y-1.5">
         <div class="flex items-center justify-between">
           <label class="flex items-center gap-2 text-sm font-medium text-text-primary">
             <PhListChecks :size="16" />
@@ -297,13 +297,13 @@ async function handleClose(checkUnsaved = false): Promise<void> {
         <!-- Empty state -->
         <div
           v-if="actions.length === 0"
-          class="text-center text-text-secondary py-4 bg-bg-secondary rounded-lg border border-border"
+          class="rounded-md border border-border bg-bg-secondary px-2.5 py-1.5 text-text-secondary"
         >
           <p class="text-sm">{{ t('setting.rule.noActionsSelected') }}</p>
         </div>
 
         <!-- Action list -->
-        <div v-else class="space-y-2">
+        <div v-else class="space-y-1">
           <RuleAction
             v-for="(action, index) in actions"
             :key="index"
@@ -318,7 +318,7 @@ async function handleClose(checkUnsaved = false): Promise<void> {
 
         <!-- Add action button -->
         <button
-          class="btn-secondary w-full flex items-center justify-center gap-2"
+          class="btn-secondary flex items-center gap-1.5 text-xs"
           :disabled="actions.length >= actionOptions.length"
           @click="addAction"
         >

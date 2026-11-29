@@ -8,7 +8,7 @@ import RuleEditorModal from '../../rules/RuleEditorModal.vue';
 import RuleItem from './RuleItem.vue';
 import type { Condition } from '@/composables/rules/useRuleOptions';
 import type { SettingsData } from '@/types/settings';
-import { ButtonControl, SettingGroup, SettingItem } from '@/components/settings';
+import { ButtonControl, SettingGroup } from '@/components/settings';
 
 const store = useAppStore();
 const { t } = useI18n();
@@ -306,23 +306,15 @@ async function onDrop(targetRuleId: number, event: DragEvent) {
 <template>
   <div class="space-y-4 sm:space-y-6">
     <SettingGroup data-setting-id="modal.rule.rules" :icon="PhLightning" :title="t('modal.rule.rules')">
-      <!-- Header with description and add button -->
-      <SettingItem
-        :icon="PhLightning"
-        :title="t('modal.rule.rules')"
-        :description="t('modal.rule.rulesDesc')"
-        class="mb-2 sm:mb-3"
-      >
+      <template #actions>
         <ButtonControl
           data-setting-id="setting.rule.addRule"
           :label="t('setting.rule.addRule')"
           :icon="PhPlus"
           type="secondary"
+          class="text-xs"
           @click="addRule"
         />
-      </SettingItem>
-
-      <div class="flex flex-wrap gap-2 mb-4">
         <input
           ref="fileInput"
           type="file"
@@ -335,6 +327,7 @@ async function onDrop(targetRuleId: number, event: DragEvent) {
           :label="t('setting.rule.exportRules')"
           :icon="PhDownloadSimple"
           type="secondary"
+          class="text-xs"
           :disabled="rules.length === 0"
           @click="download"
         />
@@ -343,15 +336,15 @@ async function onDrop(targetRuleId: number, event: DragEvent) {
           :label="t('setting.rule.importRules')"
           :icon="PhUploadSimple"
           type="secondary"
+          class="text-xs"
           :disabled="importing"
           @click="fileInput?.click()"
         />
-      </div>
+      </template>
       <!-- Empty state -->
       <div v-if="rules.length === 0" class="empty-state">
-        <PhLightning :size="48" class="mx-auto mb-3 opacity-30" />
-        <p class="text-text-secondary text-sm sm:text-base">{{ t('setting.rule.noRules') }}</p>
-        <p class="text-text-secondary text-xs mt-1">{{ t('setting.rule.noRulesHint') }}</p>
+        <p class="text-sm text-text-secondary">{{ t('setting.rule.noRules') }}</p>
+        <p class="text-xs text-text-secondary">{{ t('setting.rule.noRulesHint') }}</p>
       </div>
 
       <!-- Rules List -->
@@ -395,12 +388,12 @@ async function onDrop(targetRuleId: number, event: DragEvent) {
 <style scoped>
 @reference "../../../../style.css";
 .empty-state {
-  @apply text-center py-8 sm:py-12;
+  @apply px-3 py-2;
 }
 
 /* Rules list container */
 .rules-list {
-  @apply space-y-2 sm:space-y-3;
+  @apply divide-y divide-border;
   position: relative;
 }
 

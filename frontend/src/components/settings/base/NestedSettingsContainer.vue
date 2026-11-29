@@ -1,8 +1,3 @@
-<script setup lang="ts">
-// Container component for nested settings with left border and spacing
-// This replaces the repetitive div: class="ml-2 sm:ml-4 mt-2 sm:mt-3 space-y-2 sm:space-y-3 border-l-2 border-border pl-2 sm:pl-4"
-</script>
-
 <template>
   <div class="nested-settings-container">
     <slot />
@@ -12,6 +7,29 @@
 <style scoped>
 @reference "../../../style.css";
 .nested-settings-container {
-  @apply ml-2 sm:ml-4 mt-2 sm:mt-3 space-y-2 sm:space-y-3 border-l-2 border-border pl-2 sm:pl-4;
+  --setting-child-inset: 3rem;
+  @apply min-w-0 border-t border-border bg-bg-secondary py-0.5;
+}
+
+.nested-settings-container > :deep(.nested-settings-container) {
+  @apply mx-3 bg-bg-primary;
+}
+
+.nested-settings-container :deep(.input-field) {
+  @apply bg-bg-primary;
+}
+
+.nested-settings-container > :deep(.setting-item) {
+  padding-inline-start: var(--setting-child-inset);
+}
+
+.nested-settings-container > :deep(.setting-item > .setting-item-copy > svg) {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .nested-settings-container {
+    --setting-child-inset: 2.5rem;
+  }
 }
 </style>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { nextTick, onMounted, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { PhFolderOpen } from '@phosphor-icons/vue';
 import { SettingItem } from '@/components/settings';
@@ -13,6 +13,16 @@ interface StorageStatus {
 const status = ref<StorageStatus | null>(null);
 const path = ref('');
 const busy = ref(false);
+const editing = ref(false);
+const destination = useTemplateRef<HTMLInputElement>('destination');
+const changeButton = useTemplateRef<HTMLButtonElement>('changeButton');
+
+async function setEditing(value: boolean) {
+  editing.value = value;
+  if (!value) path.value = '';
+  await nextTick();
+  (value ? destination.value : changeButton.value)?.focus();
+}
 async function request(url: string, options?: RequestInit) {
   const response = await fetch(url, options);
   if (!response.ok) {
@@ -66,6 +76,7 @@ async function save() {
       body: JSON.stringify({ path: path.value }),
     });
     path.value = '';
+    editing.value = false;
     window.showToast(t('setting.database.directoryScheduled'), 'success');
   } catch (error) {
     window.showToast(
@@ -98,13 +109,25 @@ async function cancel() {
     :icon="PhFolderOpen"
     :title="t('setting.database.dataDirectory')"
     :description="t('setting.database.directoryDescription')"
+    :class="{ 'directory-summary': !editing && !status.pending_directory && !status.last_error }"
     layout="column"
   >
-    <div class="space-y-3">
-      <p class="text-xs break-all">
-        <span class="text-text-secondary">{{ t('setting.database.directoryCurrent') }} </span
-        >{{ status.data_directory }}
-      </p>
+    <div class="space-y-1.5">
+      <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <p class="directory-current min-w-0 flex-1 text-xs break-all">
+          <span class="text-text-secondary">{{ t('setting.database.directoryCurrent') }} </span>
+          <span class="font-mono">{{ status.data_directory }}</span>
+        </p>
+        <button
+          v-if="status.managed && !editing && !status.pending_directory"
+          ref="changeButton"
+          type="button"
+          class="btn-secondary ml-auto text-xs"
+          @click="setEditing(true)"
+        >
+          {{ t('setting.database.directoryChange') }}
+        </button>
+      </div>
       <p v-if="!status.managed" class="text-xs text-text-secondary">
         {{ t('setting.database.directoryOverridden') }}
       </p>
@@ -112,38 +135,54 @@ async function cancel() {
         <p v-if="status.last_error" role="alert" class="text-xs text-red-500">
           {{ t('setting.database.directoryMigrationFailed') }} {{ status.last_error }}
         </p>
-        <div v-if="status.pending_directory" class="space-y-2">
-          <p class="text-xs break-all">
-            {{ t('setting.database.directoryPending') }} {{ status.pending_directory }}
-          </p>
-          <p class="text-xs text-text-secondary">
-            {{ t('setting.database.directoryScheduled') }}
-          </p>
-          <button type="button" class="btn-secondary" :disabled="busy" @click="cancel">
+        <div v-if="status.pending_directory" class="flex flex-wrap items-center justify-between gap-2">
+          <div class="min-w-0 text-xs" role="status">
+            <p class="break-all">{{ t('setting.database.directoryPending') }} {{ status.pending_directory }}</p>
+            <p class="text-text-secondary">{{ t('setting.database.directoryScheduled') }}</p>
+          </div>
+          <button type="button" class="btn-secondary ml-auto text-xs" :disabled="busy" @click="cancel">
             {{ t('setting.database.directoryCancel') }}
           </button>
         </div>
-        <div v-else class="flex flex-wrap gap-2">
+        <div v-else-if="editing" class="flex flex-wrap items-center gap-1.5">
           <input
             v-model="path"
-            class="flex-1 min-w-0 rounded border border-border bg-bg-tertiary p-2 text-sm"
+            ref="destination"
+            class="min-h-8 min-w-36 flex-1 rounded border border-border bg-bg-secondary px-2 text-sm"
             :disabled="busy"
             :aria-label="t('setting.database.directoryDestination')"
             :placeholder="t('setting.database.directoryDestination')"
           />
-          <button type="button" class="btn-secondary" :disabled="busy" @click="browse">
+          <button type="button" class="btn-secondary text-xs" :disabled="busy" @click="browse">
             {{ t('setting.database.directoryBrowse') }}
           </button>
           <button
             type="button"
-            class="rounded bg-accent px-3 py-2 text-white disabled:opacity-40"
+            class="min-h-8 cursor-pointer rounded bg-accent px-2.5 text-xs text-white disabled:opacity-40"
             :disabled="busy || !path.trim()"
             @click="save"
           >
             {{ t('setting.database.directoryChange') }}
+          </button>
+          <button type="button" class="btn-secondary text-xs" :disabled="busy" @click="setEditing(false)">
+            {{ t('common.cancel') }}
           </button>
         </div>
       </template>
     </div>
   </SettingItem>
 </template>
+
+<style scoped>
+@media (min-width: 760px) and (pointer: fine) {
+  .directory-summary {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .directory-summary .directory-current {
+    text-align: end;
+  }
+}
+</style>

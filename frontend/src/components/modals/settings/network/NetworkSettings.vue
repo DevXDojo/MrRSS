@@ -2,7 +2,7 @@
 import { ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { PhNetwork, PhArrowClockwise } from '@phosphor-icons/vue';
-import { SettingGroup, StatusBoxGroup, TipBox } from '@/components/settings';
+import { SettingGroup, StatusBoxGroup } from '@/components/settings';
 import '@/components/settings/styles.css';
 import type { NetworkInfo } from '@/types/settings';
 
@@ -102,14 +102,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <SettingGroup data-setting-id="setting.network.networkSettings" :icon="PhNetwork" :title="t('setting.network.networkSettings')">
-    <div class="text-xs sm:text-sm text-text-secondary mb-3 sm:mb-4">
-      {{ t('setting.network.networkSettingsDescription') }}
-    </div>
-
-    <TipBox type="tip" :title="t('setting.network.tunModeInfoTitle')">
-      {{ t('setting.network.tunModeInfo') }}
-    </TipBox>
+  <SettingGroup data-setting-id="setting.network.networkSettings" :icon="PhNetwork" :title="t('setting.network.networkSettings')" :description="t('setting.network.tunModeInfo')">
 
     <!-- Network Status Display -->
     <StatusBoxGroup data-setting-id="setting.network.reDetectNetwork"
@@ -144,7 +137,8 @@ onMounted(() => {
     <!-- Error Message -->
     <div
       v-if="errorMessage"
-      class="bg-red-500/10 border border-red-500/30 rounded-lg p-2 sm:p-3 text-xs sm:text-sm text-red-500 mt-3"
+      role="alert"
+      class="mx-3 mb-2 rounded bg-red-500/10 px-2 py-1 text-xs text-red-500"
     >
       {{ errorMessage }}
     </div>

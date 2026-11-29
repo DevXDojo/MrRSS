@@ -12,9 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Reorganize the Settings window with denser rows, more consistent controls, and clearer group actions. Narrow windows use a horizontal tab bar.
-- Move longer setting descriptions into on-demand help and keep previews visible next to their controls.
+- Open longer setting descriptions from the help icon by hovering, tapping, or focusing it with the keyboard. Previews stay visible next to their controls.
 - Show the current data directory alongside a Change button. Browse or enter a new location when needed, and review or cancel a pending move from the same section.
 - Group related controls for AI profiles, translation, feed management, shortcuts, and integrations so actions appear alongside the settings they affect.
+- Apply most numeric settings after you finish editing the field.
 
 ## [1.4.0-beta.1] - 2026-11-29
 

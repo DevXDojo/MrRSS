@@ -13,6 +13,7 @@ interface Props {
   icon?: Component;
   title: string;
   description?: string;
+  descriptionDisplay?: 'info' | 'inline';
   modelValue: string | number;
   options: Array<Option>;
   required?: boolean;
@@ -28,7 +29,8 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <SettingItem :icon="icon" :title="title" :description="description" :required="required">
+  <SettingItem :icon="icon" :title="title" :description="description" :description-display="descriptionDisplay" :required="required">
+    <template v-if="$slots.meta" #meta><slot name="meta" /></template>
     <SelectControl
       :model-value="modelValue"
       :options="options"

@@ -2,7 +2,38 @@
 
 /* Theme number - highlights numbers in settings */
 .theme-number {
-  @apply text-accent font-semibold;
+  @apply text-text-primary font-medium tabular-nums;
+}
+
+.setting-label-line {
+  @apply flex min-w-0 flex-wrap items-center gap-x-2;
+}
+
+.setting-row-meta {
+  @apply min-w-0 break-words text-xs text-text-secondary;
+}
+
+.setting-row-logo {
+  @apply mt-0.5 size-4 shrink-0 object-contain;
+}
+
+.setting-icon-action {
+  @apply inline-grid shrink-0 cursor-pointer place-items-center text-text-secondary transition-colors;
+  width: var(--ui-control-height);
+  height: var(--ui-control-height);
+  border-radius: var(--ui-radius-control);
+}
+
+.setting-icon-action:hover {
+  @apply bg-bg-tertiary text-text-primary;
+}
+
+.setting-icon-action-danger:hover {
+  @apply bg-red-500/10 text-red-600 dark:text-red-400;
+}
+
+.setting-icon-action:disabled {
+  @apply cursor-not-allowed opacity-50;
 }
 
 /* Secondary button style for settings */
@@ -14,32 +45,4 @@
 
 .btn-secondary:disabled {
   @apply opacity-50 cursor-not-allowed;
-}
-
-/* Sub setting item - nested settings with left border */
-.sub-setting-item {
-  @apply flex items-center sm:items-start justify-between gap-2 sm:gap-4 p-2 sm:p-2.5 bg-bg-tertiary;
-  border-radius: var(--ui-radius-surface);
-}
-
-/* Sub setting item with column layout (for textarea) */
-.sub-setting-item-col {
-  @apply flex flex-col items-stretch gap-2 sm:gap-3 p-2 sm:p-2.5 bg-bg-tertiary;
-  border-radius: var(--ui-radius-surface);
-}
-
-/* Setting item with column layout (for complex content like custom headers) */
-.setting-item-col {
-  @apply flex flex-col items-stretch gap-2 sm:gap-3 p-2 sm:p-3 bg-bg-secondary border border-border;
-  border-radius: var(--ui-radius-surface);
-}
-
-/* Status box group container */
-.status-box-group {
-  @apply flex flex-col sm:flex-row sm:items-stretch sm:justify-between gap-3 sm:gap-4 p-2 sm:p-3 bg-bg-secondary border border-border;
-  border-radius: var(--ui-radius-surface);
-}
-
-.status-box-group .status-box {
-  @apply w-full sm:min-w-[120px];
 }

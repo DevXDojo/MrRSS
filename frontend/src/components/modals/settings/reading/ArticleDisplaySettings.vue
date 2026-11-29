@@ -13,7 +13,7 @@ import {
   PhSquaresFour,
   PhTimer,
 } from '@phosphor-icons/vue';
-import { SettingGroup, SettingWithToggle, SettingWithSelect } from '@/components/settings';
+import { NestedSettingsContainer, SettingGroup, SettingWithToggle, SettingWithSelect, SubSettingItem, ToggleControl } from '@/components/settings';
 import '@/components/settings/styles.css';
 import type { SettingsData } from '@/types/settings';
 import {
@@ -63,7 +63,6 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
       data-setting-id="setting.reading.dateFormat"
       :icon="PhCalendarBlank"
       :title="t('setting.reading.dateFormat')"
-      :description="t('setting.reading.dateFormatDesc')"
       :model-value="settings.date_format"
       :options="[
         { value: 'locale', label: t('setting.reading.localeFormat') },
@@ -79,7 +78,6 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
       data-setting-id="setting.reading.timeFormat"
       :icon="PhClock"
       :title="t('setting.reading.timeFormat')"
-      :description="t('setting.reading.dateTimePreview', { value: datePreview })"
       :model-value="settings.time_format"
       :options="[
         { value: 'locale', label: t('setting.reading.localeFormat') },
@@ -88,7 +86,9 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
       ]"
       width="md"
       @update:model-value="updateSetting('time_format', $event)"
-    />
+    >
+      <template #meta>{{ t('setting.reading.dateTimePreview', { value: datePreview }) }}</template>
+    </SettingWithSelect>
     <SettingWithToggle
       data-setting-id="setting.reading.relativeTime"
       :icon="PhTimer"
@@ -101,7 +101,6 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
       data-setting-id="setting.reading.defaultViewMode"
       :icon="PhBrowser"
       :title="t('setting.reading.defaultViewMode')"
-      :description="t('setting.reading.defaultViewModeDesc')"
       :model-value="settings.default_view_mode"
       :options="[
         { value: 'original', label: t('article.action.viewModeOriginal') },
@@ -116,7 +115,6 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
       data-setting-id="setting.reading.showArticlePreviewImages"
       :icon="PhImage"
       :title="t('setting.reading.showArticlePreviewImages')"
-      :description="t('setting.reading.showArticlePreviewImagesDesc')"
       :model-value="settings.show_article_preview_images"
       @update:model-value="updateSetting('show_article_preview_images', $event)"
     />
@@ -125,7 +123,6 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
       data-setting-id="setting.reading.showFloatingToc"
       :icon="PhListNumbers"
       :title="t('setting.reading.showFloatingToc')"
-      :description="t('setting.reading.showFloatingTocDesc')"
       :model-value="settings.show_floating_toc"
       @update:model-value="updateSetting('show_floating_toc', $event)"
     />
@@ -134,7 +131,6 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
       data-setting-id="setting.reading.showUnreadCounts"
       :icon="PhEyeSlash"
       :title="t('setting.reading.showUnreadCounts')"
-      :description="t('setting.reading.showUnreadCountsDesc')"
       :model-value="settings.show_unread_counts"
       @update:model-value="updateSetting('show_unread_counts', $event)"
     />
@@ -143,7 +139,6 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
       data-setting-id="setting.typography.layoutMode"
       :icon="PhSquaresFour"
       :title="t('setting.typography.layoutMode')"
-      :description="t('setting.typography.layoutModeDesc')"
       :model-value="settings.layout_mode"
       :options="[
         { value: 'normal', label: t('setting.typography.layoutModeNormal') },
@@ -154,17 +149,20 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
       width="md"
       @update:model-value="updateSetting('layout_mode', $event)"
     />
-    <template v-if="settings.layout_mode === 'table'">
-      <SettingWithToggle
+    <NestedSettingsContainer v-if="settings.layout_mode === 'table'">
+      <SubSettingItem
         :data-setting-id="'tableColumn.' + column"
         v-for="column in articleTableColumns.filter((item) => item !== 'title')"
         :key="column"
-        :icon="PhListNumbers"
         :title="t('article.table.showColumn', { name: t(`article.table.${column}`) })"
-        :model-value="visibleTableColumns.includes(column)"
-        @update:model-value="toggleTableColumn(column, $event)"
-      />
-    </template>
+      >
+        <ToggleControl
+          :aria-label="t('article.table.showColumn', { name: t(`article.table.${column}`) })"
+          :model-value="visibleTableColumns.includes(column)"
+          @update:model-value="toggleTableColumn(column, $event)"
+        />
+      </SubSettingItem>
+    </NestedSettingsContainer>
   </SettingGroup>
 </template>
 

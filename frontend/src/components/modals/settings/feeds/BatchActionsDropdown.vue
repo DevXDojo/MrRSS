@@ -72,8 +72,8 @@ onUnmounted(() => {
 
 <template>
   <div ref="menuRef" class="relative">
-    <button class="batch-more-btn" :disabled="disabled" @click="toggleMenu">
-      <PhDotsThree :size="16" class="sm:w-5 sm:h-5" />
+    <button type="button" class="batch-more-btn" :aria-label="$t('setting.feed.batchActions')" :aria-expanded="showMenu" :disabled="disabled" @click="toggleMenu">
+      <PhDotsThree :size="16" aria-hidden="true" />
     </button>
 
     <!-- Dropdown Menu -->
@@ -127,7 +127,8 @@ onUnmounted(() => {
 <style scoped>
 @reference "../../../../style.css";
 .batch-more-btn {
-  @apply py-2.5 px-3 sm:py-3 sm:px-4 rounded-md flex items-center justify-center gap-1.5 sm:gap-2 font-medium transition-colors shrink-0 bg-bg-tertiary border border-border text-text-primary hover:bg-bg-secondary cursor-pointer;
+  @apply flex w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-bg-tertiary text-text-primary transition-colors hover:bg-bg-secondary;
+  min-height: var(--ui-control-height);
 }
 
 .batch-more-btn:disabled {

@@ -29,7 +29,7 @@ import ShortcutItem from './ShortcutItem.vue';
 import type { SettingsData } from '@/types/settings';
 import { shortcutSearchLabels } from '@/config/settingsSearch';
 import { useSettingsAutoSave } from '@/composables/core/useSettingsAutoSave';
-import { ButtonControl, SettingWithToggle, TipBox } from '@/components/settings';
+import { ButtonControl, SettingGroup, SettingWithToggle } from '@/components/settings';
 import { defaultShortcuts, type KeyboardShortcuts } from '@/composables/ui/shortcutBindings';
 
 const { t } = useI18n();
@@ -289,47 +289,27 @@ watch(
 </script>
 
 <template>
-  <div class="space-y-4 sm:space-y-6">
-    <div class="flex items-center justify-between mb-3">
-      <div class="flex items-center gap-2 sm:gap-3">
-        <PhKeyboard :size="20" class="text-text-secondary sm:w-6 sm:h-6" />
-        <div>
-          <h3 class="font-semibold text-sm sm:text-base">{{ t('setting.shortcut.shortcuts') }}</h3>
-          <p class="text-xs text-text-secondary hidden sm:block">
-            {{ t('setting.shortcut.shortcutsDesc') }}
-          </p>
-        </div>
-      </div>
-      <ButtonControl
-        data-setting-id="common.action.resetToDefault"
-        :label="t('common.action.resetToDefault')"
-        :icon="PhArrowCounterClockwise"
-        type="secondary"
-        @click="resetToDefaults"
+  <div class="space-y-3">
+    <SettingGroup :icon="PhKeyboard" :title="t('setting.shortcut.shortcuts')" :description="t('common.action.escToClear')">
+      <template #actions>
+        <ButtonControl
+          data-setting-id="common.action.resetToDefault"
+          :label="t('common.action.resetToDefault')"
+          :icon="PhArrowCounterClockwise"
+          type="secondary"
+          class="text-xs"
+          @click="resetToDefaults"
+        />
+      </template>
+      <SettingWithToggle
+        data-setting-id="setting.shortcut.shortcutsEnabled"
+        :title="t('setting.shortcut.shortcutsEnabled')"
+        :model-value="settings.shortcuts_enabled === true"
+        @update:model-value="updateSetting('shortcuts_enabled', $event)"
       />
-    </div>
-
-    <!-- Enable/Disable Shortcuts Toggle -->
-    <SettingWithToggle
-      data-setting-id="setting.shortcut.shortcutsEnabled"
-      :icon="PhKeyboard"
-      :title="t('setting.shortcut.shortcutsEnabled')"
-      :description="t('setting.shortcut.shortcutsEnabledDesc')"
-      :model-value="settings.shortcuts_enabled === true"
-      @update:model-value="updateSetting('shortcuts_enabled', $event)"
-    />
-
-    <!-- Tip moved to top with improved styling -->
-    <TipBox type="tip" :title="t('common.action.escToClear')" />
-
-    <div v-for="group in shortcutGroups" :key="group.label" class="setting-group">
-      <label
-        class="font-semibold mb-2 sm:mb-3 text-text-secondary uppercase text-xs tracking-wider flex items-center gap-2"
-      >
-        {{ group.label }}
-      </label>
-
-      <div class="space-y-2">
+    </SettingGroup>
+    <SettingGroup v-for="group in shortcutGroups" :key="group.label" :title="group.label">
+      <div class="divide-y divide-border">
         <ShortcutItem
           v-for="item in group.items"
           :key="item.key"
@@ -340,7 +320,7 @@ watch(
           @edit="startEditing(item.key)"
         />
       </div>
-    </div>
+    </SettingGroup>
   </div>
 </template>
 

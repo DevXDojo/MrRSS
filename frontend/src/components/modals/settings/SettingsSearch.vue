@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, useId, watch, type Component } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { PhArrowRight, PhMagnifyingGlass, PhX } from '@phosphor-icons/vue';
+import { SettingGroup } from '@/components/settings';
 import type { SettingsSearchResult } from '@/utils/settingsSearch';
 
 const props = defineProps<{
@@ -79,18 +80,12 @@ watch(
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-xl" :class="hasQuery ? 'pt-2 sm:pt-5' : 'settings-search-page'">
+  <div class="mx-auto w-full max-w-xl">
     <div class="settings-search-main">
-      <h4
-        class="mb-4 text-center text-2xl font-semibold tracking-tight text-text-primary sm:mb-6 sm:text-3xl"
-      >
-        {{ t('setting.search.title') }}
-      </h4>
-
       <div class="relative">
         <PhMagnifyingGlass
-          :size="21"
-          class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-text-secondary"
+          :size="17"
+          class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary"
         />
         <input
           ref="input"
@@ -105,7 +100,7 @@ watch(
           :aria-activedescendant="hasQuery && index >= 0 ? listId + '-' + index : undefined"
           :aria-label="t('setting.search.placeholder')"
           :placeholder="t('setting.search.promptPlaceholder')"
-          class="w-full rounded-xl border border-border bg-bg-primary py-3.5 pl-12 pr-10 text-base text-text-primary shadow-sm outline-none transition-[border-color,box-shadow] focus:border-accent focus:ring-2 focus:ring-accent/15"
+          class="min-h-[var(--ui-control-height)] w-full rounded-md border border-border bg-bg-primary py-1 pr-9 pl-9 text-sm text-text-primary outline-none transition-[border-color,box-shadow] focus:border-accent focus:ring-2 focus:ring-accent/15"
           @keydown="onKeydown"
         />
         <button
@@ -122,7 +117,7 @@ watch(
 
       <div
         v-if="hasQuery"
-        class="mt-3 rounded-xl border border-border bg-bg-primary"
+        class="mt-2 rounded-lg border border-border bg-bg-primary"
         :aria-busy="searching || undefined"
       >
         <ul
@@ -144,7 +139,7 @@ watch(
               type="button"
               tabindex="-1"
               :class="index === resultIndex ? 'bg-bg-tertiary' : 'hover:bg-bg-secondary'"
-              class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left transition-colors"
+              class="flex min-h-9 w-full items-center gap-2 rounded-md px-3 py-1 text-left transition-colors"
               @mousedown.prevent
               @click="select(result)"
             >
@@ -166,30 +161,28 @@ watch(
             </button>
           </li>
         </ul>
-        <p v-else role="status" class="m-0 px-3 py-5 text-center text-sm text-text-secondary">
+        <p v-else role="status" class="m-0 px-3 py-2 text-sm text-text-secondary">
           {{ t(searching ? 'setting.search.matchingIntent' : 'setting.search.noResults') }}
         </p>
 
         <button
           v-if="moreResults"
           type="button"
-          class="w-full border-t border-border px-3 py-2.5 text-sm font-medium text-accent hover:bg-bg-secondary"
+          class="w-full border-t border-border px-3 py-1.5 text-sm font-medium text-accent hover:bg-bg-secondary"
           @click="limit += 20"
         >
           {{ t('setting.search.showMore') }}
         </button>
       </div>
 
-      <div v-else class="mt-6 space-y-5 sm:mt-7">
-        <section v-for="group in suggestionGroups" :key="group.kind">
-          <h5 class="mb-2.5 px-0.5 text-sm font-medium text-text-secondary">{{ group.label }}</h5>
-          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div v-else class="mt-3 space-y-3">
+        <SettingGroup v-for="group in suggestionGroups" :key="group.kind" :title="group.label">
+          <div class="divide-y divide-border">
             <button
               v-for="suggestion in group.items"
               :key="suggestion.id"
               type="button"
-              class="group flex min-h-13 w-full cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-bg-secondary px-3 py-2 text-left text-sm text-text-primary transition-colors hover:border-accent/50 hover:bg-bg-tertiary focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/15"
-              :class="{ 'sm:col-span-2': group.items.length === 1 }"
+              class="group flex min-h-9 w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left text-sm text-text-primary transition-colors hover:bg-bg-secondary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
               @click="
                 emit(
                   'suggest',
@@ -199,9 +192,9 @@ watch(
               "
             >
               <span
-                class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent"
+                class="flex size-5 shrink-0 items-center justify-center text-text-secondary"
               >
-                <component :is="suggestion.icon" :size="17" aria-hidden="true" />
+                <component :is="suggestion.icon" :size="15" aria-hidden="true" />
               </span>
               <span class="min-w-0 flex-1 break-words leading-5">
                 <span class="block">{{ suggestion.title }}</span>
@@ -216,20 +209,8 @@ watch(
               />
             </button>
           </div>
-        </section>
+        </SettingGroup>
       </div>
     </div>
   </div>
 </template>
-
-<style scoped>
-.settings-search-page {
-  display: grid;
-  flex: 1;
-  grid-template-rows: minmax(1rem, 0.72fr) auto minmax(1rem, 1.28fr);
-}
-
-.settings-search-page > .settings-search-main {
-  grid-row: 2;
-}
-</style>

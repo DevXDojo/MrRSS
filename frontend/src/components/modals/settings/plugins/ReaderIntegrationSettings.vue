@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhLink, PhUser, PhKey, PhArrowClockwise, PhCloudCheck } from '@phosphor-icons/vue';
+import { PhArrowClockwise } from '@phosphor-icons/vue';
 import type { SettingsData } from '@/types/settings';
 import type { ReaderSyncStatus } from '@/types/models';
 import { useAppStore } from '@/stores/app';
-import { NestedSettingsContainer, SubSettingItem, InputControl } from '@/components/settings';
+import { NestedSettingsContainer, NumberControl, SettingItem, SubSettingItem, InputControl, ToggleControl } from '@/components/settings';
 import ReaderProviderIcon from '@/components/common/ReaderProviderIcon.vue';
 
 const props = defineProps<{ settings: SettingsData; provider: 'freshrss' | 'miniflux' }>();
@@ -106,48 +106,36 @@ onBeforeUnmount(() => {
 
 <template>
   <div>
-    <div
+    <SettingItem
       :data-setting-id="provider + 'Integration'"
-      class="flex items-center justify-between gap-3 rounded-lg border border-border bg-bg-secondary p-2 sm:items-start sm:gap-4 sm:p-3"
+      :title="t('setting.freshrss.integration', { name })"
     >
-      <div class="flex min-w-0 flex-1 items-start gap-2 sm:gap-3">
-        <ReaderProviderIcon :provider="provider" class="mt-0.5 h-5 w-5 shrink-0 sm:h-6 sm:w-6" />
-        <div>
-          <div class="text-sm font-medium sm:mb-1 sm:text-base">
-            {{ t('setting.freshrss.integration', { name }) }}
-          </div>
-          <div class="text-xs text-text-secondary">
-            {{ t('setting.freshrss.integrationDesc', { name }) }}
-          </div>
-        </div>
-      </div>
-      <input
-        type="checkbox"
-        class="toggle"
-        :checked="enabled"
+      <template #icon>
+        <ReaderProviderIcon :provider="provider" class="setting-row-logo" />
+      </template>
+      <ToggleControl
+        :model-value="enabled"
         :aria-label="t('setting.freshrss.integration', { name })"
         @change="toggle"
       />
-    </div>
+    </SettingItem>
     <NestedSettingsContainer v-if="enabled">
       <SubSettingItem
-        :icon="PhLink"
         :data-setting-id="provider + '.serverUrl'" :title="t('setting.freshrss.serverUrl')"
         :description="t('setting.freshrss.serverUrlDesc')"
+        layout="editor"
         required
       >
         <InputControl
           type="url"
           :model-value="settings[`${provider}_server_url`]"
           :placeholder="`https://${provider}.example.com`"
-          width="md"
+          width="w-full"
           @update:model-value="update('server_url', $event)"
         />
       </SubSettingItem>
       <SubSettingItem
-        :icon="PhUser"
         :data-setting-id="provider + '.username'" :title="t('setting.freshrss.username')"
-        :description="t('setting.freshrss.usernameDesc')"
         required
       >
         <InputControl
@@ -158,7 +146,6 @@ onBeforeUnmount(() => {
         />
       </SubSettingItem>
       <SubSettingItem
-        :icon="PhKey"
         :data-setting-id="provider + '.apiPassword'" :title="t('setting.freshrss.apiPassword')"
         :description="t('setting.freshrss.apiPasswordDesc')"
       >
@@ -170,13 +157,12 @@ onBeforeUnmount(() => {
           @update:model-value="update('api_password', $event)"
         />
       </SubSettingItem>
-      <SubSettingItem :icon="PhCloudCheck" :data-setting-id="provider + '.syncNow'" :title="t('setting.freshrss.syncNow')">
+      <SubSettingItem :data-setting-id="provider + '.syncNow'" :title="t('setting.freshrss.syncNow')" :description="t('setting.freshrss.syncNowDesc')">
+        <template #meta>
+          {{ t('setting.freshrss.lastSync') }}:
+          {{ lastSync ? new Date(lastSync).toLocaleString() : t('setting.freshrss.never') }}
+        </template>
         <template #extraInfo>
-          {{ t('setting.freshrss.syncNowDesc') }}
-          <div class="mt-1 text-xs text-text-secondary">
-            {{ t('setting.freshrss.lastSync') }}:
-            {{ lastSync ? new Date(lastSync).toLocaleString() : t('setting.freshrss.never') }}
-          </div>
           <div
             v-if="lastError && !syncing"
             class="mt-1 text-xs text-red-600 dark:text-red-400"
@@ -194,42 +180,24 @@ onBeforeUnmount(() => {
         :data-setting-id="provider + '.autoSyncInterval'" :title="t('setting.freshrss.autoSyncInterval')"
         :description="t('setting.freshrss.autoSyncIntervalDesc')"
       >
-        <InputControl
-          type="number"
+        <NumberControl
           :min="0"
           :max="525600"
           :model-value="settings[`${provider}_auto_sync_interval`]"
+          :suffix="t('common.time.minutes')"
+          update-on-input
           @update:model-value="
             update('auto_sync_interval', Math.min(525600, Math.max(0, Number($event) || 0)))
           "
         />
       </SubSettingItem>
       <SubSettingItem :data-setting-id="provider + '.syncOnStartup'" :title="t('setting.freshrss.syncOnStartup')">
-        <input
-          type="checkbox"
-          class="toggle"
-          :checked="settings[`${provider}_sync_on_startup`]"
+        <ToggleControl
+          :model-value="settings[`${provider}_sync_on_startup`]"
           :aria-label="t('setting.freshrss.syncOnStartup')"
-          @change="update('sync_on_startup', ($event.target as HTMLInputElement).checked)"
+          @update:model-value="update('sync_on_startup', $event)"
         />
       </SubSettingItem>
     </NestedSettingsContainer>
   </div>
 </template>
-
-<style scoped>
-@reference "../../../../style.css";
-.toggle {
-  @apply w-10 h-5 appearance-none bg-bg-tertiary rounded-full relative cursor-pointer border border-border transition-colors checked:bg-accent checked:border-accent shrink-0;
-}
-.toggle::after {
-  content: '';
-  @apply absolute top-0.5 left-0.5 w-3.5 h-3.5 bg-white rounded-full shadow-sm transition-transform;
-}
-.toggle:checked::after {
-  transform: translateX(20px);
-}
-.btn-secondary {
-  @apply bg-bg-tertiary border border-border text-text-primary px-3 sm:px-4 py-1.5 sm:py-2 rounded-md cursor-pointer flex items-center gap-1.5 sm:gap-2 font-medium hover:bg-bg-secondary transition-colors disabled:opacity-50 disabled:cursor-wait;
-}
-</style>
