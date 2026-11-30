@@ -5,6 +5,7 @@ import { ref, type Ref, onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { SettingsData } from '@/types/settings';
 import type { ThemePreference } from '@/stores/app';
+import { parseShortcutSettings } from '@/composables/ui/shortcutBindings';
 import { generateInitialSettings, parseSettingsData } from './useSettings.generated';
 
 const sharedSettings: Ref<SettingsData> = ref(generateInitialSettings());
@@ -51,19 +52,11 @@ export function useSettings() {
       setTheme(data.theme as ThemePreference);
     }
 
-    // Initialize shortcuts in store
-    if (data.shortcuts) {
-      try {
-        const parsed = JSON.parse(data.shortcuts);
-        window.dispatchEvent(
-          new CustomEvent('shortcuts-changed', {
-            detail: { shortcuts: parsed },
-          })
-        );
-      } catch (e) {
-        console.error('Error parsing shortcuts:', e);
-      }
-    }
+    window.dispatchEvent(
+      new CustomEvent('shortcuts-changed', {
+        detail: { shortcuts: parseShortcutSettings(data.shortcuts) },
+      })
+    );
   }
 
   /**

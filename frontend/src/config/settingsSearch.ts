@@ -67,13 +67,20 @@ export const shortcutSearchLabels = {
 } as const;
 
 const readerFields = {
-  serverUrl: 'server_url',
-  username: 'username',
-  apiPassword: 'api_password',
-  syncNow: null,
-  autoSyncInterval: 'auto_sync_interval',
-  syncOnStartup: 'sync_on_startup',
-} as const;
+  serverUrl: { setting: 'server_url', description: true, literals: ['server address'] },
+  username: { setting: 'username' },
+  apiPassword: {
+    setting: 'api_password',
+    description: true,
+    literals: ['API password', 'API 密码'],
+  },
+  syncNow: { description: true },
+  autoSyncInterval: { setting: 'auto_sync_interval', description: true },
+  syncOnStartup: { setting: 'sync_on_startup' },
+} as const satisfies Record<
+  string,
+  { setting?: string; description?: boolean; literals?: readonly string[] }
+>;
 
 const readerIntegrations: SettingsSearchEntry[] = (['freshrss', 'miniflux'] as const).flatMap(
   (provider) => {
@@ -84,14 +91,20 @@ const readerIntegrations: SettingsSearchEntry[] = (['freshrss', 'miniflux'] as c
         id,
         label: 'setting.freshrss.integration',
         params: { name },
+        literals: provider === 'freshrss' ? ['Fresh RSS'] : undefined,
         setting: `${provider}_enabled`,
       },
-      ...Object.entries(readerFields).map(([field, setting]) => ({
-        id: provider + '.' + field,
-        label: 'setting.freshrss.' + field,
-        parent: id,
-        setting: setting ? (`${provider}_${setting}` as const) : undefined,
-      })),
+      ...Object.entries(readerFields).map(([field, config]) => {
+        const label = 'setting.freshrss.' + field;
+        return {
+          id: provider + '.' + field,
+          label,
+          parent: id,
+          description: 'description' in config ? label + 'Desc' : undefined,
+          literals: 'literals' in config ? config.literals : undefined,
+          setting: 'setting' in config ? (`${provider}_${config.setting}` as const) : undefined,
+        };
+      }),
     ];
   }
 );

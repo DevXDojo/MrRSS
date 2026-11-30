@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 import type { Component } from 'vue';
+import { splitShortcutKeys } from '@/composables/ui/shortcutBindings';
 
 const { t } = useI18n();
 
@@ -31,7 +32,7 @@ function formatKey(key: string): string {
   if (!key) return t('setting.shortcut.notSet');
 
   // Convert key combinations to display format
-  const parts = key.split('+');
+  const parts = splitShortcutKeys(key);
   return parts
     .map((part: string) => {
       // Special key symbols

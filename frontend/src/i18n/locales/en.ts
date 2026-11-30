@@ -1010,6 +1010,7 @@ const en: TranslationMessages = {
       batchFeedActions: 'Batch feed actions',
       showMore: 'Show more results',
       targetHint: 'To find “{setting}”, check {path} and follow the controls shown there.',
+      targetControlHint: 'To access “{setting}”, start with “{control}”.',
     },
     about: {
       copyright: '© 2026 MrRSS. All rights reserved.',
@@ -1341,7 +1342,7 @@ const en: TranslationMessages = {
       days: 'days',
       maxArticleAge: 'Max Article Age',
       maxArticleAgeDesc: 'Delete articles older than this many days (except favorites)',
-      maxCacheSize: 'Max Cache Size',
+      maxCacheSize: 'Max Database Size',
       maxCacheSizeDesc: 'Maximum database size before cleanup',
       mediaCacheCleanup: 'Clean Media Cache',
       mediaCacheCleanupDesc: 'Remove old cached media files',
@@ -1349,7 +1350,7 @@ const en: TranslationMessages = {
       mediaCacheEnabledDesc: "Caches media locally to reduce loading failures caused by hotlink protection.",
       mediaCacheMaxAge: 'Max Cache Age',
       mediaCacheMaxAgeDesc: 'Delete cached media older than this many days',
-      mediaCacheMaxSize: 'Max Cache Size',
+      mediaCacheMaxSize: 'Max Media Cache Size',
       mediaCacheMaxSizeDesc: 'Maximum media cache size',
       clearArticleContentCacheConfirm:
         'Are you sure you want to clear all article content cache? This action cannot be undone.',

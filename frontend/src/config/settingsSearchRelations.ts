@@ -32,6 +32,14 @@ const failure =
 const translationSubject =
   /翻译|译文|译不出|翻不出|\b(?:translat(?:e|es|ed|ing|ion|or)|deepl|google translate|baidu translate)\b/u;
 const summarySubject = /摘要|总结|概括|\b(?:summar(?:y|ies|ize|izi?ng)|synopsis)\b/u;
+const readerProviders = {
+  freshrss: /\bfresh\s?rss\b/u,
+  miniflux: /\bminiflux\b/u,
+};
+const readerSyncFailure = new RegExp(
+  `${failure.source}|登不[上进]|无法登录|登录失败|\\b(?:cant|wont) (?:log|sign) in\\b`,
+  'u'
+);
 
 const translationProviderSettings: Readonly<Record<string, readonly string[]>> = {
   google: ['setting.content.googleTranslateEndpoint'],
@@ -146,8 +154,9 @@ const troubleshooting: readonly TroubleshootingIntent[] = [
       networkProxy(context),
     ],
   },
-  ...(['freshrss', 'miniflux'] as const).map((provider) => ({
-    feature: new RegExp('\\b' + provider + '\\b', 'u'),
+  ...Object.entries(readerProviders).map(([provider, feature]) => ({
+    feature,
+    symptom: readerSyncFailure,
     controls: (context?: SettingsSearchContext) => [
       target('plugins:' + provider + 'Integration'),
       target('plugins:' + provider + '.serverUrl'),
@@ -395,11 +404,8 @@ const workflows: readonly SettingWorkflow[] = [
       ];
     },
   },
-  ...(['freshrss', 'miniflux'] as const).map((provider) => ({
-    all: [
-      new RegExp('\\b' + provider + '\\b', 'u'),
-      /同步|接入|连接|绑定|\b(?:sync|connect|link|set up|configure|follow (?:\w+ ){0,3}(?:freshrss|miniflux))\b/u,
-    ],
+  ...Object.entries(readerProviders).map(([provider, feature]) => ({
+    all: [feature, /同步|接入|连接|绑定|\b(?:sync|connect|link|set up|configure|follow)\b/u],
     controls: () => [
       target('plugins:' + provider + 'Integration'),
       target('plugins:' + provider + '.serverUrl'),

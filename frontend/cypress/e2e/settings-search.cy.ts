@@ -51,7 +51,7 @@ describe('Settings search', () => {
       expect(introduction.y + introduction.height / 2).to.be.lessThan(panel.y + panel.height / 2);
     });
     cy.get(content).find('[role="combobox"]').type('porxy host{enter}');
-    cy.get(content).find('[role="status"]').should('contain.text', 'Proxy');
+    cy.get(content).find('[role="status"]').should('contain.text', 'start with “Enable Proxy”');
     cy.get(content)
       .find('[data-setting-id="setting.network.enableProxy"]')
       .should('have.attr', 'data-settings-search-match', 'true');
@@ -67,6 +67,78 @@ describe('Settings search', () => {
     cy.get(content).should('not.contain.text', 'Frequently used settings');
     cy.contains(content + ' button', 'Some feeds are unreachable').should('not.exist');
     cy.contains(content + ' button', 'Can I make the article text bigger?').should('be.visible');
+  });
+
+  it('opens the article font size from a query mixing Chinese and English', () => {
+    openSearch();
+    cy.get(content).find('[role="combobox"]').type('文章 font size');
+    cy.get(content).find('[role="option"]').first().should('contain.text', 'Content Font Size');
+    cy.get(content).find('[role="combobox"]').type('{enter}');
+    cy.get(content)
+      .find('[data-setting-id="setting.typography.contentFontSize"]')
+      .should('have.attr', 'data-settings-search-match', 'true')
+      .and('be.focused');
+  });
+
+  it('shows both subscription operations and jumps to the second with the keyboard', () => {
+    openSearch();
+    cy.get(content).find('[role="combobox"]').type('import and export subscriptions');
+    cy.get(content).find('[role="option"]').should('have.length', 2);
+    cy.get(content).find('[role="option"]').eq(0).should('contain.text', 'Import Feeds');
+    cy.get(content).find('[role="option"]').eq(1).should('contain.text', 'Export Feeds');
+    cy.get(content).find('[role="combobox"]').type('{downarrow}{downarrow}{enter}');
+    cy.get(content)
+      .find('[data-setting-id="modal.opml.export"]')
+      .should('have.attr', 'data-settings-search-match', 'true')
+      .and('be.focused');
+  });
+
+  it('returns to the same query and result with Ctrl+F and clears it with Escape', () => {
+    cy.get(content)
+      .find('[role="combobox"]')
+      .should('be.focused')
+      .type('import and export subscriptions');
+    cy.get(content).find('[role="combobox"]').type('{downarrow}{downarrow}{enter}');
+    cy.get(content)
+      .find('[data-setting-id="modal.opml.export"]')
+      .should('be.focused')
+      .trigger('keydown', { key: 'f', ctrlKey: true });
+    cy.get(content)
+      .find('[role="combobox"]')
+      .should('be.focused')
+      .and('have.value', 'import and export subscriptions');
+    cy.get(content)
+      .find('[role="option"][aria-selected="true"]')
+      .should('contain.text', 'Export Feeds');
+    cy.get(content).find('[role="combobox"]').type('{esc}').should('have.value', '');
+    cy.get(modal).should('be.visible');
+    cy.get(content).find('[role="combobox"]').type('{esc}');
+    cy.get(modal).should('not.exist');
+  });
+
+  it('finds a configured key combination and jumps to its shortcut row', () => {
+    cy.intercept('GET', '/api/settings', {
+      body: { language: 'en-US', shortcuts: '{"refreshFeeds":"Ctrl+Alt+k"}' },
+    }).as('configuredShortcuts');
+    cy.get(modal).find('button[aria-label="Close"]').first().click();
+    openSettings();
+    cy.wait('@configuredShortcuts');
+    cy.get(content).find('[role="combobox"]').type('Alt+Ctrl+K');
+    cy.get(content)
+      .find('[role="option"]')
+      .should('have.length', 1)
+      .find('kbd')
+      .should('have.text', 'Ctrl+Alt+k');
+    cy.get(content).find('[role="combobox"]').type('{enter}');
+    cy.get(content).find('[data-setting-id="shortcut.refreshFeeds"]').should('be.focused');
+  });
+
+  it('continues keyboard navigation at the first newly shown result', () => {
+    cy.get(content).find('[role="combobox"]').type('AI');
+    cy.get(content).find('[role="option"]').should('have.length', 20);
+    cy.contains(content + ' button', 'Show more results').click();
+    cy.get(content).find('[role="combobox"]').should('be.focused');
+    cy.get(content).find('[role="option"]').eq(20).should('have.attr', 'aria-selected', 'true');
   });
 
   it('suggests daily scenarios and direct shortcuts after recurring use', () => {

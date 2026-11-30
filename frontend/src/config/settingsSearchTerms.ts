@@ -49,6 +49,7 @@ export const settingsSearchTerms: Readonly<Record<string, readonly string[]>> = 
     '关闭程序到托盘',
     '最小化到系统托盘',
     'keep running after closing the window',
+    'run in background when closed',
     'minimize to system tray',
     'close button behavior',
   ],
@@ -77,7 +78,9 @@ export const settingsSearchTerms: Readonly<Record<string, readonly string[]>> = 
     'marquee',
   ],
   'setting.ticker.feed': ['跑马灯显示哪些订阅', 'choose ticker feeds', 'select ticker source'],
-  ticker_always_on_top: ['跑马灯窗口置顶', 'keep ticker above other windows'],
+  'setting.ticker.speed': ['弹幕速度', '跑马灯速度', '新闻滚动速度', 'ticker scroll speed'],
+  'setting.ticker.position': ['弹幕位置', '跑马灯位置', 'ticker position'],
+  ticker_always_on_top: ['跑马灯窗口置顶', '弹幕停在最上', 'keep ticker above other windows'],
   'setting.update.updateCheckEnabled': [
     '应用自动检查更新',
     '停止检查新版本',
@@ -139,7 +142,10 @@ export const settingsSearchTerms: Readonly<Record<string, readonly string[]>> = 
     'how long to keep articles',
   ],
   'setting.database.maxCacheSize': [
+    '最大缓存大小',
+    'max cache size',
     '数据库最大占用空间',
+    '数据库缓存上限',
     'database size limit',
     'article cache quota',
   ],
@@ -149,6 +155,16 @@ export const settingsSearchTerms: Readonly<Record<string, readonly string[]>> = 
     '离线媒体',
     'offline images',
     'cache images for offline reading',
+  ],
+  'setting.database.mediaCacheMaxSize': [
+    '最大缓存大小',
+    'max cache size',
+    '图片缓存大小',
+    '图片缓存上限',
+    '离线缓存图片大小',
+    '离线图片占用空间',
+    'image cache size',
+    'media cache limit',
   ],
   'setting.database.mediaCacheCleanup': [
     '清理图片缓存',
@@ -166,6 +182,10 @@ export const settingsSearchTerms: Readonly<Record<string, readonly string[]>> = 
   'setting.reading.timeFormat': [
     '24小时制',
     '12小时制',
+    '24h',
+    '12h',
+    '24hr',
+    '12hr',
     '上午下午',
     '24 hour clock',
     '12 hour clock',
@@ -187,6 +207,8 @@ export const settingsSearchTerms: Readonly<Record<string, readonly string[]>> = 
   'setting.reading.showArticlePreviewImages': [
     '文章列表不显示图片',
     '去掉缩略图',
+    '关闭缩略图',
+    '不要缩略图',
     '隐藏封面图',
     '文章缩略图',
     '列表预览图片',
@@ -205,6 +227,9 @@ export const settingsSearchTerms: Readonly<Record<string, readonly string[]>> = 
   ],
   'setting.reading.showUnreadCounts': [
     '隐藏未读数量',
+    '未读数字',
+    '未读徽标',
+    '侧栏数字',
     '侧栏红点',
     '未读徽标',
     'hide unread badge',
@@ -301,6 +326,7 @@ export const settingsSearchTerms: Readonly<Record<string, readonly string[]>> = 
     '放大阅读字体',
     '放大文章文字',
     '正文文字大小',
+    '正文大小',
     '看不清文章',
     'article text too small',
     'make article text bigger',
@@ -309,6 +335,7 @@ export const settingsSearchTerms: Readonly<Record<string, readonly string[]>> = 
   ],
   'setting.typography.contentLineHeight': [
     '行间距',
+    '行距',
     '段落挤在一起',
     'line spacing',
     'more space between lines',
@@ -338,6 +365,7 @@ export const settingsSearchTerms: Readonly<Record<string, readonly string[]>> = 
   ],
   'modal.opml.import': [
     '导入订阅列表',
+    '导入订阅数据',
     '导入OPML',
     '从别的阅读器迁移',
     '从文件恢复订阅',
@@ -348,6 +376,7 @@ export const settingsSearchTerms: Readonly<Record<string, readonly string[]>> = 
   ],
   'modal.opml.export': [
     '备份订阅列表',
+    '导出订阅数据',
     '导出OPML',
     '导出订阅源',
     '把所有订阅保存成文件',
@@ -433,7 +462,7 @@ export const settingsSearchTerms: Readonly<Record<string, readonly string[]>> = 
     'configure ollama',
   ],
   'setting.ai.aiApiKey': ['openai密钥', 'llm token', 'openai key', 'ai api token'],
-  'setting.ai.aiEndpoint': ['ai接口地址', 'openai base url', 'llm endpoint'],
+  'setting.ai.aiEndpoint': ['ai接口地址', 'openai base url', 'open ai api address', 'llm endpoint'],
   'setting.ai.aiSearchEnabled': [
     '语义搜索文章',
     '用ai找文章',
@@ -503,6 +532,8 @@ export const settingsSearchTerms: Readonly<Record<string, readonly string[]>> = 
   ],
   'setting.network.reDetectNetwork': ['测试网速', '测延迟', 'speed test', 'test network latency'],
   'setting.rsshub.enabled': ['自建rsshub', '配置rsshub', 'use a self hosted rsshub instance'],
+  'setting.rsshub.apiKey': ['rsshub token', 'rsshub 访问令牌', 'rsshub access key'],
+  'setting.rsshub.testConnection': ['检查 rsshub 是否连通', 'test rsshub connection'],
   'setting.plugins.obsidian.integration': [
     '保存到obsidian',
     '导出到黑曜石',

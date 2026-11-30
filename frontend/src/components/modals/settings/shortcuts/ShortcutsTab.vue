@@ -30,7 +30,11 @@ import type { SettingsData } from '@/types/settings';
 import { shortcutSearchLabels } from '@/config/settingsSearch';
 import { useSettingsAutoSave } from '@/composables/core/useSettingsAutoSave';
 import { ButtonControl, SettingGroup, SettingWithToggle } from '@/components/settings';
-import { defaultShortcuts, type KeyboardShortcuts } from '@/composables/ui/shortcutBindings';
+import {
+  defaultShortcuts,
+  parseShortcutSettings,
+  type KeyboardShortcuts,
+} from '@/composables/ui/shortcutBindings';
 
 const { t } = useI18n();
 
@@ -153,21 +157,7 @@ const shortcutGroups = computed<Array<{ label: string; items: ShortcutItemData[]
   },
 ]);
 
-// Load shortcuts from settings
 onMounted(() => {
-  if (props.settings.shortcuts) {
-    try {
-      const parsed =
-        typeof props.settings.shortcuts === 'string'
-          ? JSON.parse(props.settings.shortcuts)
-          : props.settings.shortcuts;
-      shortcuts.value = { ...defaultShortcuts, ...parsed };
-    } catch (e) {
-      console.error('Error parsing shortcuts:', e);
-      shortcuts.value = { ...defaultShortcuts };
-    }
-  }
-
   // Add global keyboard listener for recording
   window.addEventListener('keydown', handleKeyRecord, true);
 });
@@ -274,15 +264,8 @@ function resetToDefaults() {
 // Watch for settings changes from parent
 watch(
   () => props.settings.shortcuts,
-  (newVal) => {
-    if (newVal) {
-      try {
-        const parsed = typeof newVal === 'string' ? JSON.parse(newVal) : newVal;
-        shortcuts.value = { ...defaultShortcuts, ...parsed };
-      } catch (e) {
-        console.error('Error parsing shortcuts:', e);
-      }
-    }
+  (value) => {
+    shortcuts.value = parseShortcutSettings(value);
   },
   { immediate: true }
 );

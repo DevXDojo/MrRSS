@@ -22,13 +22,17 @@ const query = defineModel<string>({ required: true });
 const { t } = useI18n();
 const input = ref<HTMLInputElement>();
 const list = ref<HTMLElement>();
-const index = ref(-1);
-const limit = ref(20);
+const pageSize = 20;
+const activeId = ref<string>();
+const limit = ref(pageSize);
 const listId = useId();
 
 const hasQuery = computed(() => Boolean(query.value.trim()));
 const visibleResults = computed(() => props.results.slice(0, limit.value));
 const moreResults = computed(() => props.results.length > visibleResults.value.length);
+const activeIndex = computed(() =>
+  visibleResults.value.findIndex(({ id }) => id === activeId.value)
+);
 
 function focus() {
   input.value?.focus();
@@ -36,7 +40,7 @@ function focus() {
 defineExpose({ focus });
 
 function select(result: SettingsSearchResult) {
-  index.value = -1;
+  activeId.value = result.id;
   emit('select', result);
 }
 
@@ -45,37 +49,48 @@ function clear() {
   focus();
 }
 
-async function onKeydown(event: KeyboardEvent) {
+async function activate(index: number) {
+  activeId.value = visibleResults.value[index]?.id;
+  await nextTick();
+  list.value?.children[activeIndex.value]?.scrollIntoView({ block: 'nearest' });
+}
+
+function showMore() {
+  const firstNewIndex = visibleResults.value.length;
+  limit.value += pageSize;
+  input.value?.focus({ preventScroll: true });
+  void activate(firstNewIndex);
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.isComposing) return;
+  if (event.key === 'Escape' && query.value) {
+    event.preventDefault();
+    clear();
+    return;
+  }
   const count = visibleResults.value.length;
-  if (event.isComposing || !hasQuery.value || !count) return;
+  if (!hasQuery.value || !count) return;
 
   if (event.key === 'Enter') {
     event.preventDefault();
-    const result = visibleResults.value[Math.max(0, index.value)];
+    const result = visibleResults.value[Math.max(0, activeIndex.value)];
     if (result) select(result);
     return;
   }
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
   event.preventDefault();
   if (event.key === 'ArrowDown') {
-    index.value = (index.value + 1) % count;
+    void activate((activeIndex.value + 1) % count);
   } else {
-    index.value = index.value <= 0 ? count - 1 : index.value - 1;
+    void activate(activeIndex.value <= 0 ? count - 1 : activeIndex.value - 1);
   }
-  await nextTick();
-  list.value?.children[index.value]?.scrollIntoView({ block: 'nearest' });
 }
 
 watch(query, () => {
-  limit.value = 20;
-  index.value = -1;
+  limit.value = pageSize;
+  activeId.value = undefined;
 });
-watch(
-  () => props.results,
-  () => {
-    index.value = -1;
-  }
-);
 </script>
 
 <template>
@@ -98,7 +113,9 @@ watch(
           aria-autocomplete="list"
           :aria-expanded="hasQuery && visibleResults.length > 0"
           :aria-controls="hasQuery && visibleResults.length ? listId : undefined"
-          :aria-activedescendant="hasQuery && index >= 0 ? listId + '-' + index : undefined"
+          :aria-activedescendant="
+            hasQuery && activeIndex >= 0 ? listId + '-' + activeIndex : undefined
+          "
           :aria-label="t('setting.search.placeholder')"
           :placeholder="t('setting.search.promptPlaceholder')"
           class="min-h-12 w-full rounded-xl border border-border bg-bg-primary py-2 pe-10 ps-10 text-sm text-text-primary outline-none transition-[border-color,box-shadow] focus:border-accent focus:ring-2 focus:ring-accent/20"
@@ -124,6 +141,7 @@ watch(
         ref="list"
         class="m-0 list-none border-t border-border p-0"
         role="listbox"
+        :aria-label="t('setting.search.title')"
       >
         <li
           v-for="(result, resultIndex) in visibleResults"
@@ -131,13 +149,13 @@ watch(
           :key="result.id"
           class="border-b border-border"
           role="option"
-          :aria-selected="index === resultIndex"
-          @mouseenter="index = resultIndex"
+          :aria-selected="activeIndex === resultIndex"
+          @mouseenter="activeId = result.id"
         >
           <button
             type="button"
             tabindex="-1"
-            :class="{ 'search-result-active': index === resultIndex }"
+            :class="{ 'search-result-active': activeIndex === resultIndex }"
             class="search-row"
             @mousedown.prevent
             @click="select(result)"
@@ -156,6 +174,11 @@ watch(
                 {{ t(result.hintKey) }}
               </span>
             </span>
+            <kbd
+              v-if="result.shortcut"
+              class="max-w-32 break-all rounded border border-border bg-bg-secondary px-1.5 py-0.5 text-xs text-text-secondary"
+              >{{ result.shortcut }}</kbd
+            >
             <PhArrowRight :size="15" class="shrink-0 text-text-secondary" />
           </button>
         </li>
@@ -168,7 +191,7 @@ watch(
         v-if="moreResults"
         type="button"
         class="min-h-9 cursor-pointer py-1.5 text-sm font-medium text-accent hover:underline"
-        @click="limit += 20"
+        @click="showMore"
       >
         {{ t('setting.search.showMore') }}
       </button>

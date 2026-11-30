@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createI18n } from 'vue-i18n';
 import en from '@/i18n/locales/en';
 import zh from '@/i18n/locales/zh';
+import { parseShortcutSettings } from '@/composables/ui/shortcutBindings';
 import {
   buildSettingsSearchIndex,
   buildSettingsSimilarityRequest,
@@ -84,10 +85,9 @@ describe('settings search catalog', () => {
       for (const result of source)
         labels.set(result.label, [...(labels.get(result.label) ?? []), result.id]);
       for (const [label, ids] of labels) {
-        expect(
-          findSettings(desktopIndex, label).map(({ id }) => id),
-          label
-        ).toEqual(expect.arrayContaining(ids));
+        const results = findSettings(desktopIndex, label).map(({ id }) => id);
+        expect(results, label).toEqual(expect.arrayContaining(ids));
+        if (ids.length === 1) expect(results[0], label).toBe(ids[0]);
       }
     }
   });
@@ -118,6 +118,42 @@ describe('settings search catalog', () => {
   });
 });
 
+describe('searching by keyboard shortcut', () => {
+  it.each([
+    ['Shift+R', 'refreshFeeds', 'Shift+r'],
+    ['shift r', 'refreshFeeds', 'Shift+r'],
+    ['/', 'focusSearch', '/'],
+    ['1', 'goToAllArticles', '1'],
+    ['↵', 'openArticle', 'Enter'],
+  ])('finds the current binding for %s', (query, action, shortcut) => {
+    expect(findSettings(desktopIndex, query)).toMatchObject([
+      { id: 'shortcuts:shortcut.' + action, shortcut },
+    ]);
+  });
+
+  it('uses saved bindings, including cleared shortcuts, and accepts common modifier spellings', () => {
+    const shortcuts = parseShortcutSettings(
+      '{"refreshFeeds":"Ctrl+Shift+k","focusSearch":"","toggleFavoriteStatus":"Meta++","nextArticle":42}'
+    );
+    const index = buildSettingsSearchIndex(settingsTabLabels, translate, true, shortcuts);
+
+    expect(findSettings(index, '⇧⌃K')[0]?.id).toBe('shortcuts:shortcut.refreshFeeds');
+    expect(findSettings(index, 'Shift + Control + K')[0]?.id).toBe(
+      'shortcuts:shortcut.refreshFeeds'
+    );
+    expect(findSettings(index, 'Cmd++')[0]?.id).toBe('shortcuts:shortcut.toggleFavoriteStatus');
+    expect(findSettings(index, 'j')[0]?.id).toBe('shortcuts:shortcut.nextArticle');
+    expect(findSettings(index, '/')).toEqual([]);
+    expect(findSettings(index, 'shift+r')).toEqual([]);
+    expect(parseShortcutSettings('{broken').refreshFeeds).toBe('Shift+r');
+  });
+
+  it('respects desktop-only bindings on the server', () => {
+    const index = buildSettingsSearchIndex(settingsTabLabels, translate, false);
+    expect(findSettings(index, 'Shift+T')).toEqual([]);
+  });
+});
+
 describe('settings intent ranking', () => {
   it.each([
     ['怎么切换到深色模式？', 'general:setting.general.theme'],
@@ -143,6 +179,50 @@ describe('settings intent ranking', () => {
   ])('interprets %s', (query, id) => {
     expect(findSettings(desktopIndex, query)[0]?.id).toBe(id);
   });
+
+  it.each([
+    ['Fresh RSS 地址', 'plugins:freshrss.serverUrl'],
+    ['fresh rss server address', 'plugins:freshrss.serverUrl'],
+    ['RSSHub token', 'plugins:setting.rsshub.apiKey'],
+    ['离线缓存图片大小', 'general:setting.database.mediaCacheMaxSize'],
+    ['24h', 'reading:setting.reading.timeFormat'],
+    ['侧栏不想看未读数字', 'reading:setting.reading.showUnreadCounts'],
+    ['关闭自动更新软件', 'general:setting.update.updateCheckEnabled'],
+    [
+      'Stop the app from automatically checking for new versions',
+      'general:setting.update.updateCheckEnabled',
+    ],
+  ])('prioritizes qualified setting names and common shorthand in %s', (query, id) => {
+    expect(findSettings(desktopIndex, query)[0]?.id).toBe(id);
+  });
+
+  it.each([
+    ['prxoy prt', 'network:setting.network.proxyPort'],
+    ['代理端囗', 'network:setting.network.proxyPort'],
+    ['AI 翻译 model', 'content:translationProfile'],
+    ['AI 摘要模型', 'content:summaryProfile'],
+    ['日文翻成中文', 'content:setting.content.targetLanguage'],
+    ['Open AI API address', 'ai:setting.ai.aiEndpoint'],
+    ['弹幕速度', 'general:setting.ticker.speed'],
+    ['跑马灯位置', 'general:setting.ticker.position'],
+    ['电脑开机之后在后台自动打开', 'general:setting.general.startupMinimized'],
+    ['检查 RSSHub 是否连通', 'plugins:setting.rsshub.testConnection'],
+  ])('recognizes abbreviated, colloquial, or mistyped queries for %s', (query, id) => {
+    expect(findSettings(desktopIndex, query)[0]?.id).toBe(id);
+  });
+
+  it.each([
+    ['文章 font size', 'reading:setting.typography.contentFontSize'],
+    ['正文 font family', 'reading:setting.typography.contentFontFamily'],
+    ['Miniflux API 密码', 'plugins:miniflux.apiPassword'],
+  ])('drops partial matches that ignore part of the mixed-language query %s', (query, id) => {
+    expect(findSettings(desktopIndex, query).map((result) => result.id)).toEqual([id]);
+  });
+
+  it.each(['文章 font rocket', '备份设置文件', 'Fresh RSS moon landing'])(
+    'does not infer a setting from an isolated familiar word in %s',
+    (query) => expect(findSettings(desktopIndex, query)).toEqual([])
+  );
 
   it.each([
     ['睡前刷资讯页面白得刺眼', 'general:setting.general.theme'],
@@ -255,7 +335,110 @@ describe('settings intent ranking', () => {
         .slice(0, 2)
         .map(({ id }) => id)
     ).toEqual(['feeds:modal.opml.import', 'general:setting.general.theme']);
+    expect(
+      findSettings(desktopIndex, '关掉缩略图。订阅多久更新？')
+        .slice(0, 2)
+        .map(({ id }) => id)
+    ).toEqual([
+      'reading:setting.reading.showArticlePreviewImages',
+      'general:setting.update.autoUpdateInterval',
+    ]);
   });
+
+  it.each([
+    ['导入和导出订阅', ['feeds:modal.opml.import', 'feeds:modal.opml.export']],
+    ['import and export subscriptions', ['feeds:modal.opml.import', 'feeds:modal.opml.export']],
+    ['OPML 导出和导入', ['feeds:modal.opml.export', 'feeds:modal.opml.import']],
+    ['导入或导出规则', ['rules:setting.rule.importRules', 'rules:setting.rule.exportRules']],
+    ['Miniflux 用户名和密码', ['plugins:miniflux.username', 'plugins:miniflux.apiPassword']],
+    [
+      'proxy host or port',
+      ['network:setting.network.proxyHost', 'network:setting.network.proxyPort'],
+    ],
+    [
+      'API key and endpoint DeepL',
+      ['content:setting.content.deeplApiKey', 'content:setting.content.deeplEndpoint'],
+    ],
+  ])('uses the shared subject for coordinated settings in %s', (query, ids) => {
+    expect(findSettings(desktopIndex, query).map(({ id }) => id)).toEqual(ids);
+  });
+
+  it.each([
+    [
+      '关闭翻译和摘要',
+      ['content:setting.content.enableTranslation', 'content:setting.content.enableSummary'],
+    ],
+    [
+      'enable summary and translation',
+      ['content:setting.content.enableSummary', 'content:setting.content.enableTranslation'],
+    ],
+    [
+      '启用翻译、摘要和 AI 搜索',
+      [
+        'content:setting.content.enableTranslation',
+        'content:setting.content.enableSummary',
+        'ai:setting.ai.aiSearchEnabled',
+      ],
+    ],
+    [
+      '正文大小和行距',
+      [
+        'reading:setting.typography.contentFontSize',
+        'reading:setting.typography.contentLineHeight',
+      ],
+    ],
+    [
+      '导入和导出订阅。主题色。',
+      ['feeds:modal.opml.import', 'feeds:modal.opml.export', 'general:setting.general.themeColor'],
+    ],
+    ['在哪里导入或导出订阅数据', ['feeds:modal.opml.import', 'feeds:modal.opml.export']],
+  ])('keeps the named controls and omits unrelated partial results in %s', (query, ids) => {
+    expect(findSettings(desktopIndex, query).map(({ id }) => id)).toEqual(ids);
+  });
+
+  it.each([
+    ['导入订阅和导出规则', ['feeds:modal.opml.import', 'rules:setting.rule.exportRules']],
+    [
+      '导入和导出订阅，然后切到深色模式',
+      ['feeds:modal.opml.import', 'feeds:modal.opml.export', 'general:setting.general.theme'],
+    ],
+    [
+      'dark mode. proxy port.',
+      ['general:setting.general.theme', 'network:setting.network.proxyPort'],
+    ],
+  ])('keeps independently qualified settings in %s', (query, ids) => {
+    expect(
+      findSettings(desktopIndex, query)
+        .slice(0, ids.length)
+        .map(({ id }) => id)
+    ).toEqual(ids);
+  });
+
+  it('does not take a standalone action from a query about an unsupported subject', () => {
+    expect(findSettings(desktopIndex, 'import and export photos')).toEqual([]);
+    expect(findSettings(desktopIndex, '导入和导出木星文件')).toEqual([]);
+  });
+
+  it.each([
+    ['最多给图片缓存多少磁盘空间', 'general:setting.database.mediaCacheMaxSize'],
+    ['set a cap on image cache storage', 'general:setting.database.mediaCacheMaxSize'],
+    ['给数据库缓存设置大小限制', 'general:setting.database.maxCacheSize'],
+    ['文章缓存上限', 'general:setting.database.maxCacheSize'],
+    ['清理图片缓存', 'general:setting.database.mediaCacheCleanup'],
+  ])('distinguishes cache capacity and cleanup controls in %s', (query, id) => {
+    expect(findSettings(desktopIndex, query)[0]?.id).toBe(id);
+  });
+
+  it.each(['最大缓存大小', 'max cache size'])(
+    'keeps both distinct controls findable by %s',
+    (query) => {
+      expect(
+        findSettings(desktopIndex, query)
+          .slice(0, 2)
+          .map(({ label }) => label)
+      ).toEqual(['Max Database Size', 'Max Media Cache Size']);
+    }
+  );
 
   it('keeps the exact match ahead of unrelated popular entries and rejects noise', () => {
     expect(
@@ -335,6 +518,27 @@ describe('settings related to a reported translation failure', () => {
       search('翻译正常，但是 RSS 刷新失败').some(({ tab }) => tab === 'content' || tab === 'ai')
     ).toBe(false);
   });
+
+  it('keeps the troubleshooting hint when a second clause names the same control', () => {
+    expect(search('Translation failed. Proxy Host.').slice(0, 2)).toMatchObject([
+      {
+        id: 'content:setting.content.translationProvider',
+        hintKey: 'setting.search.translationServiceHint',
+      },
+      { id: 'network:setting.network.proxyHost', hintKey: 'setting.search.connectionProxyHint' },
+    ]);
+  });
+
+  it('shows an unrelated preference named after a troubleshooting request', () => {
+    expect(
+      search('Translation failed but I want to hide thumbnails')
+        .slice(0, 2)
+        .map(({ id }) => id)
+    ).toEqual([
+      'content:setting.content.translationProvider',
+      'reading:setting.reading.showArticlePreviewImages',
+    ]);
+  });
 });
 
 describe('functionally related troubleshooting settings', () => {
@@ -379,6 +583,8 @@ describe('functionally related troubleshooting settings', () => {
         'network:setting.network.enableProxy',
       ],
     ],
+    ['Fresh RSS 同步失败', ['plugins:freshrssIntegration', 'plugins:freshrss.serverUrl']],
+    ['Miniflux 登不上', ['plugins:minifluxIntegration', 'plugins:miniflux.apiPassword']],
     [
       'The keyboard shortcuts stopped working',
       ['shortcuts:setting.shortcut.shortcutsEnabled', 'shortcuts:common.action.resetToDefault'],

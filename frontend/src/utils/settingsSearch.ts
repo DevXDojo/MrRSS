@@ -1,6 +1,15 @@
 /// <reference lib="es2022.intl" />
 
-import { settingsSearchCatalog, type SettingsSearchEntry } from '@/config/settingsSearch';
+import {
+  settingsSearchCatalog,
+  shortcutSearchLabels,
+  type SettingsSearchEntry,
+} from '@/config/settingsSearch';
+import {
+  defaultShortcuts,
+  normalizeShortcut,
+  type KeyboardShortcuts,
+} from '@/composables/ui/shortcutBindings';
 import { settingsSearchIntents } from '@/config/settingsSearchIntents';
 import {
   findRelatedSettings,
@@ -12,6 +21,16 @@ import { settingsSearchTerms } from '@/config/settingsSearchTerms';
 import type { TabName } from '@/types/settings';
 
 const languages = ['en-US', 'zh-CN'] as const;
+const exactNameScore = 170;
+const clauseMatchScore = 108;
+const sentenceSeparators = /[;；。!?！？\n]+|\.(?=\s|$)|\bbut\b|但是|不过|但(?=我|还|也|想)/iu;
+const conjunctions =
+  /[,、，]+|\b(?:and|or|also)\b|以及|并且|另外|同时|然后|和|或者|或(?!许)|[再并](?=把|切|调|开|关|导入|导出|设置)/iu;
+const toggleCommand =
+  /^(?:启用|开启|打开|停用|禁用|关闭|关掉|(?:enable|disable|turn on|turn off)\b)\s*/u;
+const locationPrompt =
+  /^(?:(?:我)?(?:在?(?:哪里|哪儿)|怎么(?:才能)?找到)|where (?:can|do) i(?: find)?\b)\s*/u;
+const shortcutActions = new Set<string>(Object.keys(shortcutSearchLabels));
 type Translate = (key: string, locale?: string, params?: Record<string, string>) => string;
 
 const segmenter =
@@ -24,7 +43,7 @@ const fillers = new Set(
   )
 );
 const chineseFillers =
-  /(?:请问|我想要?|我要|我希望|我不想|能不能|可不可以|有没有办法|怎么办|怎么(?:才能|设置|修改|更改)?|如何(?:设置|修改|更改)?|哪里(?:可以)?|在哪(?:儿|里)?|切(?:换)?[到成]|帮我|请帮|可以|一下|能否|什么地方|的|了|吗|呢)/g;
+  /(?:请问|我想要?|我要|我希望|我不想|能不能|可不可以|有没有办法|怎么办|怎么(?:才能|设置|修改|更改)?|如何(?:设置|修改|更改)?|哪里(?:可以)?|在哪(?:儿|里)?|切(?:换)?[到成]|帮我|请帮|可以|一下|能否|什么地方|找到|的操作$|的|了|吗|呢)/g;
 const chineseStopwords = new Set([
   '我',
   '把',
@@ -51,6 +70,12 @@ function normalize(value: string) {
     .trim();
 }
 
+function normalizePhrase(text: string) {
+  return text
+    .replace(/(?<=\p{Script=Han}) (?=\p{Script=Han})/gu, '')
+    .replace(/(?<=\p{Script=Han})(?=[a-z0-9])|(?<=[a-z0-9])(?=\p{Script=Han})/gu, ' ');
+}
+
 function keywordTokens(text: string): string[] {
   const parts = text.replace(chineseFillers, ' ').match(/\p{Script=Han}+|[a-z0-9]+/gu) ?? [];
   return [
@@ -72,6 +97,7 @@ function keywordTokens(text: string): string[] {
 
 interface SearchText {
   text: string;
+  phrase: string;
   tokens: Set<string>;
   compact: string;
 }
@@ -80,6 +106,7 @@ function searchText(value: string): SearchText {
   const text = normalize(value);
   return {
     text,
+    phrase: normalizePhrase(text),
     tokens: new Set(keywordTokens(text)),
     compact: text.replace(/\s/g, ''),
   };
@@ -96,6 +123,7 @@ export interface SettingsSearchResult {
   fallback: string[];
   label: string;
   path: string;
+  shortcut?: string;
   hintKey?: string;
   entry: SettingsSearchEntry;
 }
@@ -103,12 +131,35 @@ export interface SettingsSearchResult {
 interface IndexedSetting extends SettingsSearchResult {
   fields: SearchField[];
   context: SearchText[];
+  shortcutKey?: string;
+}
+
+interface RankedSetting {
+  result: SettingsSearchResult;
+  score: number;
+  complete?: boolean;
+}
+
+function controlScope({ tab, entry }: SettingsSearchResult) {
+  return entry.parent ? [tab, entry.parent, entry.option].join(':') : undefined;
+}
+
+function clearClauseScope(matches: readonly RankedSetting[]) {
+  const [best] = matches;
+  if (!best?.complete) return undefined;
+  const scope = controlScope(best.result);
+  const competingMatch = matches.some(
+    ({ result, score, complete }) =>
+      complete && score >= best.score - 12 && controlScope(result) !== scope
+  );
+  return competingMatch ? undefined : scope;
 }
 
 export function buildSettingsSearchIndex(
   tabLabels: Record<TabName, string>,
   translate: Translate,
-  desktop: boolean
+  desktop: boolean,
+  shortcuts: Readonly<KeyboardShortcuts> = defaultShortcuts
 ): IndexedSetting[] {
   const index: IndexedSetting[] = [];
 
@@ -158,6 +209,10 @@ export function buildSettingsSearchIndex(
       const settingKeys =
         typeof entry.setting === 'string' ? [entry.setting] : (entry.setting ?? []);
       const terms = settingsSearchTerms[id] ?? [];
+      const action = id.startsWith('shortcut.') ? id.slice('shortcut.'.length) : '';
+      const shortcut = shortcutActions.has(action)
+        ? shortcuts[action as keyof typeof shortcutSearchLabels]
+        : undefined;
 
       index.push({
         id: tab + ':' + id,
@@ -166,6 +221,8 @@ export function buildSettingsSearchIndex(
         fallback: parents.filter((item) => !item.indirect).map((item) => item.id ?? item.label),
         label: title(entry),
         path: path().join(' › '),
+        shortcut: shortcut || undefined,
+        shortcutKey: shortcut ? normalizeShortcut(shortcut) : undefined,
         entry,
         fields: [
           ...languages.map((language) => field(title(entry, language), 100)),
@@ -179,7 +236,10 @@ export function buildSettingsSearchIndex(
             ? localized(entry.description).map((value) => field(value, 56))
             : []),
         ],
-        context: languages.flatMap((language) => path(language).map(searchText)),
+        context: [
+          ...languages.flatMap((language) => path(language).map(searchText)),
+          ...parents.flatMap((item) => (item.literals ?? []).map(searchText)),
+        ],
       });
     }
   }
@@ -187,8 +247,8 @@ export function buildSettingsSearchIndex(
   return index;
 }
 
-function nearWord(first: string, second: string): boolean {
-  if (first.length < 4 || second.length < 4 || Math.abs(first.length - second.length) > 1)
+function nearWord(first: string, second: string, minLength = 4): boolean {
+  if (first.length < minLength || second.length < 4 || Math.abs(first.length - second.length) > 1)
     return false;
   const mismatch = Array.from(first).findIndex((letter, index) => letter !== second[index]);
   if (mismatch < 0) return second.length === first.length + 1;
@@ -210,24 +270,58 @@ function includesToken(text: SearchText, token: string): boolean {
   return text.tokens.has(token) || (han.test(token) && text.compact.includes(token));
 }
 
-function rank(query: SearchText, candidate: IndexedSetting): number {
-  const tokens = [...query.tokens];
-  const chineseQuery = han.test(query.text);
+function boundedPhrase(phrase: string): string {
+  return (/^[a-z0-9]/u.test(phrase) ? ' ' : '') + phrase + (/[a-z0-9]$/u.test(phrase) ? ' ' : '');
+}
+
+// A short query can name a control in one language and qualify it in another,
+// or combine a control name with a description, option, or breadcrumb.
+function combinedKeywordRank(
+  tokens: readonly string[],
+  candidate: IndexedSetting,
+  contextMatches: ReadonlySet<string>
+): number {
+  if (tokens.length < 2 || tokens.length > 5) return 0;
+
+  let hasLabelMatch = false;
+  let quality = 0;
+  for (const token of tokens) {
+    const field = candidate.fields.find((item) => includesToken(item, token));
+    if (field && field.weight >= 78) {
+      hasLabelMatch ||= field.weight === 100;
+      quality += field.weight;
+    } else if (contextMatches.has(token)) {
+      quality += 68;
+    } else if (field) {
+      quality += field.weight;
+    } else {
+      return 0;
+    }
+  }
+  if (!hasLabelMatch) return 0;
+
+  // Keep whole phrases ahead of tokens collected across fields.
+  return 80 + Math.round((quality / tokens.length) * 0.6);
+}
+
+function rank(query: SearchText, tokens: readonly string[], candidate: IndexedSetting) {
+  const phrase = boundedPhrase(query.phrase);
   const fuzzyChineseQuery = hanPhrase.test(query.compact);
-  let best = 0;
+  const contextMatches = new Set(
+    tokens.filter((token) => candidate.context.some((item) => includesToken(item, token)))
+  );
+  let best = combinedKeywordRank(tokens, candidate, contextMatches);
+  let complete = best > 0;
 
   for (const field of candidate.fields) {
     if (field.text === query.text) {
       best = Math.max(best, 80 + field.weight);
+      complete = true;
       continue;
     }
-    // Keep short Latin terms on word boundaries ('ai' should not match 'mail').
-    const containsPhrase = chineseQuery
-      ? field.compact.includes(query.compact)
-      : (' ' + field.text + ' ').includes(' ' + query.text + ' ');
-
-    if (containsPhrase && field.weight >= 78) {
+    if (field.weight >= 78 && ` ${field.phrase} `.includes(phrase)) {
       best = Math.max(best, 48 + field.weight + Math.min(query.compact.length, 12));
+      complete = true;
     }
     if (
       field.weight >= 90 &&
@@ -244,12 +338,14 @@ function rank(query: SearchText, candidate: IndexedSetting): number {
     let approximate = 0;
     for (const token of tokens) {
       if (includesToken(field, token)) matched++;
-      else if (candidate.context.some((item) => includesToken(item, token))) fromContext++;
+      else if (contextMatches.has(token)) fromContext++;
       else if (
         !han.test(token) &&
         field.weight >= 90 &&
         [...field.tokens].some(
-          (word) => (token.length >= 3 && word.startsWith(token)) || nearWord(token, word)
+          (word) =>
+            (token.length >= 3 && word.startsWith(token)) ||
+            nearWord(token, word, tokens.length > 1 ? 3 : 4)
         )
       )
         approximate++;
@@ -263,7 +359,7 @@ function rank(query: SearchText, candidate: IndexedSetting): number {
     const score = field.weight * 0.52 + coverage * 45 + specificity * 20 + Math.min(direct, 6) * 4;
     best = Math.max(best, Math.round(score));
   }
-  return best;
+  return { score: best, complete };
 }
 
 export function findSettings(
@@ -272,12 +368,84 @@ export function findSettings(
   usageScore: (id: string) => number = () => 0,
   context?: SettingsSearchContext
 ): SettingsSearchResult[] {
-  const rankFor = (value: string) => {
+  const query = input.slice(0, 240);
+  const key = normalizeShortcut(query);
+  if (key) {
+    const shortcuts = index.filter((item) => item.shortcutKey === key);
+    if (shortcuts.length) return shortcuts;
+  }
+
+  const rankFor = (value: string, inheritToggle = false): RankedSetting[] => {
     const query = searchText(value);
     if (!query.text) return [];
+    const name = query.text
+      .replace(locationPrompt, '')
+      .replace(/的操作$/u, '')
+      .trim();
+    const lexicalQuery = name && name !== query.text ? searchText(name) : query;
     const diagnosisClauses = value
-      .split(/[,;，；。!?！？\n]+|\b(?:and|but)\b|但是|不过/iu)
+      .split(sentenceSeparators)
+      .flatMap((part) => part.split(/[,、，]+|\band\b/iu))
       .map(normalize);
+    const intentScores = new Map<string, number>();
+    for (const { id, all, exclude } of settingsSearchIntents) {
+      if (!exclude?.test(query.text) && all.every((pattern) => pattern.test(query.text))) {
+        intentScores.set(id, Math.max(intentScores.get(id) ?? 0, 145 + all.length));
+      }
+    }
+    const tokens = [...lexicalQuery.tokens];
+    const mixedKeywords =
+      tokens.some((token) => han.test(token)) && tokens.some((token) => !han.test(token));
+    const matches = index.map((result) => {
+      const { score, complete } = rank(lexicalQuery, tokens, result);
+      const intent = intentScores.get(result.id) ?? 0;
+      const lexicalScore = lexicalQuery === query ? score : Math.min(score, exactNameScore - 1);
+      return { result, score: Math.max(lexicalScore, intent), complete, intent };
+    });
+    // Keep partial matches as a fallback when no setting accounts for both languages.
+    const requireComplete = mixedKeywords && matches.some(({ complete }) => complete);
+    const ranked = matches
+      .filter(
+        ({ score, complete, intent }) => score >= 83 && (!requireComplete || complete || intent)
+      )
+      .sort(
+        (a, b) =>
+          b.score - a.score ||
+          usageScore(b.result.id) - usageScore(a.result.id) ||
+          a.result.label.length - b.result.label.length
+      );
+    const exact = (ranked[0]?.score ?? 0) >= exactNameScore;
+    if (exact && (!inheritToggle || !ranked[0].result.entry.groupOnly)) return ranked;
+
+    // When a command names a section, favor its one enable/disable control.
+    // This also handles a shared command in "enable translation and summary".
+    if (inheritToggle || toggleCommand.test(query.text)) {
+      const subject = query.text.replace(toggleCommand, '');
+      const section = index.find(
+        ({ entry, fields }) =>
+          entry.groupOnly && fields.some(({ weight, text }) => weight === 100 && text === subject)
+      );
+      if (section) {
+        const controls = index.filter(
+          ({ tab, entry }) =>
+            tab === section.tab &&
+            entry.parent === (section.entry.id ?? section.entry.label) &&
+            typeof entry.setting === 'string' &&
+            entry.setting.endsWith('_enabled')
+        );
+        if (controls.length === 1) {
+          const [result] = controls;
+          return [
+            { result, score: exactNameScore - 1, complete: true },
+            ...ranked.filter(
+              (item) => item.result.id !== result.id && item.result.id !== section.id
+            ),
+          ];
+        }
+      }
+    }
+    if (exact) return ranked;
+
     const related = findRelatedSettings(diagnosisClauses, context);
     if (related.length) {
       return related.flatMap(({ id, hintKey }, position) => {
@@ -285,46 +453,24 @@ export function findSettings(
         return result ? [{ result: { ...result, hintKey }, score: 169 - position }] : [];
       });
     }
-    const intentScores = new Map<string, number>();
-    for (const { id, all, exclude } of settingsSearchIntents) {
-      if (!exclude?.test(query.text) && all.every((pattern) => pattern.test(query.text))) {
-        intentScores.set(id, Math.max(intentScores.get(id) ?? 0, 145 + all.length));
-      }
-    }
-    const ranked = index
-      .map((result) => ({
-        result,
-        score: Math.max(rank(query, result), intentScores.get(result.id) ?? 0),
-      }))
-      .filter(({ score }) => score >= 83)
-      .sort(
-        (a, b) =>
-          b.score - a.score ||
-          usageScore(b.result.id) - usageScore(a.result.id) ||
-          a.result.label.length - b.result.label.length
-      );
     // Any named control can use the catalog's dependency path, including
     // settings without a dedicated workflow or troubleshooting entry.
     const hasFailure = diagnosisClauses.some(hasSettingFailure);
-    const taskClauses = diagnosisClauses.filter(
-      (clause) => hasSettingFailure(clause) || hasSettingGoal(clause)
-    );
+    const taskClauses = diagnosisClauses
+      .filter((clause) => hasSettingFailure(clause) || hasSettingGoal(clause))
+      .map((clause) => ` ${normalizePhrase(clause)} `);
     const named = ranked.find(
       ({ result }) =>
         !result.entry.groupOnly &&
         result.fields.some(
-          ({ text, weight }) =>
+          ({ phrase, text, weight }) =>
             weight === 100 &&
             text.length >= 3 &&
-            taskClauses.some(
-              (clause) =>
-                clause.includes(text) &&
-                (han.test(text) || (' ' + clause + ' ').includes(' ' + text + ' '))
-            )
+            taskClauses.some((clause) => clause.includes(boundedPhrase(phrase)))
         )
     );
     if (!named || (!hasFailure && named !== ranked[0])) return ranked;
-    const expanded = [{ ...named, score: 169 }];
+    const expanded: RankedSetting[] = [{ ...named, score: 169 }];
     for (const [offset, target] of named.result.fallback.entries()) {
       const parent = index.find(
         (entry) => entry.target === target && entry.tab === named.result.tab
@@ -337,22 +483,64 @@ export function findSettings(
     return [...expanded, ...ranked.filter(({ result }) => !expandedIds.has(result.id))];
   };
 
-  const query = input.slice(0, 240);
   const full = rankFor(query);
   const clauses = query
-    .split(
-      /[,;、，；\n]+|\b(?:and|also)\b|以及|并且|另外|同时|然后|和|[再并](?=把|切|调|开|关|导入|导出|设置)/iu
-    )
+    .split(sentenceSeparators)
+    .flatMap((sentence) => {
+      const parts = sentence.split(conjunctions).filter((part) => part.trim());
+      const inheritToggle = toggleCommand.test(normalize(parts[0] ?? ''));
+      return parts.map((value) => ({ value, inheritToggle }));
+    })
     .slice(0, 5);
-  if (clauses.length < 2 || (full[0]?.score ?? 0) >= 170) return full.map(({ result }) => result);
-  const matches = clauses.map(rankFor).filter((results) => (results[0]?.score ?? 0) >= 108);
+  if (clauses.length < 2 || (full[0]?.score ?? 0) >= exactNameScore)
+    return full.map(({ result }) => result);
+  const matches = clauses
+    .map(({ value, inheritToggle }) => rankFor(value, inheritToggle))
+    .filter((results) => (results[0]?.score ?? 0) >= clauseMatchScore);
   if (matches.length < 2) return full.map(({ result }) => result);
+
+  // A qualified clause can disambiguate a neighboring control in the same section,
+  // such as the password in "Miniflux username and password".
+  const scopes = matches.map(clearClauseScope);
+  const explicitScopes = new Set(scopes.filter((scope) => scope !== undefined));
+  const primary = matches.map((results, index) => {
+    const [best] = results;
+    if (scopes[index] || !explicitScopes.size) return best;
+    const compatible = results.filter(({ result, score, complete }) => {
+      const scope = controlScope(result);
+      return complete && score >= best.score - 30 && scope && explicitScopes.has(scope);
+    });
+    const [first] = compatible;
+    if (!first) return best;
+    return compatible.every(({ result }) => controlScope(result) === controlScope(first.result))
+      ? first
+      : best;
+  });
+  const sharedScope = explicitScopes.size === 1 ? controlScope(primary[0].result) : undefined;
+  const scopedQuery =
+    sharedScope &&
+    primary.every(({ result, complete }) => complete && controlScope(result) === sharedScope);
+  const confirmed = matches.length === clauses.length && primary.every(({ complete }) => complete);
   const ordered = [
-    ...matches.flatMap((results) => results.slice(0, 1)),
-    ...full,
-    ...matches.flatMap((results) => results.slice(1)),
+    ...primary,
+    ...full.filter(({ result }) => !confirmed || result.hintKey),
+    ...matches.flatMap((results, index) => {
+      if (!confirmed) return results;
+      const chosen = primary[index];
+      const scope = controlScope(chosen.result);
+      return results.filter(
+        ({ result, score, complete }) =>
+          complete && score >= chosen.score - 12 && (!scope || controlScope(result) === scope)
+      );
+    }),
   ];
-  return [...new Map(ordered.map(({ result }) => [result.id, result])).values()];
+  const unique = new Map<string, SettingsSearchResult>();
+  for (const { result } of ordered) {
+    if (scopedQuery && !result.hintKey && controlScope(result) !== sharedScope) continue;
+    const existing = unique.get(result.id);
+    if (!existing || (!existing.hintKey && result.hintKey)) unique.set(result.id, result);
+  }
+  return [...unique.values()];
 }
 
 export interface SettingsSimilarityRequest {

@@ -34,6 +34,9 @@ const oldData =
   /过期|以前|好久|很久以前|老旧|几个月前|几年前|旧文章|老文章|\b(?:old|older|months ago|outdated|stale)\b/u;
 const savedStorage =
   /空间|容量|硬盘|占用|磁盘|存储|清理|\b(?:space|drive|disk|storage|clean up|cleaning|delete)\b/u;
+const cache = /缓存|\b(?:cache|caching)\b/u;
+const cacheCapacity =
+  /上限|容量|最大.{0,5}(?:大小|空间|占用)|最多.{0,12}(?:空间|大小|多少|[gm]b)|大小限制|限.{0,6}(?:大小|空间)|占.{0,4}(?:多大|多少)|\b(?:quota|limit|cap|maximum|how much (?:disk )?(?:space|storage)|how big)\b/u;
 const exportFile =
   /带到|拷[到贝]|搬到|转到|导出|打包|存成|另存|备份|文件|清单|\b(?:copy|export|backup|back up|file|new computer|new reader|another device)\b/u;
 const importFile =
@@ -95,7 +98,14 @@ export const settingsSearchIntents: readonly SettingsSearchIntent[] = [
       systemStartup,
       /自行|自己|自动|一起|顺手|就.{0,6}(?:开|启动)|不用.{0,10}(?:另|再|手动).{0,4}(?:开|启动)|\b(?:automatically|launch|start|open|run)\b/u,
     ],
-    exclude: /最小化|不弹窗|\bminimi[sz]ed\b/u,
+    exclude: /最小化|不弹窗|后台|\b(?:minimi[sz]ed|in the background)\b/u,
+  },
+  {
+    id: 'general:setting.general.startupMinimized',
+    all: [
+      systemStartup,
+      /最小化|后台|不弹窗|不显示.{0,3}窗口|\b(?:minimi[sz]ed|in the background|silently)\b/u,
+    ],
   },
   {
     id: 'general:setting.general.closeToTray',
@@ -112,6 +122,15 @@ export const settingsSearchIntents: readonly SettingsSearchIntent[] = [
       /过很久|隔很久|半天|太慢|延迟|才看得到|等.{0,14}(?:好久|很久|这么久|太久)|间隔|几分钟|一刻钟|隔多久|\b(?:forever|delay|minutes|how often|frequency|takes? too long|wait|for ages|sooner)\b/u,
     ],
     exclude: /清理|缓存|\b(?:cache|clean up)\b/u,
+  },
+  {
+    id: 'general:setting.update.updateCheckEnabled',
+    all: [
+      /新版本|软件|应用|程序|mrrss|\b(?:app|application|software|new version)\b/u,
+      /更新|版本|\b(?:updates?|versions?)\b/u,
+      /自动|启动时|每次.{0,4}提示|\b(?:auto|automatically|automatic|on startup|at launch)\b/u,
+    ],
+    exclude: /订阅|刷新频率|\b(?:feeds?|subscriptions?|polling)\b/u,
   },
   {
     id: 'general:setting.feed.refreshMode',
@@ -133,6 +152,24 @@ export const settingsSearchIntents: readonly SettingsSearchIntent[] = [
     id: 'general:setting.database.maxArticleAge',
     all: [oldData, savedStorage],
     exclude: image,
+  },
+  {
+    id: 'general:setting.database.maxCacheSize',
+    all: [
+      cache,
+      cacheCapacity,
+      /数据库|文章|正文|全文|\b(?:database|sqlite|articles?|full text)\b/u,
+    ],
+    exclude: /媒体|照片|图片|配图|缩略图|\b(?:media|images?|photos?|pictures?|thumbnails?)\b/u,
+  },
+  {
+    id: 'general:setting.database.mediaCacheMaxSize',
+    all: [
+      cache,
+      cacheCapacity,
+      /媒体|图片|照片|配图|图像|缩略图|\b(?:media|images?|photos?|pictures?|thumbnails?)\b/u,
+    ],
+    exclude: externalImageAction,
   },
   {
     id: 'general:setting.database.mediaCacheEnabled',
@@ -157,6 +194,14 @@ export const settingsSearchIntents: readonly SettingsSearchIntent[] = [
       previewDisplay,
     ],
     exclude: externalImageAction,
+  },
+  {
+    id: 'reading:setting.reading.showUnreadCounts',
+    all: [
+      interfaceSurface,
+      /未读.{0,4}(?:计数|数量|数字|个数|角标|徽标)|\b(?:unread (?:count|badge|number)s?|number of unread)\b/u,
+      previewDisplay,
+    ],
   },
   {
     id: 'reading:setting.reading.defaultViewMode',
@@ -207,6 +252,25 @@ export const settingsSearchIntents: readonly SettingsSearchIntent[] = [
     id: 'content:setting.content.translationTriggerMode',
     all: [article, untranslated, automatic],
     exclude: /翻成.{0,6}(?:英文|中文|日文)|\btranslate into\b/u,
+  },
+  {
+    id: 'content:setting.content.targetLanguage',
+    all: [
+      /(?:翻译[成到为]|翻[成到为]|译[成到为])\s*(?:简体中文|繁体中文|中文|英文|英语|日文|日语|法语|德语|韩语)|\btranslat(?:e|ion) (?:\w+ ){0,3}(?:into|to) (?:chinese|english|japanese|french|german|korean)\b/u,
+    ],
+    exclude: /界面|\b(?:interface|app language)\b/u,
+  },
+  {
+    id: 'content:translationProfile',
+    all: [/翻译|\btranslat(?:e|ion)\b/u, /\bai\b/u, /模型|配置|\b(?:models?|profiles?)\b/u],
+  },
+  {
+    id: 'content:summaryProfile',
+    all: [
+      /摘要|总结|\b(?:summary|summari[sz]e)\b/u,
+      /\bai\b/u,
+      /模型|配置|\b(?:models?|profiles?)\b/u,
+    ],
   },
   {
     id: 'content:setting.content.translationOnlyMode',
