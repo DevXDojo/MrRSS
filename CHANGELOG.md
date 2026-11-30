@@ -7,6 +7,29 @@ All notable changes to MrRSS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1] - 2026-11-30
+
+### Added
+
+- Search saved articles offline with keywords or natural-language queries, and find related articles from your subscriptions while reading.
+- Find settings by name or by describing what you want to do. Search results open the matching controls, and the search page surfaces frequently used settings.
+- Choose from five accent colors in both light and dark modes.
+- Discover feeds from links in recent articles, preview recent posts, and rank candidates by topic similarity. MrRSS can suggest an existing category when you subscribe.
+- Choose the articles for an AI reading report, preview the source passages, and follow citations with quotes checked against the source text.
+
+### Changed
+
+- Reorganize Settings with more compact controls and a horizontal tab bar on narrow screens. AI profile and rule editors ask before discarding changes, and the data directory controls show pending moves in place.
+- Show a reading activity chart in Statistics and group version, update, and feedback actions on the About page.
+- Use consistent layouts and keyboard focus across dialogs and menus. Organize subscription, AI profile, and rule forms into tabs and highlight incomplete conditions before saving.
+- Align the feed and article search bars, preview and reorder article toolbar actions, and show the affected list before marking articles as read in bulk.
+- Rank AI-assisted search results locally and fall back to local results when the AI service is unavailable or over quota. Use more context for translations, article chat, and long summaries, and use provider-reported token counts when available.
+
+### Fixed
+
+- Keep distinct RSS articles that share a page address. Refreshing an affected feed restores articles still in the feed. (#1315)
+- Require a new API key to test an AI endpoint on a different origin from the saved profile.
+
 ## [1.4.1-beta.2] - 2026-11-29
 
 ### Changed
