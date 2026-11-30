@@ -91,6 +91,8 @@ func (t *AITranslator) Translate(text, targetLang string) (string, error) {
 	return t.TranslateContext(context.Background(), text, targetLang)
 }
 
+const defaultTranslationPrompt = "You are a translator. Translate the given text accurately. Output ONLY the translated text, nothing else."
+
 // TranslateContext allows abandoned reader work to cancel its AI request.
 func (t *AITranslator) TranslateContext(ctx context.Context, text, targetLang string) (string, error) {
 	if text == "" {
@@ -102,14 +104,14 @@ func (t *AITranslator) TranslateContext(ctx context.Context, text, targetLang st
 	// Use custom system prompt if provided, otherwise use default
 	systemPrompt := t.SystemPrompt
 	if systemPrompt == "" {
-		systemPrompt = "You are a translator. Translate the given text accurately. Output ONLY the translated text, nothing else."
+		systemPrompt = defaultTranslationPrompt
 	}
-	userPrompt := fmt.Sprintf("Translate to %s:\n%s", langName, text)
+	userPrompt := fmt.Sprintf("Translate to %s. %s\n\n%s", langName, translationQualityRules, text)
 
 	// Use the universal client which handles format detection automatically
 	result, err := t.client.RequestWithConfigContext(ctx, ai.RequestConfig{
 		Model: t.Model, SystemPrompt: systemPrompt, UserPrompt: userPrompt,
-		Temperature: 0.3, MaxTokens: 2048,
+		Temperature: 0.2, MaxTokens: 2048,
 	})
 	if err != nil {
 		if ai.ClassifyUserFacingError(err).Code == ai.ErrorCodeRateLimited {
@@ -120,9 +122,8 @@ func (t *AITranslator) TranslateContext(ctx context.Context, text, targetLang st
 
 	// Clean up the response:
 	// 1) remove model thinking blocks if they leaked into main content
-	// 2) trim quotes/whitespace
+	// Preserve quotations from the original text.
 	translated := ai.RemoveThinkingTags(result.Content)
-	translated = strings.Trim(translated, "\"'")
 	return translated, nil
 }
 

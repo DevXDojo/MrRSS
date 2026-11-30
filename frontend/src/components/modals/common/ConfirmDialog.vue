@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import { onMounted, onUnmounted } from 'vue';
+import { useId } from 'vue';
 import BaseModal from '@/components/common/BaseModal.vue';
 import ModalFooter from '@/components/common/ModalFooter.vue';
 
@@ -20,6 +20,7 @@ withDefaults(defineProps<Props>(), {
 });
 
 const { t } = useI18n();
+const messageId = useId();
 
 const emit = defineEmits<{
   confirm: [];
@@ -41,35 +42,21 @@ function handleCancel() {
   emit('close');
 }
 
-function handleClose() {
-  emit('cancel');
-  emit('close');
-}
-
-function handleKeyDown(e: KeyboardEvent) {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    handleConfirm();
-  } else if (e.key === 'Escape') {
-    e.preventDefault();
-    handleCancel();
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('keydown', handleKeyDown);
-});
-
-onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeyDown);
-});
 </script>
 
 <template>
-  <BaseModal :title="title" :closable="false" size="md" :z-index="150" @close="handleClose">
+  <BaseModal
+    :title="title"
+    :described-by="messageId"
+    :closable="false"
+    :tone="isDanger ? 'danger' : 'default'"
+    size="md"
+    :z-index="150"
+    @close="handleCancel"
+  >
     <!-- Body -->
-    <div class="p-3 sm:p-5">
-      <p class="m-0 text-text-primary text-sm sm:text-base">{{ message }}</p>
+    <div class="px-4 py-3 sm:px-5 sm:py-4">
+      <p :id="messageId" class="m-0 whitespace-pre-line break-words text-sm leading-relaxed text-text-primary">{{ message }}</p>
     </div>
 
     <!-- Footer -->

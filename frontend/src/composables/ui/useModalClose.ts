@@ -1,20 +1,17 @@
-import { computed, onMounted, onUnmounted, shallowReactive } from 'vue';
+import { computed, onBeforeMount, onMounted, onUnmounted, ref, shallowReactive } from 'vue';
 
 // Global modal stack to track nested modals
 const modalStack = shallowReactive<Array<{ zIndex: number; close: () => void }>>([]);
 
 // Notifications must stay above every active modal, including nested dialogs.
-export const notificationZIndex = computed(() =>
-  Math.max(BASE_Z_INDEX, ...modalStack.map((modal) => modal.zIndex)) + Z_INDEX_INCREMENT
+export const notificationZIndex = computed(
+  () => Math.max(BASE_Z_INDEX, ...modalStack.map((modal) => modal.zIndex)) + Z_INDEX_INCREMENT
 );
 
 export const openModalCount = computed(() => modalStack.length);
 
 export function closeTopModal(): boolean {
-  const top = modalStack.reduce<(typeof modalStack)[number] | undefined>(
-    (highest, modal) => !highest || modal.zIndex >= highest.zIndex ? modal : highest,
-    undefined
-  );
+  const top = modalStack.at(-1);
   top?.close();
   return Boolean(top);
 }
@@ -39,44 +36,38 @@ function getNextZIndex(baseZIndex?: number): number {
 }
 
 export function useModalClose(onClose: () => void, modalZIndex?: number) {
-  const zIndex = modalZIndex || getNextZIndex(); // Auto-assign z-index if not provided
+  const zIndex = ref(modalZIndex ?? BASE_Z_INDEX);
+  const entry = { zIndex: zIndex.value, close: onClose };
+  const isTop = () => modalStack.at(-1) === entry;
 
   function handleKeyDown(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-      // Find the modal with the highest z-index
-      const highestModal = modalStack.reduce(
-        (highest, modal) => {
-          return modal.zIndex > (highest?.zIndex || 0) ? modal : highest;
-        },
-        null as { zIndex: number; close: () => void } | null
-      );
-
-      // Only close if this modal is the highest one
-      if (highestModal && zIndex === highestModal.zIndex) {
-        event.preventDefault();
-        event.stopImmediatePropagation(); // Stop other listeners from executing
-        onClose();
-      }
-    }
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || !isTop()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) onClose();
   }
 
+  onBeforeMount(() => {
+    entry.zIndex = getNextZIndex(modalZIndex);
+    zIndex.value = entry.zIndex;
+    modalStack.push(entry);
+  });
+
   onMounted(() => {
-    modalStack.push({ zIndex, close: onClose });
-    // Use capture phase to ensure this runs before other listeners
-    document.addEventListener('keydown', handleKeyDown, { capture: true });
+    // Nested controls get the first chance to dismiss themselves.
+    document.addEventListener('keydown', handleKeyDown);
   });
 
   onUnmounted(() => {
-    const index = modalStack.findIndex((m) => m.zIndex === zIndex && m.close === onClose);
+    const index = modalStack.indexOf(entry);
     if (index !== -1) {
       modalStack.splice(index, 1);
     }
-    // Remove with capture option to match the addEventListener call
-    document.removeEventListener('keydown', handleKeyDown, { capture: true });
+    document.removeEventListener('keydown', handleKeyDown);
   });
 
   return {
-    handleKeyDown,
-    zIndex, // Return the actual z-index being used
+    zIndex,
+    isTop,
   };
 }

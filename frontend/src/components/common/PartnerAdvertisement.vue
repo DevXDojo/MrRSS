@@ -21,12 +21,13 @@ async function snooze() {
 
 <template>
   <aside
-    class="partner-ad overflow-hidden rounded-2xl border p-4 sm:p-5 text-text-primary shadow-lg"
+    class="overflow-hidden p-4 text-text-primary sm:p-5"
+    :class="popup ? 'overlay-surface overlay-dialog' : 'partner-ad rounded-2xl border shadow-lg'"
     :aria-label="t('setting.advertisement.label')"
   >
     <div class="relative flex items-start justify-between gap-3">
       <span
-        class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent"
+        class="flex items-center gap-2 text-xs font-semibold text-text-secondary"
       >
         <PhSparkle :size="18" weight="fill" />
         {{ t('setting.advertisement.label') }}
@@ -34,7 +35,7 @@ async function snooze() {
       <button
         v-if="popup"
         type="button"
-        class="shrink-0 cursor-pointer rounded-lg p-1 text-text-secondary hover:bg-bg-tertiary focus-visible:outline-accent"
+        class="overlay-icon-button"
         :aria-label="t('common.close')"
         @click="store.popupDismissed = true"
       >
@@ -73,7 +74,7 @@ async function snooze() {
     </div>
     <div
       v-if="ad.coupon_code"
-      class="relative mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-accent p-3 text-sm"
+      class="overlay-divider relative mt-3 flex flex-wrap items-center gap-2 border-t pt-3 text-sm"
     >
       <PhTicket :size="20" class="shrink-0 text-accent" />
       <span>{{ t('setting.advertisement.coupon') }}</span>
@@ -82,17 +83,17 @@ async function snooze() {
         t('setting.advertisement.discount')
       }}</span>
     </div>
-    <div class="relative mt-4 flex flex-wrap items-center gap-3">
+    <div class="relative mt-3 flex flex-wrap items-center gap-2">
       <button
         type="button"
-        class="flex cursor-pointer items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-accent"
+        class="overlay-button overlay-primary"
         @click="openInBrowser(ad.url)"
       >
         {{ t('setting.advertisement.visit') }} <PhArrowUpRight :size="16" />
       </button>
       <button
         type="button"
-        class="cursor-pointer rounded-lg py-2 text-xs text-text-secondary hover:text-text-primary focus-visible:outline-accent disabled:opacity-50"
+        class="overlay-button overlay-ghost"
         :disabled="store.saving"
         @click="snooze"
       >

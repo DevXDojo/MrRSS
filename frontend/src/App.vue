@@ -35,6 +35,7 @@ import {
 import { useAppUpdates } from './composables/core/useAppUpdates';
 import { useSettings } from './composables/core/useSettings';
 import { useCustomCSS } from './composables/ui/useCustomCSS';
+import { normalizeThemeColor } from './config/themeColors';
 import { resolveFontFamily } from './utils/fontDetector';
 import type { Feed } from './types/models';
 import type { TabName } from './types/settings';
@@ -56,6 +57,14 @@ if (System.IsDesktop()) {
 }
 useCustomCSS(() => settings.value.custom_css_file);
 
+watch(
+  () => settings.value.theme_color,
+  (color) => {
+    document.documentElement.dataset.themeColor = normalizeThemeColor(color);
+  },
+  { immediate: true }
+);
+
 const uiFontSize = computed(() => {
   const value = Number(settings.value.ui_font_size);
   return Number.isFinite(value) ? Math.min(20, Math.max(12, value)) : 16;
@@ -73,6 +82,7 @@ onUnmounted(() => {
   store.startAutoRefresh(0);
   store.stopProgressPolling();
   store.stopFreshRSSStatusPolling();
+  delete document.documentElement.dataset.themeColor;
   const rootStyle = document.documentElement.style;
   rootStyle.removeProperty('--ui-font-family');
   rootStyle.removeProperty('--ui-font-size');
@@ -83,7 +93,7 @@ const showAddFeed = ref(false);
 const showEditFeed = ref(false);
 const feedToEdit = ref<Feed | null>(null);
 const showSettings = ref(false);
-const settingsInitialTab = ref<TabName>('general');
+const settingsInitialTab = ref<TabName>();
 const settingsModalRef = ref<InstanceType<typeof SettingsModal> | null>(null);
 useTickerNavigation(store, async () => {
   settingsInitialTab.value = 'general';
@@ -147,6 +157,7 @@ windowState.init();
 // Initialize keyboard shortcuts
 const { shortcuts, shortcutsEnabled } = useKeyboardShortcuts({
   onOpenSettings: () => {
+    settingsInitialTab.value = undefined;
     showSettings.value = true;
   },
   onAddFeed: () => {
@@ -311,7 +322,7 @@ window.addEventListener('show-edit-feed', (e) => {
 });
 window.addEventListener('show-settings', (e) => {
   const requestedTab = (e as CustomEvent<{ tab?: TabName }>).detail?.tab;
-  settingsInitialTab.value = requestedTab || 'general';
+  settingsInitialTab.value = requestedTab;
   showSettings.value = true;
 });
 window.addEventListener('show-discover-blogs', (e) => {
@@ -472,6 +483,8 @@ function onFeedUpdated(): void {
       :x="contextMenu.x"
       :y="contextMenu.y"
       :items="contextMenu.items"
+      :subject="contextMenu.subject"
+      :label="t('common.contextMenu.label')"
       @close="contextMenu.show = false"
       @action="handleContextMenuAction"
     />
@@ -508,6 +521,7 @@ function onFeedUpdated(): void {
       :title="multiSelectDialog.title"
       :message="multiSelectDialog.message"
       :options="multiSelectDialog.options"
+      :searchable="multiSelectDialog.searchable"
       :confirm-text="multiSelectDialog.confirmText"
       :cancel-text="multiSelectDialog.cancelText"
       @confirm="multiSelectDialog.onConfirm"
@@ -596,12 +610,12 @@ function onFeedUpdated(): void {
   }
   .table-resizer:hover,
   .table-resizer:focus-visible {
-    background-color: var(--color-accent);
+    background-color: var(--accent-color);
   }
 }
 .resizer:hover,
 .resizer:active {
-  background-color: var(--color-accent, #3b82f6);
+  background-color: var(--accent-color);
 }
 /* Global styles if needed */
 </style>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { PhSpinnerGap, PhTranslate, PhArrowsClockwise } from '@phosphor-icons/vue';
+import { PhSpinnerGap, PhTranslate, PhArrowsClockwise, PhRss } from '@phosphor-icons/vue';
+import FeedIcon from '@/components/common/FeedIcon.vue';
 import type { Article } from '@/types/models';
 import { useArticleDateFormat } from '@/composables/article/useArticleDateFormat';
 import { useI18n } from 'vue-i18n';
@@ -33,6 +34,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const store = useAppStore();
+const feed = computed(() => store.feedMap.get(props.article.feed_id));
 
 const { formatArticleDate: formatDateWithI18n, formatArticleDateTime } = useArticleDateFormat();
 
@@ -106,11 +108,13 @@ function selectArticleFeed() {
     <div class="flex items-center gap-2">
       <button
         type="button"
-        class="font-medium text-text-primary hover:text-accent transition-colors cursor-pointer"
+        class="inline-flex items-center gap-1.5 font-medium text-text-primary hover:text-accent transition-colors cursor-pointer"
         :title="t('article.action.goToFeed')"
         @click="selectArticleFeed"
       >
-        {{ article.feed_title }}
+        <FeedIcon v-if="feed" :feed="feed" class="size-4" />
+        <PhRss v-else :size="16" class="shrink-0 text-text-tertiary" aria-hidden="true" />
+        <span>{{ article.feed_title || feed?.title }}</span>
       </button>
       <template v-if="article.author && article.author !== article.feed_title">
         <span class="text-text-secondary font-normal text-[11px] sm:text-xs opacity-75">{{

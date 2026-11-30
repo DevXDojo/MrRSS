@@ -314,7 +314,7 @@ onBeforeUnmount(() => {
 
     <div class="group/toclist pointer-events-auto relative w-full max-h-[80%]">
       <div
-        class="pointer-events-none absolute -inset-y-1.5 -left-2 -right-1 rounded-lg border border-border bg-bg-secondary shadow-lg shadow-black/15 opacity-0 scale-[0.98] transition-all duration-200 group-hover/toclist:opacity-100 group-hover/toclist:scale-100 dark:shadow-black/40"
+        class="overlay-popover pointer-events-none absolute -inset-y-1.5 -left-2 -right-1 scale-[0.98] opacity-0 transition-all duration-200 group-hover/toclist:scale-100 group-hover/toclist:opacity-100"
       ></div>
 
       <ul

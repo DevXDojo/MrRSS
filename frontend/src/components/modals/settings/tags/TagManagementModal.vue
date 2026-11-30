@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { computed, ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAppStore } from '@/stores/app';
 import type { Tag } from '@/types/models';
-import { PhPlus, PhPencil, PhTrash } from '@phosphor-icons/vue';
+import { PhPencil, PhTrash } from '@phosphor-icons/vue';
 import BaseModal from '@/components/common/BaseModal.vue';
 import ModalFooter from '@/components/common/ModalFooter.vue';
 import TagFormModal from './TagFormModal.vue';
@@ -21,6 +21,16 @@ const editingTag = ref<Tag | null>(null);
 const showAddForm = ref(false);
 const tagsLoading = ref(true);
 const tagsLoadError = ref(false);
+const saving = ref(false);
+const saveError = ref(false);
+const deleting = ref<number | null>(null);
+const search = ref('');
+const visibleTags = computed(() => {
+  const query = search.value.trim().toLocaleLowerCase();
+  return query
+    ? tags.value.filter((tag) => tag.name.toLocaleLowerCase().includes(query))
+    : tags.value;
+});
 
 // Fetch tags on mount
 onMounted(async () => {
@@ -50,38 +60,31 @@ async function fetchTags() {
 }
 
 function openAddForm() {
+  saveError.value = false;
   editingTag.value = null;
   showAddForm.value = true;
 }
 
 function openEditForm(tag: Tag) {
+  saveError.value = false;
   editingTag.value = tag;
   showAddForm.value = true;
 }
 
 async function handleSaveTag(name: string, color: string) {
+  if (saving.value) return;
+  saving.value = true;
+  saveError.value = false;
   try {
-    if (editingTag.value) {
-      // Update existing tag
-      await fetch('/api/tags/update', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: editingTag.value.id,
-          name,
-          color,
-          position: editingTag.value.position,
-        }),
-      });
-    } else {
-      // Create new tag
-      await fetch('/api/tags', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, color }),
-      });
-    }
-
+    const tag = editingTag.value;
+    const response = await fetch(tag ? '/api/tags/update' : '/api/tags', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(
+        tag ? { id: tag.id, position: tag.position, name, color } : { name, color }
+      ),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     await fetchTags();
     showAddForm.value = false;
     editingTag.value = null;
@@ -90,20 +93,29 @@ async function handleSaveTag(name: string, color: string) {
     await store.fetchTags();
   } catch (e) {
     console.error('Failed to save tag:', e);
+    saveError.value = true;
+  } finally {
+    saving.value = false;
   }
 }
 
 async function deleteTag(tag: Tag) {
-  if (!window.confirm(t('modal.tag.confirmDelete'))) {
-    return;
-  }
-
+  if (deleting.value !== null) return;
+  deleting.value = tag.id;
   try {
-    await fetch('/api/tags/delete', {
+    const confirmed = await window.showConfirm({
+      title: t('modal.tag.deleteTag', { name: tag.name }),
+      message: t('modal.tag.confirmDelete'),
+      confirmText: t('common.delete'),
+      isDanger: true,
+    });
+    if (!confirmed) return;
+    const response = await fetch('/api/tags/delete', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: tag.id }),
     });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
     await fetchTags();
 
@@ -111,6 +123,9 @@ async function deleteTag(tag: Tag) {
     await store.fetchTags();
   } catch (e) {
     console.error('Failed to delete tag:', e);
+    window.showToast(t('modal.tag.deleteFailed'), 'error');
+  } finally {
+    deleting.value = null;
   }
 }
 
@@ -138,9 +153,9 @@ function close() {
 
 <template>
   <!-- Tag Management Modal -->
-  <BaseModal :title="t('modal.tag.manageTags')" size="2xl" :z-index="100" @close="close">
+  <BaseModal :title="t('modal.tag.manageTags')" size="md" :z-index="100" @close="close">
     <!-- Content -->
-    <div class="p-4 sm:p-6">
+    <div class="px-4 py-3 sm:px-5 sm:py-4">
       <!-- Loading state -->
       <div v-if="tagsLoading" class="space-y-3 py-4" data-testid="tag-management-loading">
         <div v-for="index in 3" :key="index" class="h-9 animate-pulse rounded bg-bg-tertiary" />
@@ -162,63 +177,60 @@ function close() {
         </button>
       </div>
 
-      <!-- Tag List -->
-      <div v-else-if="tags.length > 0">
-        <!-- Tags displayed in a flex wrap layout -->
-        <div class="flex flex-wrap gap-2">
-          <div
-            v-for="tag in tags"
+      <template v-else-if="tags.length">
+        <input
+          v-if="tags.length > 6 || search"
+          v-model="search"
+          :aria-label="t('modal.tag.searchTags')"
+          :placeholder="t('modal.tag.searchTags')"
+          class="tag-search mb-3 w-full rounded-md border px-3 py-2 text-sm"
+          type="search"
+        />
+        <ul class="divide-y divide-[var(--overlay-line)]">
+          <li
+            v-for="tag in visibleTags"
             :key="tag.id"
-            class="inline-flex items-center rounded-l rounded-r border border-border hover:border-accent/50 transition-all overflow-hidden"
+            class="flex min-w-0 items-center gap-2 py-1.5"
           >
-            <!-- Left part: Tag name and count with colored background -->
-            <div
-              class="flex items-center gap-1.5 px-2.5 py-1.5"
+            <span
+              class="size-2.5 shrink-0 rounded-full"
               :style="{ backgroundColor: tag.color }"
-            >
-              <!-- Tag name -->
-              <span class="text-sm font-medium text-white">{{ tag.name }}</span>
-
-              <!-- Feed count badge -->
-              <span class="feed-count-badge">{{ getFeedCount(tag) }}</span>
+              aria-hidden="true"
+            />
+            <div class="min-w-0 flex-1">
+              <span class="block break-words text-sm font-medium">{{ tag.name }}</span>
+              <span class="block text-xs text-text-secondary">
+                {{ t('modal.tag.assignedFeeds', { count: getFeedCount(tag) }) }}
+              </span>
             </div>
-
-            <!-- Right part: Action buttons -->
-            <div
-              class="flex items-center justify-center px-2 h-full bg-bg-secondary gap-2 border-l border-border self-stretch"
+            <button
+              type="button"
+              class="tag-edit overlay-icon-button"
+              :title="t('modal.tag.editTag')"
+              :aria-label="t('modal.tag.editTagName', { name: tag.name })"
+              @click="handleEditTag(tag)"
             >
-              <!-- Edit button -->
-              <button
-                class="text-text-secondary hover:text-accent transition-colors"
-                @click="handleEditTag(tag)"
-              >
-                <PhPencil :size="18" />
-              </button>
-
-              <!-- Delete button -->
-              <button
-                class="text-text-secondary hover:text-red-500 transition-colors"
-                @click="handleDeleteTag(tag)"
-              >
-                <PhTrash :size="18" />
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Empty state -->
-      <div v-else class="text-center py-12 text-text-secondary" data-testid="tag-management-empty">
-        <div class="text-4xl mb-4">🏷️</div>
-        <p>{{ t('modal.tag.noTags') }}</p>
-        <button
-          class="mt-4 px-4 py-2 text-sm font-medium text-white bg-accent rounded-md hover:bg-accent/90 transition-colors"
-          @click="openAddForm"
-        >
-          <PhPlus :size="20" class="inline mr-1" />
-          {{ t('modal.tag.createTag') }}
-        </button>
-      </div>
+              <PhPencil :size="16" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="overlay-icon-button tag-delete"
+              :title="t('common.delete')"
+              :aria-label="t('modal.tag.deleteTag', { name: tag.name })"
+              :aria-disabled="deleting !== null"
+              @click="handleDeleteTag(tag)"
+            >
+              <PhTrash :size="16" aria-hidden="true" />
+            </button>
+          </li>
+        </ul>
+        <p v-if="!visibleTags.length" class="text-sm text-text-secondary">
+          {{ t('common.select.noResults') }}
+        </p>
+      </template>
+      <p v-else class="py-2 text-sm text-text-secondary" data-testid="tag-management-empty">
+        {{ t('modal.tag.noTags') }}
+      </p>
     </div>
 
     <!-- Footer -->
@@ -236,6 +248,8 @@ function close() {
     <TagFormModal
       v-if="showAddForm"
       :editing-tag="editingTag"
+      :saving="saving"
+      :error="saveError ? t('common.errors.savingSettings') : undefined"
       @close="closeForm"
       @save="handleSaveTag"
     />
@@ -243,19 +257,11 @@ function close() {
 </template>
 
 <style scoped>
-@reference "../../../../style.css";
-.btn-primary {
-  @apply bg-accent text-white border-none px-4 sm:px-5 py-2 sm:py-2.5 rounded-lg cursor-pointer font-semibold hover:bg-accent-hover transition-colors disabled:opacity-70;
+.tag-search {
+  border-color: var(--overlay-line);
+  background-color: var(--overlay-inset);
 }
-
-.feed-count-badge {
-  @apply text-[10px] font-medium rounded-full min-w-[16px] h-[16px] px-1 flex items-center justify-center;
-  background-color: rgba(255, 255, 255, 0.25);
-  color: #ffffff;
-}
-
-.dark-mode .feed-count-badge {
-  background-color: rgba(0, 0, 0, 0.25) !important;
-  color: #ffffff !important;
+.tag-delete:hover {
+  color: var(--overlay-danger);
 }
 </style>

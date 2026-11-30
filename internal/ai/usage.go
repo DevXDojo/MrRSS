@@ -3,7 +3,8 @@ package ai
 
 import (
 	"context"
-	"log"
+	"errors"
+	"math"
 	"strconv"
 	"strings"
 	"sync"
@@ -107,7 +108,8 @@ func (t *UsageTracker) GetUsageLimit() (int64, error) {
 	if limitStr == "" {
 		return 0, nil
 	}
-	return strconv.ParseInt(limitStr, 10, 64)
+	limit, err := strconv.ParseInt(limitStr, 10, 64)
+	return max(0, limit), err
 }
 
 // IsLimitReached checks if the usage limit has been reached.
@@ -132,17 +134,22 @@ func (t *UsageTracker) IsLimitReached() bool {
 
 // AddUsage adds tokens to the usage counter.
 func (t *UsageTracker) AddUsage(tokens int64) error {
+	if tokens <= 0 {
+		return nil
+	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	// Get current usage inside the lock to prevent race condition
-	usageStr, err := t.settings.GetSetting("ai_usage_tokens")
-	var current int64
-	if err == nil && usageStr != "" {
-		current, _ = strconv.ParseInt(usageStr, 10, 64)
+	current, err := t.GetCurrentUsage()
+	if err != nil {
+		var invalid *strconv.NumError
+		if !errors.As(err, &invalid) {
+			return err
+		}
+		current = 0
 	}
-
-	newUsage := current + tokens
+	current = max(0, current)
+	newUsage := current + min(tokens, math.MaxInt64-current)
 	return t.settings.SetSetting("ai_usage_tokens", strconv.FormatInt(newUsage, 10))
 }
 
@@ -151,30 +158,6 @@ func (t *UsageTracker) ResetUsage() error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.settings.SetSetting("ai_usage_tokens", "0")
-}
-
-// TrackTranslation tracks token usage for a translation operation.
-func (t *UsageTracker) TrackTranslation(sourceText, translatedText string) {
-	// Estimate tokens for both input and output
-	inputTokens := EstimateTokens(sourceText)
-	outputTokens := EstimateTokens(translatedText)
-
-	totalTokens := inputTokens + outputTokens
-	if err := t.AddUsage(totalTokens); err != nil {
-		log.Printf("Warning: failed to track AI usage: %v", err)
-	}
-}
-
-// TrackSummary tracks token usage for a summarization operation.
-func (t *UsageTracker) TrackSummary(content, summary string) {
-	// Estimate tokens for both input and output
-	inputTokens := EstimateTokens(content)
-	outputTokens := EstimateTokens(summary)
-
-	totalTokens := inputTokens + outputTokens
-	if err := t.AddUsage(totalTokens); err != nil {
-		log.Printf("Warning: failed to track AI usage: %v", err)
-	}
 }
 
 // EstimateTokens estimates the number of tokens in a text.

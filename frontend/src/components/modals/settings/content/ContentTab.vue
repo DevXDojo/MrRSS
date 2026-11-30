@@ -37,18 +37,19 @@ function handleUpdateSettings(updatedSettings: SettingsData) {
 </script>
 
 <template>
-  <div class="space-y-4 sm:space-y-6">
+  <div class="space-y-3">
     <!-- Validation Warning -->
     <div
       v-if="!isValid"
-      class="p-3 sm:p-4 rounded-lg border-2 border-red-500 bg-red-500/10 flex items-start gap-3"
+      role="alert"
+      class="flex items-start gap-2 rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2"
     >
-      <PhWarning :size="20" class="text-red-500 shrink-0 mt-0.5" :weight="'fill'" />
+      <PhWarning :size="16" class="mt-0.5 shrink-0 text-red-500" :weight="'fill'" aria-hidden="true" />
       <div class="flex-1">
-        <div class="font-semibold text-red-500 text-sm sm:text-base mb-1">
+        <div class="text-sm font-semibold text-red-500">
           {{ t('common.form.requiredField') }}
         </div>
-        <div class="text-xs sm:text-sm text-text-secondary">
+        <div class="text-xs text-text-secondary">
           <span v-if="!isTranslationValid">
             {{ t('setting.content.translationCredentialsRequired') }}
           </span>

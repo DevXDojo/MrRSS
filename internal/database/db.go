@@ -35,9 +35,11 @@ const (
 // DB wraps sql.DB with initialization state tracking.
 type DB struct {
 	*sql.DB
-	ready           chan struct{}
-	once            sync.Once
-	articleRevision atomic.Uint64
+	ready            chan struct{}
+	once             sync.Once
+	articleRevision  atomic.Uint64
+	localSearchGate  chan struct{}
+	localSearchReady bool
 }
 
 // ArticleRevision changes after feed articles are successfully saved. It lets
@@ -81,8 +83,9 @@ func NewDB(dataSourceName string) (*DB, error) {
 	db.SetConnMaxLifetime(5 * time.Minute)
 
 	return &DB{
-		DB:    db,
-		ready: make(chan struct{}),
+		DB:              db,
+		ready:           make(chan struct{}),
+		localSearchGate: make(chan struct{}, 1),
 	}, nil
 }
 

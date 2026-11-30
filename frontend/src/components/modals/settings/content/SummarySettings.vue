@@ -4,9 +4,6 @@ import { useI18n } from 'vue-i18n';
 import {
   PhTextAlignLeft,
   PhTextT,
-  PhPackage,
-  PhRobot,
-  PhTrash,
   PhBroom,
 } from '@phosphor-icons/vue';
 import {
@@ -74,20 +71,19 @@ const isClearingCache = ref(false);
 </script>
 
 <template>
-  <SettingGroup :icon="PhTextAlignLeft" :title="t('setting.content.summary')">
+  <SettingGroup data-setting-id="setting.content.summary" :icon="PhTextAlignLeft" :title="t('setting.content.summary')">
     <SettingWithToggle
+      data-setting-id="setting.content.enableSummary"
       :icon="PhTextT"
       :title="t('setting.content.enableSummary')"
-      :description="t('setting.content.enableSummaryDesc')"
       :model-value="settings.summary_enabled"
       @update:model-value="updateSetting('summary_enabled', $event)"
     />
 
     <NestedSettingsContainer v-if="settings.summary_enabled">
       <SubSettingItem
-        :icon="PhPackage"
+        data-setting-id="setting.content.summaryProvider"
         :title="t('setting.content.summaryProvider')"
-        :description="t('setting.content.summaryProviderDesc')"
       >
         <BaseSelect
           :model-value="settings.summary_provider"
@@ -105,9 +101,8 @@ const isClearingCache = ref(false);
       <template v-if="settings.summary_provider === 'ai'">
         <!-- AI Profile Selection -->
         <SubSettingItem
-          :icon="PhRobot"
+          data-setting-id="summaryProfile"
           :title="t('setting.ai.selectProfile')"
-          :description="t('setting.ai.selectProfileForSummary')"
         >
           <AIProfileSelector
             :model-value="settings.ai_summary_profile_id"
@@ -115,30 +110,19 @@ const isClearingCache = ref(false);
           />
         </SubSettingItem>
 
-        <div class="sub-setting-item-col">
-          <div class="flex items-center sm:items-start gap-2 sm:gap-3 min-w-0">
-            <PhRobot :size="20" class="text-text-secondary mt-0.5 shrink-0 sm:w-6 sm:h-6" />
-            <div class="flex-1 min-w-0">
-              <div class="font-medium mb-0 sm:mb-1 text-xs sm:text-sm">
-                {{ t('setting.content.aiSummaryPrompt') }}
-              </div>
-              <div class="text-[10px] sm:text-xs text-text-secondary hidden sm:block">
-                {{ t('setting.content.aiSummaryPromptDesc') }}
-              </div>
-            </div>
-          </div>
+        <SubSettingItem data-setting-id="setting.content.aiSummaryPrompt" :title="t('setting.content.aiSummaryPrompt')" layout="editor">
           <TextAreaControl
             :model-value="settings.ai_summary_prompt"
             :placeholder="t('setting.content.aiSummaryPromptPlaceholder')"
             :rows="3"
+            compact
             @update:model-value="updateSetting('ai_summary_prompt', $event)"
           />
-        </div>
+        </SubSettingItem>
 
         <SubSettingItem
-          :icon="PhRobot"
+          data-setting-id="setting.content.summaryTriggerMode"
           :title="t('setting.content.summaryTriggerMode')"
-          :description="t('setting.content.summaryTriggerModeDesc')"
         >
           <BaseSelect
             :model-value="settings.summary_trigger_mode"
@@ -153,9 +137,8 @@ const isClearingCache = ref(false);
       </template>
 
       <SubSettingItem
-        :icon="PhTextAlignLeft"
+        data-setting-id="setting.content.summaryLength"
         :title="t('setting.content.summaryLength')"
-        :description="t('setting.content.summaryLengthDesc')"
       >
         <BaseSelect
           :model-value="settings.summary_length"
@@ -171,9 +154,8 @@ const isClearingCache = ref(false);
 
       <!-- Cache Management -->
       <SubSettingItem
-        :icon="PhTrash"
+        data-setting-id="setting.content.clearSummaryCache"
         :title="t('setting.content.clearSummaryCache')"
-        :description="t('setting.content.clearSummaryCacheDesc')"
       >
         <button
           type="button"

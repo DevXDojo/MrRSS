@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import type { DiscoveredFeed } from '@/composables/discovery/useDiscoverAllFeeds';
+import type { DiscoveredFeed } from '@/types/discovery';
 import DiscoveredFeedItem from './DiscoveredFeedItem.vue';
 
 const { t } = useI18n();
@@ -9,6 +9,7 @@ interface Props {
   discoveredFeeds: DiscoveredFeed[];
   selectedFeeds: Set<number>;
   allSelected: boolean;
+  busy?: boolean;
 }
 
 defineProps<Props>();
@@ -28,25 +29,23 @@ function selectAll() {
 </script>
 
 <template>
-  <div class="mb-4 flex items-center justify-between bg-bg-secondary rounded-lg p-3">
+  <div class="overlay-divider flex flex-wrap items-center justify-between gap-x-2 border-b pb-2">
     <p class="text-sm font-medium text-text-primary">
       {{ t('modal.discovery.foundFeeds', { count: discoveredFeeds.length }) }}
     </p>
-    <button
-      class="text-sm text-accent hover:text-accent-hover font-medium px-3 py-1 rounded hover:bg-accent/10 transition-colors"
-      @click="selectAll"
-    >
+    <button type="button" class="overlay-button overlay-ghost" :disabled="busy" @click="selectAll">
       {{ allSelected ? t('common.action.deselectAll') : t('common.search.selectAll') }}
     </button>
   </div>
 
-  <div class="space-y-3">
+  <ul class="divide-y divide-[var(--overlay-line)]">
     <DiscoveredFeedItem
       v-for="(feed, index) in discoveredFeeds"
-      :key="index"
+      :key="feed.rss_feed"
       :feed="feed"
       :is-selected="selectedFeeds.has(index)"
+      :disabled="busy"
       @toggle="toggleFeedSelection(index)"
     />
-  </div>
+  </ul>
 </template>

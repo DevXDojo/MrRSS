@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	stdhtml "html"
@@ -10,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	"MrRSS/internal/localtext"
 	"MrRSS/internal/models"
 
 	"golang.org/x/net/html"
@@ -115,6 +117,8 @@ type AISearchQuery struct {
 	Optional []string
 	Patterns []string
 	Limit    int
+	Unread   bool
+	Since    time.Time
 }
 
 // AISearchResult adds explainable ranking metadata without changing Article.
@@ -135,6 +139,10 @@ type aiSearchCandidate struct {
 // SearchArticlesWithTerms performs a parameterized candidate lookup and then
 // calculates a deterministic, explainable relevance score locally.
 func (db *DB) SearchArticlesWithTerms(search AISearchQuery) ([]AISearchResult, error) {
+	return db.SearchArticlesWithTermsContext(context.Background(), search)
+}
+
+func (db *DB) SearchArticlesWithTermsContext(ctx context.Context, search AISearchQuery) ([]AISearchResult, error) {
 	db.WaitForReady()
 	if search.Limit <= 0 {
 		search.Limit = 100
@@ -155,7 +163,7 @@ func (db *DB) SearchArticlesWithTerms(search AISearchQuery) ([]AISearchResult, e
 	conditionArgs := make([]any, 0, (len(plainTerms)+len(patternTerms))*3)
 	appendCondition := func(term string, allowWildcard bool) {
 		pattern := searchLikePattern(term, allowWildcard)
-		conditions = append(conditions, `(LOWER(a.title) LIKE ? ESCAPE '\' OR LOWER(COALESCE(a.summary, '') || ' ' || COALESCE(a.original_summary, '')) LIKE ? ESCAPE '\' OR LOWER(COALESCE(c.content, '')) LIKE ? ESCAPE '\')`)
+		conditions = append(conditions, `(LOWER(a.title || ' ' || COALESCE(a.translated_title, '')) LIKE ? ESCAPE '\' OR LOWER(COALESCE(a.summary, '') || ' ' || COALESCE(a.original_summary, '')) LIKE ? ESCAPE '\' OR LOWER(COALESCE(c.content, '')) LIKE ? ESCAPE '\')`)
 		conditionArgs = append(conditionArgs, pattern, pattern, pattern)
 	}
 	for _, term := range plainTerms {
@@ -173,7 +181,7 @@ func (db *DB) SearchArticlesWithTerms(search AISearchQuery) ([]AISearchResult, e
 	appendScore := func(term string, allowWildcard bool, titleWeight, summaryWeight, contentWeight int) {
 		pattern := searchLikePattern(term, allowWildcard)
 		scoreParts = append(scoreParts, fmt.Sprintf(
-			`CASE WHEN LOWER(a.title) LIKE ? ESCAPE '\' THEN %d ELSE 0 END + CASE WHEN LOWER(COALESCE(a.summary, '') || ' ' || COALESCE(a.original_summary, '')) LIKE ? ESCAPE '\' THEN %d ELSE 0 END + CASE WHEN LOWER(COALESCE(c.content, '')) LIKE ? ESCAPE '\' THEN %d ELSE 0 END`,
+			`CASE WHEN LOWER(a.title || ' ' || COALESCE(a.translated_title, '')) LIKE ? ESCAPE '\' THEN %d ELSE 0 END + CASE WHEN LOWER(COALESCE(a.summary, '') || ' ' || COALESCE(a.original_summary, '')) LIKE ? ESCAPE '\' THEN %d ELSE 0 END + CASE WHEN LOWER(COALESCE(c.content, '')) LIKE ? ESCAPE '\' THEN %d ELSE 0 END`,
 			titleWeight, summaryWeight, contentWeight,
 		))
 		scoreArgs = append(scoreArgs, pattern, pattern, pattern)
@@ -205,7 +213,9 @@ func (db *DB) SearchArticlesWithTerms(search AISearchQuery) ([]AISearchResult, e
 	if candidateLimit > 500 {
 		candidateLimit = 500
 	}
-	args := append(scoreArgs, conditionArgs...)
+	scope, scopeArgs := localArticleScope(localtext.Query{Unread: search.Unread, Since: search.Since}, 0)
+	args := append(scoreArgs, scopeArgs...)
+	args = append(args, conditionArgs...)
 	args = append(args, candidateLimit)
 
 	// The limited CTE carries only article IDs and scores. Full cached bodies are
@@ -218,7 +228,7 @@ func (db *DB) SearchArticlesWithTerms(search AISearchQuery) ([]AISearchResult, e
 			       a.published_at AS candidate_time
 			FROM articles a
 			LEFT JOIN article_contents c ON a.id = c.article_id
-			WHERE a.is_hidden = 0 AND (` + strings.Join(conditions, " OR ") + `)
+			WHERE ` + scope + ` AND (` + strings.Join(conditions, " OR ") + `)
 			ORDER BY candidate_score DESC, candidate_time DESC, a.id DESC
 			LIMIT ?
 		)
@@ -232,7 +242,7 @@ func (db *DB) SearchArticlesWithTerms(search AISearchQuery) ([]AISearchResult, e
 			LEFT JOIN article_contents c ON a.id = c.article_id
 			ORDER BY ranked.candidate_score DESC, ranked.candidate_time DESC, a.id DESC`
 
-	rows, err := db.Query(query, args...)
+	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("execute parameterized AI search: %w", err)
 	}
@@ -252,6 +262,9 @@ func (db *DB) SearchArticlesWithTerms(search AISearchQuery) ([]AISearchResult, e
 
 	results := make([]AISearchResult, 0, len(candidates))
 	for _, candidate := range candidates {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		result := rankAISearchCandidate(candidate, search)
 		if result.RelevanceScore > 0 {
 			results = append(results, result)
@@ -301,7 +314,7 @@ func rankAISearchCandidate(candidate aiSearchCandidate, search AISearchQuery) AI
 	title := cleanSearchText(candidate.article.Title)
 	summary := cleanSearchText(candidate.summaryText)
 	content := cleanSearchText(candidate.content)
-	fields := map[string]string{"title": title, "summary": summary, "content": content}
+	fields := map[string]string{"title": strings.TrimSpace(title + " " + cleanSearchText(candidate.article.TranslatedTitle)), "summary": summary, "content": content}
 	matchedTerms := make([]string, 0)
 	matchedFields := make([]string, 0, 3)
 	fieldSeen := make(map[string]bool)
@@ -343,6 +356,9 @@ func rankAISearchCandidate(candidate aiSearchCandidate, search AISearchQuery) AI
 	for _, term := range uniqueSearchTerms(search.Patterns, 4) {
 		apply(term, true, map[string]float64{"title": 18, "summary": 10, "content": 5})
 	}
+	if score == 0 {
+		return AISearchResult{}
+	}
 	for _, term := range uniqueSearchTerms(search.Optional, 12) {
 		apply(term, false, map[string]float64{"title": 4, "summary": 2, "content": 1})
 	}
@@ -351,9 +367,16 @@ func rankAISearchCandidate(candidate aiSearchCandidate, search AISearchQuery) AI
 	sort.SliceStable(matchedFields, func(i, j int) bool {
 		return fieldOrder[matchedFields[i]] < fieldOrder[matchedFields[j]]
 	})
-	excerptSource := summary
+	excerptSource := cleanSearchText(candidate.article.OriginalSummary)
 	if excerptSource == "" || !containsAnyFold(excerptSource, matchedTerms) {
-		excerptSource = content
+		switch {
+		case containsAnyFold(content, matchedTerms):
+			excerptSource = content
+		case containsAnyFold(summary, matchedTerms):
+			excerptSource = summary
+		case excerptSource == "":
+			excerptSource = content
+		}
 	}
 	if excerptSource == "" {
 		excerptSource = title

@@ -122,6 +122,7 @@ export function useSettingsAutoSave(settings: Ref<SettingsData> | (() => Setting
 
       // Save to backend using generated payload (alphabetically sorted)
       const payload = buildAutoSavePayload(settingsRef);
+      delete payload.ai_usage_tokens;
       // Ticker controls and the main settings use changed-key writes. A bulk
       // settings snapshot must not overwrite newer quick toolbar actions.
       for (const key of Object.keys(payload)) {

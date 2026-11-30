@@ -5,12 +5,13 @@ import { useI18n } from 'vue-i18n';
 import {
   PhPalette,
   PhMoon,
+  PhCheck,
+  PhSwatches,
   PhTranslate,
   PhPower,
   PhArchiveTray,
   PhTextT,
   PhTextAa,
-  PhArrowLineDown,
   PhRss,
 } from '@phosphor-icons/vue';
 import {
@@ -26,6 +27,7 @@ import {
 import FontFamilySelect from '@/components/settings/FontFamilySelect.vue';
 import TickerSettings from './TickerSettings.vue';
 import { tickerPreferencesKey } from '@/components/ticker/useTickerPreferences';
+import { normalizeThemeColor, themeColors } from '@/config/themeColors';
 import type { SettingsData } from '@/types/settings';
 
 const { t } = useI18n();
@@ -45,6 +47,7 @@ const emit = defineEmits<{
 const displayUiSize = computed(() => {
   return parseInt(props.settings.ui_font_size as any) || 16;
 });
+const selectedThemeColor = computed(() => normalizeThemeColor(props.settings.theme_color));
 
 function updateSetting(key: keyof SettingsData, value: any) {
   emit('update:settings', {
@@ -60,20 +63,19 @@ function updateUiFontSize(value: number) {
 </script>
 
 <template>
-  <SettingGroup :icon="PhPalette" :title="t('setting.general.application')">
+  <SettingGroup data-setting-id="setting.general.application" :icon="PhPalette" :title="t('setting.general.application')">
     <SettingWithToggle
+      data-setting-id="setting.general.startupOnBoot"
       :icon="PhPower"
       :title="t('setting.general.startupOnBoot')"
-      :description="t('setting.general.startupOnBootDesc')"
       :model-value="settings.startup_on_boot"
       @update:model-value="updateSetting('startup_on_boot', $event)"
     />
 
     <NestedSettingsContainer v-if="settings.startup_on_boot">
       <SubSettingItem
-        :icon="PhArrowLineDown"
+        data-setting-id="setting.general.startupMinimized"
         :title="t('setting.general.startupMinimized')"
-        :description="t('setting.general.startupMinimizedDesc')"
       >
         <ToggleControl
           :model-value="settings.startup_minimized"
@@ -83,17 +85,17 @@ function updateUiFontSize(value: number) {
     </NestedSettingsContainer>
 
     <SettingWithToggle
+      data-setting-id="setting.general.closeToTray"
       :icon="PhArchiveTray"
       :title="t('setting.general.closeToTray')"
-      :description="t('setting.general.closeToTrayDesc')"
       :model-value="settings.close_to_tray"
       @update:model-value="updateSetting('close_to_tray', $event)"
     />
 
     <SettingWithSelect
+      data-setting-id="setting.general.theme"
       :icon="PhMoon"
       :title="t('setting.general.theme')"
-      :description="t('setting.general.themeDesc')"
       :model-value="settings.theme"
       :options="[
         { value: 'light', label: t('setting.general.light') },
@@ -104,10 +106,41 @@ function updateUiFontSize(value: number) {
       @update:model-value="updateSetting('theme', $event)"
     />
 
+    <SettingItem
+      data-setting-id="setting.general.themeColor"
+      :icon="PhSwatches"
+      :title="t('setting.general.themeColor')"
+    >
+      <fieldset class="flex min-w-0 flex-wrap justify-end gap-1" :aria-label="t('setting.general.themeColor')">
+        <label v-for="color in themeColors" :key="color" class="relative cursor-pointer">
+          <input
+            type="radio"
+            name="theme-color"
+            :value="color"
+            :checked="color === selectedThemeColor"
+            class="peer sr-only"
+            @change="updateSetting('theme_color', color)"
+          />
+          <span
+            class="flex min-h-7 items-center gap-1 rounded-md border border-border bg-bg-primary px-1.5 text-xs transition-colors hover:bg-bg-tertiary peer-checked:border-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
+          >
+            <span
+              :data-theme-color="color"
+              class="grid size-3.5 shrink-0 place-items-center rounded-full bg-[var(--accent-color)] text-bg-primary"
+              aria-hidden="true"
+            >
+              <PhCheck v-if="color === selectedThemeColor" :size="11" weight="bold" />
+            </span>
+            {{ t(`setting.general.themeColors.${color}`) }}
+          </span>
+        </label>
+      </fieldset>
+    </SettingItem>
+
     <SettingWithSelect
+      data-setting-id="setting.general.language"
       :icon="PhTranslate"
       :title="t('setting.general.language')"
-      :description="t('setting.general.languageDesc')"
       :model-value="settings.language"
       :options="[
         { value: 'en-US', label: t('common.language.english') },
@@ -117,24 +150,14 @@ function updateUiFontSize(value: number) {
       @update:model-value="updateSetting('language', $event)"
     />
 
-    <SettingItem :icon="PhTextT" :title="t('setting.general.uiFontFamily')">
-      <template #description>
-        <div class="text-xs text-text-secondary hidden sm:block">
-          {{ t('setting.general.uiFontFamilyDesc') }}
-        </div>
-      </template>
+    <SettingItem data-setting-id="setting.general.uiFontFamily" :icon="PhTextT" :title="t('setting.general.uiFontFamily')">
       <FontFamilySelect
         :model-value="settings.ui_font_family"
         @update:model-value="updateSetting('ui_font_family', $event)"
       />
     </SettingItem>
 
-    <SettingItem :icon="PhTextAa" :title="t('setting.general.uiFontSize')">
-      <template #description>
-        <div class="text-xs text-text-secondary hidden sm:block">
-          {{ t('setting.general.uiFontSizeDesc') }}
-        </div>
-      </template>
+    <SettingItem data-setting-id="setting.general.uiFontSize" :icon="PhTextAa" :title="t('setting.general.uiFontSize')">
       <NumberControl
         :model-value="displayUiSize"
         :min="12"
@@ -146,9 +169,9 @@ function updateUiFontSize(value: number) {
 
     <div v-if="desktop" id="desktop-ticker-settings" tabindex="-1" class="scroll-mt-3">
       <SettingItem
+        data-setting-id="setting.ticker.title"
         :icon="PhRss"
         :title="t('setting.ticker.title')"
-        :description="t('setting.ticker.description')"
       >
         <ToggleControl
           :model-value="settings.ticker_enabled"

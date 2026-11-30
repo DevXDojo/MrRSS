@@ -28,13 +28,13 @@ defineOptions({
 const statusClass = computed(() => {
   switch (props.status.type) {
     case 'success':
-      return 'border-green-500/30 text-green-500';
+      return 'text-green-500';
     case 'error':
-      return 'border-red-500/30 text-red-500';
+      return 'text-red-500';
     case 'warning':
-      return 'border-yellow-500/30 text-yellow-500';
+      return 'text-yellow-500';
     default:
-      return 'border-border';
+      return 'text-text-secondary';
   }
 });
 
@@ -46,27 +46,12 @@ const displayIcon = computed(() => {
 </script>
 
 <template>
-  <div
-    class="status-box flex flex-col gap-2 p-3 bg-bg-primary border w-full sm:min-w-[120px]"
-    :class="statusClass"
-  >
-    <span class="text-sm text-text-secondary text-left">{{ status.label }}</span>
-    <div class="flex items-center gap-2">
-      <component :is="displayIcon" v-if="showIcon && displayIcon" :size="20" class="shrink-0" />
-      <div class="flex items-baseline gap-1">
-        <span class="text-xl sm:text-2xl font-bold text-text-primary">{{ status.value }}</span>
-        <span v-if="status.unit" class="text-sm text-text-secondary">{{ status.unit }}</span>
-      </div>
-    </div>
+  <div class="status-box flex min-w-0 flex-wrap items-baseline gap-x-2">
+    <dt class="text-xs text-text-secondary">{{ status.label }}</dt>
+    <dd class="m-0 flex flex-wrap items-center gap-x-1.5">
+      <component :is="displayIcon" v-if="showIcon && displayIcon" :size="14" class="shrink-0" :class="statusClass" aria-hidden="true" />
+      <span class="break-words text-sm leading-tight font-semibold text-text-primary tabular-nums">{{ status.value }}</span>
+      <span v-if="status.unit" class="text-xs text-text-secondary">{{ status.unit }}</span>
+    </dd>
   </div>
 </template>
-
-<style scoped>
-@reference "../../../style.css";
-.status-box {
-  border-radius: var(--ui-radius-surface);
-  transition:
-    border-color var(--ui-transition-fast),
-    color var(--ui-transition-fast);
-}
-</style>

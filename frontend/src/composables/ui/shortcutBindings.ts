@@ -58,6 +58,73 @@ export const defaultShortcuts: Readonly<KeyboardShortcuts> = {
   toggleTicker: 'Shift+t',
 };
 
+export function parseShortcutSettings(value: unknown): KeyboardShortcuts {
+  const bindings = { ...defaultShortcuts };
+  let saved: unknown;
+  try {
+    saved = typeof value === 'string' ? JSON.parse(value || '{}') : value;
+  } catch {
+    return bindings;
+  }
+  if (!saved || typeof saved !== 'object') return bindings;
+
+  for (const action of Object.keys(bindings) as (keyof KeyboardShortcuts)[]) {
+    const binding = (saved as Partial<Record<keyof KeyboardShortcuts, unknown>>)[action];
+    if (typeof binding === 'string') bindings[action] = binding;
+  }
+  return bindings;
+}
+
+export function splitShortcutKeys(value: string): string[] {
+  if (value === '+') return [value];
+  if (value.endsWith('++')) return [...value.slice(0, -2).split('+'), '+'];
+  return value.split('+');
+}
+
+const shortcutAliases = new Map(
+  Object.entries({
+    control: 'ctrl',
+    '⌃': 'ctrl',
+    option: 'alt',
+    '⌥': 'alt',
+    '⇧': 'shift',
+    cmd: 'meta',
+    command: 'meta',
+    win: 'meta',
+    windows: 'meta',
+    '⌘': 'meta',
+    esc: 'escape',
+    return: 'enter',
+    '↵': 'enter',
+    '␣': 'space',
+    '←': 'arrowleft',
+    '↑': 'arrowup',
+    '→': 'arrowright',
+    '↓': 'arrowdown',
+  })
+);
+const shortcutModifiers = new Set(['ctrl', 'alt', 'shift', 'meta']);
+
+export function normalizeShortcut(value: string): string | undefined {
+  const text = value
+    .trim()
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/([⌃⌥⇧⌘])(?=[^+\s])/gu, '$1+')
+    .replace(/\s*\+\s*|\s+/gu, '+');
+  const parts = splitShortcutKeys(text).map((part) => shortcutAliases.get(part) ?? part);
+  const key = parts.pop();
+  if (
+    !key ||
+    shortcutModifiers.has(key) ||
+    new Set(parts).size !== parts.length ||
+    parts.some((part) => !shortcutModifiers.has(part))
+  )
+    return undefined;
+
+  return [...parts.sort(), key].join('+');
+}
+
 export const shortcutsEnabled = ref(true);
 export const shortcuts = ref<KeyboardShortcuts>({ ...defaultShortcuts });
 

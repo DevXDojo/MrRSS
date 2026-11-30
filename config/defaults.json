@@ -129,6 +129,7 @@
   "tencent_secret_id": "",
   "tencent_secret_key": "",
   "theme": "auto",
+  "theme_color": "blue",
   "ticker_always_on_top": true,
   "ticker_background_color": "#1e293b",
   "ticker_background_color_end": "#0f172a",

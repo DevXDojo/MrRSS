@@ -31,7 +31,7 @@ func NewAIService(registry *Registry, db *database.DB) AIService {
 // Summarize generates a summary
 func (s *aiService) Summarize(ctx context.Context, content string) (string, error) {
 	// Check AI usage limit
-	if !s.registry.AITracker().CanMakeRequest() {
+	if s.registry.AITracker().IsLimitReached() || !s.registry.AITracker().CanMakeRequest() {
 		return "", fmt.Errorf("daily AI usage limit reached")
 	}
 
@@ -63,21 +63,13 @@ func (s *aiService) Summarize(ctx context.Context, content string) (string, erro
 	client := ai.NewClientWithHTTPClient(clientConfig, httpClient)
 
 	// Generate summary
-	response, err := client.Request(content, "Summarize this article")
-	if err != nil {
-		return "", err
-	}
-
-	// Track usage
-	s.registry.AITracker().AddUsage(int64(len(content)))
-
-	return response, nil
+	return client.RequestContext(ai.WithUsageTracking(ctx, s.registry.AITracker()), content, "Summarize this article")
 }
 
 // Chat handles AI chat conversations
 func (s *aiService) Chat(ctx context.Context, sessionID int64, message string) (string, error) {
 	// Check AI usage limit
-	if !s.registry.AITracker().CanMakeRequest() {
+	if s.registry.AITracker().IsLimitReached() || !s.registry.AITracker().CanMakeRequest() {
 		return "", fmt.Errorf("daily AI usage limit reached")
 	}
 
@@ -109,15 +101,7 @@ func (s *aiService) Chat(ctx context.Context, sessionID int64, message string) (
 	client := ai.NewClientWithHTTPClient(clientConfig, httpClient)
 
 	// Send chat message
-	response, err := client.Request(message, "")
-	if err != nil {
-		return "", err
-	}
-
-	// Track usage
-	s.registry.AITracker().AddUsage(int64(len(message)))
-
-	return response, nil
+	return client.RequestContext(ai.WithUsageTracking(ctx, s.registry.AITracker()), message, "")
 }
 
 // Search performs semantic search
@@ -170,7 +154,7 @@ func (s *aiService) TestConfig(ctx context.Context) error {
 	client := ai.NewClientWithHTTPClient(clientConfig, httpClient)
 
 	// Try a simple test request
-	_, err = client.Request("", "test")
+	_, err = client.RequestContext(ai.WithUsageTracking(ctx, s.registry.AITracker()), "", "test")
 	return err
 }
 

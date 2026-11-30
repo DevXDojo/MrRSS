@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, computed } from 'vue';
+import { ref, watch, computed, useId, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhPlus, PhFunnel } from '@phosphor-icons/vue';
+import { PhPlus, PhInfo } from '@phosphor-icons/vue';
 import type { FilterCondition } from '@/types/filter';
 import type { SavedFilter } from '@/types/filter';
 import { useFilterFields } from '@/composables/filter/useFilterFields';
 import { useFilterConditions } from '@/composables/filter/useFilterConditions';
 import RuleConditionItem from '../rules/RuleConditionItem.vue';
+import RuleLogicConnector from '../rules/RuleLogicConnector.vue';
 import BaseModal from '@/components/common/BaseModal.vue';
 import ModalFooter from '@/components/common/ModalFooter.vue';
-import TipBox from '@/components/settings/base/TipBox.vue';
+import { useConditionValidation } from '@/composables/rules/useConditionValidation';
 
 const { t } = useI18n();
 
@@ -32,18 +33,22 @@ const emit = defineEmits<{
 
 // Filter name input
 const filterName = ref('');
+const filterNameId = useId();
+const filterNameInput = useTemplateRef<HTMLInputElement>('filterNameInput');
+const addConditionButton = useTemplateRef<HTMLButtonElement>('addConditionButton');
+const attemptedSave = ref(false);
 
 // Use filter composables
-const { logicOptions, onFieldChange: handleFieldChange } = useFilterFields();
+const { onFieldChange: handleFieldChange } = useFilterFields();
 
 const {
   conditions,
   initializeConditions,
-  addCondition,
+  addCondition: addDraftCondition,
   removeCondition,
   toggleNegate,
-  getValidConditions,
 } = useFilterConditions();
+const conditionValidation = useConditionValidation(conditions);
 
 // Safe computed for current filters
 const safeCurrentFilters = computed(() => {
@@ -67,6 +72,8 @@ watch(
   () => props.show,
   (newVal) => {
     if (newVal) {
+      attemptedSave.value = false;
+      conditionValidation.resetValidation();
       if (props.editFilter) {
         // Edit mode: load existing filter
         filterName.value = props.editFilter.name;
@@ -86,22 +93,14 @@ watch(
         initializeConditions([]);
       }
     }
-  }
+  },
+  { immediate: true }
 );
 
-onMounted(() => {
-  if (props.show) {
-    if (props.editFilter) {
-      filterName.value = props.editFilter.name;
-      try {
-        const existingConditions = JSON.parse(props.editFilter.conditions);
-        initializeConditions(existingConditions);
-      } catch {
-        initializeConditions([]);
-      }
-    }
-  }
-});
+function addCondition() {
+  addDraftCondition();
+  conditionValidation.focusValue(conditions.value.length - 1);
+}
 
 function onFieldChangeIndex(index: number): void {
   handleFieldChange(conditions.value[index]);
@@ -112,85 +111,86 @@ function close() {
 }
 
 function save() {
+  attemptedSave.value = true;
   if (!filterName.value.trim()) {
-    window.showToast(t('sidebar.savedFilters.nameRequired'), 'error');
+    filterNameInput.value?.focus();
     return;
   }
 
-  const validConditions = getValidConditions();
-  if (validConditions.length === 0) {
-    window.showToast(t('sidebar.savedFilters.conditionsRequired'), 'error');
+  if (conditions.value.length === 0) {
+    addConditionButton.value?.focus();
     return;
   }
+  if (!conditionValidation.validate()) return;
 
-  emit('save', filterName.value.trim(), validConditions);
+  emit('save', filterName.value.trim(), [...conditions.value]);
   emit('close');
 }
 </script>
 
 <template>
-  <BaseModal v-if="show" size="2xl" :z-index="100" max-height="85vh" @close="close">
-    <!-- Custom Header -->
-    <template #header>
-      <h3 class="text-lg font-semibold m-0 flex items-center gap-2 text-text-primary">
-        <PhFunnel :size="20" />
-        {{ modalTitle }}
-      </h3>
-    </template>
-
-    <!-- Content -->
-    <div class="px-4 sm:px-6 pt-6 sm:pt-8 pb-20 sm:pb-24">
+  <BaseModal v-if="show" :title="modalTitle" size="2xl" :z-index="100" @close="close">
+    <div class="space-y-4 px-4 py-3 sm:px-5 sm:py-4">
       <!-- Filter Name Input -->
-      <div class="mb-4">
-        <label class="block text-sm font-medium text-text-primary mb-2">
+      <div>
+        <label :for="filterNameId" class="mb-1 block text-sm font-medium">
           {{ t('sidebar.savedFilters.filterName') }}
         </label>
         <input
           v-model="filterName"
+          :id="filterNameId"
+          ref="filterNameInput"
           type="text"
-          class="w-full bg-bg-tertiary border border-border rounded-lg px-3 py-2 text-sm focus:border-accent focus:outline-none transition-colors"
+          :aria-invalid="(attemptedSave && !filterName.trim()) || undefined"
+          class="filter-name w-full rounded-md border px-3 py-2 text-sm"
           :placeholder="t('sidebar.savedFilters.filterNamePlaceholder')"
         />
+        <p
+          v-if="attemptedSave && !filterName.trim()"
+          role="alert"
+          class="mt-1 text-xs"
+          style="color: var(--overlay-danger)"
+        >
+          {{ t('sidebar.savedFilters.nameRequired') }}
+        </p>
       </div>
 
       <!-- Filter Conditions -->
-      <div class="mt-4">
-        <h4 class="text-sm font-medium text-text-primary mb-3">
+      <div :id="conditionValidation.containerId" class="space-y-2">
+        <h4 class="text-sm font-semibold">
           {{ t('modal.filter.filterConditions') }}
         </h4>
 
         <!-- Logic Precedence Tip -->
-        <TipBox type="help" class="mb-4" :title="t('modal.filter.logicPrecedence')" />
+        <p v-if="conditions.length > 1" class="flex items-start gap-2 text-xs text-text-secondary">
+          <PhInfo :size="15" class="shrink-0" aria-hidden="true" />
+          {{ t('modal.filter.logicPrecedence') }}
+        </p>
 
         <!-- Empty state -->
-        <div v-if="conditions.length === 0" class="text-center text-text-secondary py-8">
-          <PhFunnel :size="48" class="mx-auto mb-3 opacity-50" />
-          <p>{{ t('modal.filter.noFiltersApplied') }}</p>
-        </div>
+        <p
+          v-if="conditions.length === 0"
+          :role="attemptedSave && filterName.trim() ? 'alert' : undefined"
+          class="text-sm"
+          :class="attemptedSave && filterName.trim() ? 'empty-error' : 'text-text-secondary'"
+        >
+          {{ t('sidebar.savedFilters.conditionsRequired') }}
+        </p>
 
         <!-- Condition list -->
-        <div v-else class="space-y-3">
+        <div v-else>
           <div v-for="(condition, index) in conditions" :key="condition.id">
-            <!-- Logic connector -->
-            <div v-if="index > 0" class="flex items-center justify-center my-3">
-              <div class="flex-1 h-px bg-border"></div>
-              <div class="logic-connector mx-3">
-                <button
-                  v-for="opt in logicOptions"
-                  :key="opt.value"
-                  :class="['logic-btn', condition.logic === opt.value ? 'active' : '']"
-                  @click="(condition.logic as 'and' | 'or' | null) = opt.value"
-                >
-                  {{ t(opt.labelKey) }}
-                </button>
-              </div>
-              <div class="flex-1 h-px bg-border"></div>
-            </div>
+            <RuleLogicConnector
+              v-if="index > 0"
+              :logic="condition.logic || 'and'"
+              @update="condition.logic = $event"
+            />
 
             <!-- Condition card -->
             <RuleConditionItem
               :condition="condition"
               :index="index"
+              :incomplete="conditionValidation.isIncomplete(condition)"
               @update:field="
                 (value) => {
                   condition.field = value;
@@ -208,7 +208,9 @@ function save() {
 
         <!-- Add condition button -->
         <button
-          class="btn-secondary w-full mt-4 flex items-center justify-center gap-2"
+          ref="addConditionButton"
+          type="button"
+          class="overlay-button overlay-ghost"
           @click="addCondition"
         >
           <PhPlus :size="18" />
@@ -235,25 +237,16 @@ function save() {
 </template>
 
 <style scoped>
-@reference "../../../style.css";
-.btn-secondary {
-  @apply bg-bg-tertiary text-text-primary border border-border px-4 py-2.5 rounded-lg cursor-pointer font-medium hover:bg-bg-secondary transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+.filter-name {
+  border-color: var(--overlay-line);
+  background-color: var(--overlay-inset);
 }
 
-.logic-connector {
-  @apply flex items-center gap-1 bg-bg-tertiary rounded-full p-1;
+.filter-name[aria-invalid='true'] {
+  border-color: var(--overlay-danger);
 }
 
-.logic-btn {
-  @apply px-3 py-1 text-xs font-bold rounded-full transition-all cursor-pointer;
-  @apply text-text-secondary bg-transparent;
-}
-
-.logic-btn:hover {
-  @apply text-text-primary bg-bg-secondary;
-}
-
-.logic-btn.active {
-  @apply text-white bg-accent;
+.empty-error {
+  color: var(--overlay-danger);
 }
 </style>

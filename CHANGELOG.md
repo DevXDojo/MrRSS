@@ -7,6 +7,75 @@ All notable changes to MrRSS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1] - 2026-11-30
+
+### Added
+
+- Search saved articles offline with keywords or natural-language queries, and find related articles from your subscriptions while reading.
+- Find settings by name or by describing what you want to do. Search results open the matching controls, and the search page surfaces frequently used settings.
+- Choose from five accent colors in both light and dark modes.
+- Discover feeds from links in recent articles, preview recent posts, and rank candidates by topic similarity. MrRSS can suggest an existing category when you subscribe.
+- Choose the articles for an AI reading report, preview the source passages, and follow citations with quotes checked against the source text.
+
+### Changed
+
+- Reorganize Settings with more compact controls and a horizontal tab bar on narrow screens. AI profile and rule editors ask before discarding changes, and the data directory controls show pending moves in place.
+- Show a reading activity chart in Statistics and group version, update, and feedback actions on the About page.
+- Use consistent layouts and keyboard focus across dialogs and menus. Organize subscription, AI profile, and rule forms into tabs and highlight incomplete conditions before saving.
+- Align the feed and article search bars, preview and reorder article toolbar actions, and show the affected list before marking articles as read in bulk.
+- Rank AI-assisted search results locally and fall back to local results when the AI service is unavailable or over quota. Use more context for translations, article chat, and long summaries, and use provider-reported token counts when available.
+
+### Fixed
+
+- Keep distinct RSS articles that share a page address. Refreshing an affected feed restores articles still in the feed. (#1315)
+- Require a new API key to test an AI endpoint on a different origin from the saved profile.
+
+## [1.4.1-beta.2] - 2026-11-29
+
+### Changed
+
+- Edit AI profiles and filter rules in dialogs over Settings. Closing a dialog with unsaved changes asks for confirmation, and a failed save leaves the form open to retry.
+- Update the suggested questions in Settings search and keep feed bulk actions accessible on narrow screens.
+- Show reading activity over time in Statistics using counts of articles marked as read. The All Time view shows totals.
+- Show the installed version and update actions together on the About page, alongside links for feedback and sponsorship.
+- Use a consistent layout for dialogs, menus, and pickers. Dialogs open with focus on the container, and keyboard navigation shows a thin outline around the focused control. Tab stays in the active dialog, and closing it returns focus to the opener when available.
+- Apply article-list sorting and grouping immediately, preview and reorder article toolbar actions, and show which list will be affected before marking articles as read in bulk.
+- Group subscription editing, AI profile settings, and rule editing into tabs. Highlight incomplete filter or rule conditions, keep a subscription address after a failed preview, and keep a failed tag edit open for retry.
+
+### Fixed
+
+- Keep distinct RSS reports, such as those from Agent Radar, when they share a page address. Refreshing an affected feed restores reports still in the feed. (#1315)
+
+## [1.4.1-beta.1] - 2026-11-29
+
+### Changed
+
+- Reorganize the Settings window with denser rows, more consistent controls, and clearer group actions. Narrow windows use a horizontal tab bar.
+- Open longer setting descriptions from the help icon by hovering, tapping, or focusing it with the keyboard. Previews stay visible next to their controls.
+- Show the current data directory alongside a Change button. Browse or enter a new location when needed, and review or cancel a pending move from the same section.
+- Group related controls for AI profiles, translation, feed management, shortcuts, and integrations so actions appear alongside the settings they affect.
+- Apply most numeric settings after you finish editing the field.
+
+## [1.4.0-beta.1] - 2026-11-29
+
+### Added
+
+- Search saved articles locally with keywords or natural-language queries. The article reader also suggests related articles from your subscriptions. Both features work offline.
+- Find settings by name or by describing what you want to do. Results open the matching controls, and the search page surfaces frequently used settings.
+- Choose from five accent colors for buttons, links, and selected items in both light and dark modes.
+- Discover feeds from links in recent articles, rank candidates by topic similarity, and preview their recent posts. When adding a subscription, apply a suggestion from your existing categories.
+- Select the articles to include in an AI reading report, preview the passages it will use, and follow citations with quotes checked against the source text.
+
+### Changed
+
+- Use AI to expand article search queries and rank the results locally. If AI search is disabled, unavailable, or over quota, show local matches when available.
+- Keep more context in AI translations by translating neighboring passages together. Use relevant passages for article chat and preserve evidence from across long articles when generating summaries.
+- Count tokens using usage data returned by AI providers when available, and estimate usage for providers that omit it.
+
+### Fixed
+
+- Require a new API key when testing an AI profile against a different origin, so a key saved for one provider stays with that provider.
+
 ## [1.3.45] - 2026-11-27
 
 ### Added

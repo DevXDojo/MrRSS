@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, type Ref } from 'vue';
+import { ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import BaseModal from '@/components/common/BaseModal.vue';
 import ModalFooter from '@/components/common/ModalFooter.vue';
@@ -37,15 +37,7 @@ const emit = defineEmits<{
 }>();
 
 const inputValue = ref(props.defaultValue);
-const inputRef: Ref<HTMLInputElement | null> = ref(null);
-
-onMounted(() => {
-  // Focus the input when dialog opens
-  if (inputRef.value) {
-    inputRef.value.focus();
-    inputRef.value.select();
-  }
-});
+const suggestionsId = useId();
 
 function handleConfirm() {
   emit('confirm', inputValue.value);
@@ -63,7 +55,7 @@ function handleClose() {
 }
 
 function handleKeyDown(e: KeyboardEvent) {
-  if (e.key === 'Enter') {
+  if (e.key === 'Enter' && !e.isComposing && !e.repeat) {
     e.preventDefault();
     handleConfirm();
   }
@@ -73,20 +65,20 @@ function handleKeyDown(e: KeyboardEvent) {
 <template>
   <BaseModal :title="title" size="md" :closable="false" :z-index="150" @close="handleClose">
     <!-- Body -->
-    <div class="p-3 sm:p-5">
+    <div class="px-4 py-3 sm:px-5 sm:py-4">
       <p v-if="message" class="m-0 mb-2 sm:mb-3 text-text-primary text-sm sm:text-base">
         {{ message }}
       </p>
       <input
-        ref="inputRef"
         v-model="inputValue"
         type="text"
+        :aria-label="placeholder || title"
         :placeholder="placeholder"
-        :list="suggestions.length > 0 ? 'input-suggestions' : undefined"
+        :list="suggestions.length > 0 ? suggestionsId : undefined"
         class="input-field w-full text-sm sm:text-base"
         @keydown="handleKeyDown"
       />
-      <datalist v-if="suggestions.length > 0" id="input-suggestions">
+      <datalist v-if="suggestions.length > 0" :id="suggestionsId">
         <option v-for="suggestion in suggestions" :key="suggestion" :value="suggestion" />
       </datalist>
     </div>
@@ -111,6 +103,6 @@ function handleKeyDown(e: KeyboardEvent) {
 @reference "../../../style.css";
 .input-field {
   @apply px-3 py-2 rounded-lg border border-border bg-bg-secondary text-text-primary;
-  @apply focus:outline-none focus:ring-2 focus:ring-accent;
+  @apply focus:border-accent;
 }
 </style>

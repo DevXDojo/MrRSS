@@ -43,6 +43,7 @@ type DiscoveryState struct {
 	Feeds      []discovery.DiscoveredBlog `json:"feeds,omitempty"`
 	Error      string                     `json:"error,omitempty"`
 	IsComplete bool                       `json:"is_complete"`
+	Cancel     context.CancelFunc         `json:"-"`
 }
 
 // Handler holds all dependencies for HTTP handlers.

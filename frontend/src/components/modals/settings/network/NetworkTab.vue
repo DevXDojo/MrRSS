@@ -28,7 +28,7 @@ function handleUpdateSettings(updatedSettings: SettingsData) {
 </script>
 
 <template>
-  <div class="space-y-4 sm:space-y-6">
+  <div class="space-y-3">
     <NetworkSettings />
 
     <ProxySettings :settings="settings" @update:settings="handleUpdateSettings" />

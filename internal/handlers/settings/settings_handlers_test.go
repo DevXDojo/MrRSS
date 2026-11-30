@@ -32,6 +32,20 @@ func (t *invalidatingTranslator) Translate(text, targetLang string) (string, err
 
 func (t *invalidatingTranslator) InvalidateCache() { t.invalidations++ }
 
+func TestSettingsSaveCannotOverwriteAIUsage(t *testing.T) {
+	h := setupHandlerWithDB(t)
+	defer h.DB.Close()
+	if err := h.AITracker.AddUsage(42); err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	HandleSettings(h, w, httptest.NewRequest(http.MethodPost, "/api/settings", bytes.NewBufferString(`{"ai_usage_tokens":"0","ai_usage_limit":"100"}`)))
+	usage, err := h.AITracker.GetCurrentUsage()
+	if w.Code != http.StatusOK || err != nil || usage != 42 {
+		t.Fatalf("status = %d usage = %d error = %v", w.Code, usage, err)
+	}
+}
+
 func TestTranslationSettingsInvalidateProvider(t *testing.T) {
 	for _, tc := range []struct {
 		key, value string
@@ -81,6 +95,33 @@ func TestHandleSettings_GET(t *testing.T) {
 	if data["language"] != "xx-YY" {
 		t.Fatalf("expected language xx-YY, got %s", data["language"])
 	}
+}
+
+func TestThemeColorRoundTrip(t *testing.T) {
+	h := setupHandlerWithDB(t)
+	defer h.DB.Close()
+
+	check := func(method, body, wantTheme, wantColor string) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		HandleSettings(h, w, httptest.NewRequest(method, "/api/settings", bytes.NewBufferString(body)))
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s settings: status = %d, body = %s", method, w.Code, w.Body.String())
+		}
+		var data map[string]string
+		if err := json.Unmarshal(w.Body.Bytes(), &data); err != nil {
+			t.Fatal(err)
+		}
+		if data["theme"] != wantTheme || data["theme_color"] != wantColor {
+			t.Fatalf("%s settings: got theme %q and color %q, want %q and %q", method, data["theme"], data["theme_color"], wantTheme, wantColor)
+		}
+	}
+
+	check(http.MethodGet, "", "auto", "blue")
+	check(http.MethodPost, `{"theme_color":"orange"}`, "auto", "orange")
+	check(http.MethodPost, `{"theme":"dark"}`, "dark", "orange")
+	check(http.MethodGet, "", "dark", "orange")
+	check(http.MethodPost, `{"theme_color":"blue"}`, "dark", "blue")
 }
 
 func TestTickerPreferencesRoundTrip(t *testing.T) {

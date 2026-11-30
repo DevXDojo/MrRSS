@@ -28,6 +28,7 @@ export interface MultiSelectDialogOptions {
   title: string;
   message: string;
   options: MultiSelectOption[];
+  searchable?: boolean;
   confirmText?: string;
   cancelText?: string;
 }

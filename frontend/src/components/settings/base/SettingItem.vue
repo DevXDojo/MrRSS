@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { Component } from 'vue';
+import SettingInfo from './SettingInfo.vue';
 
 interface Props {
   icon?: Component;
   title: string;
   description?: string;
+  descriptionDisplay?: 'info' | 'inline';
   required?: boolean;
   layout?: 'row' | 'column';
 }
@@ -12,6 +14,7 @@ interface Props {
 withDefaults(defineProps<Props>(), {
   icon: undefined,
   description: '',
+  descriptionDisplay: 'info',
   required: false,
   layout: 'row',
 });
@@ -19,22 +22,31 @@ withDefaults(defineProps<Props>(), {
 
 <template>
   <div class="setting-item" :class="{ 'setting-item-column': layout === 'column' }">
-    <div
-      class="flex-1 flex items-center sm:items-start gap-2 sm:gap-3 min-w-0"
-      :class="{ 'w-full': layout === 'column' }"
-    >
-      <component
-        :is="icon"
-        v-if="icon"
-        :size="20"
-        class="text-text-secondary mt-0.5 shrink-0 sm:w-6 sm:h-6"
-      />
-      <div class="flex-1 min-w-0">
-        <div class="font-medium mb-0 sm:mb-1 text-sm sm:text-base">
-          {{ title }} <span v-if="required" class="text-red-500">*</span>
+    <div class="setting-item-copy flex flex-1 items-start gap-2" :class="{ 'w-full': layout === 'column' }">
+      <slot name="icon">
+        <component
+          :is="icon"
+          v-if="icon"
+          :size="16"
+          class="mt-0.5 shrink-0 text-text-secondary"
+          aria-hidden="true"
+        />
+      </slot>
+      <div class="min-w-0 flex-1">
+        <div class="setting-label-line">
+          <SettingInfo v-if="description && descriptionDisplay === 'info' && !$slots.description" :label="title">
+            <template #label>
+              <span class="text-sm font-medium">{{ title }} <span v-if="required" class="text-red-500">*</span></span>
+            </template>
+            {{ description }}
+          </SettingInfo>
+          <div v-else class="min-w-0 wrap-anywhere text-sm font-medium">
+            {{ title }} <span v-if="required" class="text-red-500">*</span>
+          </div>
+          <span v-if="$slots.meta" class="setting-row-meta"><slot name="meta" /></span>
         </div>
         <slot name="description">
-          <div v-if="description" class="text-xs text-text-secondary hidden sm:block">
+          <div v-if="description && descriptionDisplay === 'inline'" class="text-xs text-text-secondary">
             {{ description }}
           </div>
         </slot>
@@ -56,30 +68,37 @@ withDefaults(defineProps<Props>(), {
 <style scoped>
 @reference "../../../style.css";
 .setting-item {
-  @apply flex items-center sm:items-start justify-between gap-2 sm:gap-4 p-2 sm:p-3 bg-bg-secondary border border-border;
-  border-radius: var(--ui-radius-surface);
-  transition:
-    border-color var(--ui-transition-fast),
-    background-color var(--ui-transition-fast);
+  @apply flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1;
+  min-height: var(--setting-row-height, 2.5rem);
+  padding-block: var(--setting-row-padding, 0.375rem);
+  padding-inline: var(--settings-row-inline, 0.75rem);
 }
 
 .setting-item-action {
-  @apply shrink-0;
+  @apply ml-auto max-w-full min-w-0 shrink-0;
+}
+
+.setting-item-copy {
+  min-width: min(8rem, 100%);
+}
+
+@media (max-width: 639px) {
+  .setting-item-copy {
+    min-width: min(7rem, 100%);
+  }
 }
 
 .setting-item-column {
   @apply flex-col items-stretch;
+  padding-block: 0.625rem;
+  row-gap: 0.5rem;
 }
 
 .setting-item-action-column {
   @apply w-full;
 }
 
-@media (max-width: 639px) {
-  .setting-item { align-items: stretch; flex-direction: column; }
-  .setting-item-action { min-width: 0; max-width: 100%; }
-  .setting-item-action :deep(input:not([type='checkbox'])),
-  .setting-item-action :deep(select),
-  .setting-item-action :deep(textarea) { max-width: 100%; }
-}
+.setting-item-action :deep(input:not([type='checkbox'])),
+.setting-item-action :deep(select),
+.setting-item-action :deep(textarea) { max-width: 100%; }
 </style>

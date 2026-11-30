@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 import type { Component } from 'vue';
+import { splitShortcutKeys } from '@/composables/ui/shortcutBindings';
 
 const { t } = useI18n();
 
@@ -31,7 +32,7 @@ function formatKey(key: string): string {
   if (!key) return t('setting.shortcut.notSet');
 
   // Convert key combinations to display format
-  const parts = key.split('+');
+  const parts = splitShortcutKeys(key);
   return parts
     .map((part: string) => {
       // Special key symbols
@@ -55,10 +56,10 @@ function formatKey(key: string): string {
 <template>
   <div class="shortcut-row">
     <div class="flex items-center gap-2 flex-1 min-w-0">
-      <component :is="item.icon" :size="20" class="text-text-secondary shrink-0" />
-      <span class="text-sm font-medium text-text-primary truncate">{{ item.label }}</span>
+      <component :is="item.icon" :size="15" class="shrink-0 text-text-secondary" aria-hidden="true" />
+      <span class="text-sm font-medium text-text-primary">{{ item.label }}</span>
     </div>
-    <button :class="['shortcut-key', isEditing ? 'recording' : '']" @click="emit('edit')">
+    <button type="button" :class="['shortcut-key', isEditing ? 'recording' : '']" :title="isEditing ? t('common.action.escToClear') : item.label" @click="emit('edit')">
       <span v-if="isEditing" class="text-accent animate-pulse text-xs sm:text-sm">
         {{ t('shortcut.pressKey') }}
       </span>
@@ -70,11 +71,14 @@ function formatKey(key: string): string {
 <style scoped>
 @reference "../../../../style.css";
 .shortcut-row {
-  @apply flex items-center justify-between gap-3 p-2 rounded-lg bg-bg-secondary border border-border;
+  @apply flex items-center justify-between gap-2 px-3 py-0.5;
+  min-height: var(--setting-row-height, 2.25rem);
 }
 
 .shortcut-key {
-  @apply px-3 py-1 rounded-md bg-bg-primary border border-border text-sm font-mono text-text-primary min-w-[80px] sm:min-w-[100px] text-center cursor-pointer transition-all;
+  @apply max-w-[45%] min-w-20 shrink-0 cursor-pointer border border-border bg-bg-secondary px-2 py-0.5 text-center font-mono text-xs break-words text-text-primary transition-colors;
+  min-height: var(--ui-control-height);
+  border-radius: var(--ui-radius-control);
 }
 
 .shortcut-key:hover {
@@ -83,7 +87,7 @@ function formatKey(key: string): string {
 
 .shortcut-key.recording {
   @apply border-accent;
-  background-color: rgba(59, 130, 246, 0.1);
+  background-color: color-mix(in srgb, var(--accent-color) 10%, var(--bg-primary));
 }
 
 .animate-pulse {

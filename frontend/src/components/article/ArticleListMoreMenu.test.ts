@@ -23,11 +23,11 @@ describe('article list more menu', () => {
     const wrapper = createMenu();
     try {
       const trigger = wrapper.get('button');
-      expect(trigger.classes()).toContain('text-accent');
+      expect(trigger.classes()).toContain('is-active');
       expect(trigger.find('span').exists()).toBe(false);
 
       await wrapper.setProps({ sortOrder: 'oldest', groupBy: 'date', filterCount: 0 });
-      expect(trigger.classes()).not.toContain('text-accent');
+      expect(trigger.classes()).not.toContain('is-active');
       expect(trigger.find('span').exists()).toBe(false);
     } finally {
       wrapper.unmount();
@@ -39,15 +39,15 @@ describe('article list more menu', () => {
     try {
       const trigger = wrapper.get('button');
       expect(document.querySelector('[role="dialog"]')).toBeNull();
-      await trigger.trigger('click');
+      await trigger.trigger('click', { detail: 1 });
       const panel = menuPanel();
       expect(panel.findAll('input[type="radio"]')).toHaveLength(5);
-      expect(panel.get('input[value="newest"]').element).toBe(document.activeElement);
+      expect(panel.element).toBe(document.activeElement);
       const selectionButton = panel
         .findAll('button')
         .find((button) => button.text().includes('article.action.selectArticles'))!;
-      await selectionButton.trigger('click');
-      expect(wrapper.emitted('select')).toHaveLength(1);
+      await selectionButton.trigger('click', { detail: 1 });
+      expect(wrapper.emitted('select')).toEqual([[false]]);
       expect(document.querySelector('[role="dialog"]')).toBeNull();
 
       await trigger.trigger('click');
@@ -81,6 +81,7 @@ describe('article list more menu', () => {
     try {
       const trigger = wrapper.get('button');
       await trigger.trigger('keydown', { key: 'ArrowDown' });
+      expect(menuPanel().get('input[value="newest"]').element).toBe(document.activeElement);
       await menuPanel().get('input[value="newest"]').trigger('keydown', { key: 'Escape' });
       expect(document.querySelector('[role="dialog"]')).toBeNull();
       expect(document.activeElement).toBe(trigger.element);

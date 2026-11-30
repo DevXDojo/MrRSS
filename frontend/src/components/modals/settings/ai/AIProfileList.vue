@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
   PhRobot,
@@ -15,8 +15,9 @@ import { SettingGroup } from '@/components/settings';
 import type { AIProfile, AIProfileTestResult, AIProfileFormData } from '@/types/aiProfile';
 import { useAIProfiles } from '@/composables/ai/useAIProfiles';
 import { getProviderIconUrl } from '@/composables/ai/useAIProvider';
-import AIProfileModal from './AIProfileModal.vue';
+import AIProfileEditor from './AIProfileEditor.vue';
 import { getAIErrorMessage } from '@/utils/aiError';
+import { useSettingsEditorNavigation } from '@/composables/ui/useSettingsEditorGuard';
 
 const { t } = useI18n();
 const {
@@ -30,10 +31,15 @@ const {
   profileToFormData,
 } = useAIProfiles();
 
-// Modal state
-const isModalOpen = ref(false);
+const canLeaveEditor = useSettingsEditorNavigation();
+const isEditorOpen = ref(false);
 const editProfileId = ref<number | null>(null);
 const editProfileData = ref<AIProfileFormData | undefined>(undefined);
+let editorTrigger: HTMLElement | null = null;
+let openRequest = 0;
+onBeforeUnmount(() => {
+  openRequest++;
+});
 
 // Test state
 const testResults = ref<Map<number, AIProfileTestResult>>(new Map());
@@ -45,40 +51,33 @@ onMounted(() => {
   fetchProfiles();
 });
 
-// Open modal for adding new profile
-function openAddModal() {
+async function openEditor(event: MouseEvent, profile?: AIProfile) {
+  const id = profile?.id ?? null;
+  const trigger = event.currentTarget as HTMLElement;
+  if (isEditorOpen.value && editProfileId.value === id) return;
+  if (!(await canLeaveEditor())) return;
+  const request = ++openRequest;
+  isEditorOpen.value = false;
+  const fullProfile = profile ? ((await getProfile(profile.id)) ?? profile) : undefined;
+  if (request !== openRequest) return;
+  editorTrigger = trigger;
+  editProfileId.value = id;
+  editProfileData.value = fullProfile ? profileToFormData(fullProfile) : undefined;
+  isEditorOpen.value = true;
+}
+
+async function closeEditor() {
+  isEditorOpen.value = false;
   editProfileId.value = null;
   editProfileData.value = undefined;
-  isModalOpen.value = true;
-}
-
-// Open modal for editing existing profile
-async function openEditModal(profile: AIProfile) {
-  editProfileId.value = profile.id;
-  // Fetch full profile data (with masked API key)
-  const fullProfile = await getProfile(profile.id);
-  if (fullProfile) {
-    editProfileData.value = profileToFormData(fullProfile);
-  } else {
-    editProfileData.value = profileToFormData(profile);
-  }
-  isModalOpen.value = true;
-}
-
-// Close modal
-function closeModal() {
-  isModalOpen.value = false;
-  editProfileId.value = null;
-  editProfileData.value = undefined;
-}
-
-// Handle modal save
-function handleModalSaved() {
-  fetchProfiles();
+  await nextTick();
+  editorTrigger?.focus({ preventScroll: true });
+  editorTrigger?.scrollIntoView?.({ block: 'nearest' });
 }
 
 // Delete profile with confirmation
 async function handleDelete(profile: AIProfile) {
+  if (isEditorOpen.value && editProfileId.value === profile.id && !(await canLeaveEditor())) return;
   const confirmed = await window.showConfirm({
     title: t('setting.ai.deleteProfileTitle'),
     message: t('setting.ai.deleteProfileConfirm', { name: profile.name }),
@@ -88,6 +87,7 @@ async function handleDelete(profile: AIProfile) {
   if (confirmed) {
     const success = await deleteProfile(profile.id);
     if (success) {
+      if (editProfileId.value === profile.id) await closeEditor();
       window.showToast(t('setting.ai.profileDeleted'), 'success');
       // Clear test result for this profile
       testResults.value.delete(profile.id);
@@ -140,140 +140,164 @@ function getTestError(profileId: number): string {
 </script>
 
 <template>
-  <SettingGroup :icon="PhRobot" :title="t('setting.ai.aiProfiles')">
-    <!-- Action Buttons -->
-    <div class="flex flex-wrap items-center gap-2">
-      <button type="button" class="btn-secondary" @click="openAddModal">
+  <SettingGroup
+    data-setting-id="setting.ai.aiProfiles"
+    :icon="PhRobot"
+    :title="t('setting.ai.aiProfiles')"
+    :description="t('setting.ai.isDanger')"
+  >
+    <template #actions>
+      <button
+        data-setting-id="setting.ai.addProfile"
+        type="button"
+        class="btn-secondary text-xs"
+        aria-haspopup="dialog"
+        @click="openEditor($event)"
+      >
         <PhPlus :size="16" />
         {{ t('setting.ai.addProfile') }}
       </button>
 
       <button
         type="button"
-        class="btn-secondary"
+        class="btn-secondary text-xs"
+        data-setting-id="setting.ai.testAllProfiles"
         :disabled="isTestingAll || profiles.length === 0"
         @click="handleTestAllProfiles"
       >
         <PhArrowClockwise :size="16" :class="{ 'animate-spin': isTestingAll }" />
         {{ isTestingAll ? t('setting.ai.testingAll') : t('setting.ai.testAllProfiles') }}
       </button>
-    </div>
+    </template>
 
     <!-- Loading State -->
-    <div v-if="isLoading && profiles.length === 0" class="py-8 text-center text-text-secondary">
-      <PhArrowClockwise :size="24" class="animate-spin mx-auto mb-2" />
+    <div
+      v-if="isLoading && profiles.length === 0"
+      class="flex items-center gap-2 px-3 py-2 text-sm text-text-secondary"
+      role="status"
+    >
+      <PhArrowClockwise :size="16" class="animate-spin" aria-hidden="true" />
       {{ t('common.state.loading') }}
     </div>
 
     <!-- Empty State -->
-    <div v-else-if="profiles.length === 0" class="py-8 text-center">
-      <PhRobot :size="48" class="mx-auto mb-3 text-text-tertiary" />
-      <div class="text-text-secondary mb-2">{{ t('setting.ai.noProfiles') }}</div>
+    <div v-else-if="profiles.length === 0" class="px-3 py-2">
+      <div class="text-sm text-text-secondary">{{ t('setting.ai.noProfiles') }}</div>
       <div class="text-xs text-text-tertiary">{{ t('setting.ai.noProfilesHint') }}</div>
     </div>
 
     <!-- Profiles List -->
-    <div v-else class="space-y-2">
-      <div v-for="profile in profiles" :key="profile.id" class="profile-item">
-        <div class="flex items-center gap-2 sm:gap-4">
-          <!-- AI Provider Logo -->
-          <div class="shrink-0 w-8 h-8 flex items-center justify-center">
-            <img
-              v-if="getProviderIconUrl(profile.model) ?? undefined"
-              :src="getProviderIconUrl(profile.model) ?? undefined"
-              :alt="profile.name"
-              class="w-7 h-7 object-contain"
-            />
-            <PhRobot v-else :size="28" class="text-text-tertiary" />
-          </div>
-
-          <!-- Profile Info -->
-          <div class="flex-1 min-w-0">
-            <div class="font-medium text-sm sm:text-base truncate">
-              {{ profile.name }}
+    <div v-else-if="profiles.length" class="divide-y divide-border">
+      <div v-for="profile in profiles" :key="profile.id" class="profile-record">
+        <div class="profile-item">
+          <div class="profile-row flex flex-wrap items-center gap-2.5">
+            <!-- AI Provider Logo -->
+            <div class="flex size-5 shrink-0 items-center justify-center">
+              <img
+                v-if="getProviderIconUrl(profile.model) ?? undefined"
+                :src="getProviderIconUrl(profile.model) ?? undefined"
+                alt=""
+                class="size-4 object-contain"
+              />
+              <PhRobot v-else :size="16" class="text-text-tertiary" aria-hidden="true" />
             </div>
-            <div class="mt-1.5 flex flex-wrap gap-1.5">
-              <div
-                class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-bg-tertiary text-xs"
-              >
-                <span class="text-text-tertiary">{{ t('setting.ai.endpoint') }}</span>
-                <span class="text-text-secondary font-mono">{{ profile.endpoint }}</span>
+
+            <!-- Profile Info -->
+            <div class="profile-info flex-1 min-w-0">
+              <div class="truncate text-sm font-medium" :title="profile.name">
+                {{ profile.name }}
               </div>
               <div
-                class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-bg-tertiary text-xs"
+                class="profile-details flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-text-secondary"
               >
-                <span class="text-text-tertiary">{{ t('setting.ai.model') }}</span>
-                <span class="text-text-secondary font-medium">{{ profile.model }}</span>
+                <span
+                  v-if="profile.model !== profile.name"
+                  class="max-w-full truncate"
+                  :title="profile.model"
+                  >{{ profile.model }}</span
+                >
+                <span
+                  class="profile-endpoint max-w-full min-w-0 truncate font-mono"
+                  :title="profile.endpoint"
+                  >{{ profile.endpoint }}</span
+                >
               </div>
             </div>
+
+            <!-- Test Result Indicator (only show when tested or testing) -->
+            <div class="shrink-0">
+              <div v-if="testingProfiles.has(profile.id)" class="status-indicator">
+                <PhArrowClockwise :size="16" class="animate-spin text-text-secondary" />
+              </div>
+              <div
+                v-else-if="getTestStatus(profile.id) === 'success'"
+                class="status-indicator status-success"
+                :title="t('setting.ai.connectionSuccess')"
+              >
+                <PhCheck :size="14" class="text-green-500" />
+              </div>
+              <div
+                v-else-if="getTestStatus(profile.id) === 'error'"
+                class="status-indicator status-error"
+                :title="getTestError(profile.id)"
+              >
+                <PhX :size="14" class="text-red-500" />
+              </div>
+            </div>
+
+            <!-- Action buttons -->
+            <div class="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                class="setting-icon-action"
+                :disabled="testingProfiles.has(profile.id)"
+                :title="t('setting.ai.testProfile')"
+                :aria-label="t('setting.ai.testProfile')"
+                @click="handleTestProfile(profile)"
+              >
+                <PhTestTube :size="16" />
+              </button>
+              <button
+                type="button"
+                class="setting-icon-action"
+                :title="t('setting.ai.editProfile')"
+                :aria-label="t('setting.ai.editProfile')"
+                  aria-haspopup="dialog"
+                @click="openEditor($event, profile)"
+              >
+                <PhPencil :size="16" />
+              </button>
+              <button
+                type="button"
+                class="setting-icon-action setting-icon-action-danger"
+                :title="t('setting.ai.deleteProfile')"
+                :aria-label="t('setting.ai.deleteProfile')"
+                @click="handleDelete(profile)"
+              >
+                <PhTrash :size="16" />
+              </button>
+            </div>
           </div>
 
-          <!-- Test Result Indicator (only show when tested or testing) -->
-          <div class="shrink-0">
-            <div v-if="testingProfiles.has(profile.id)" class="status-indicator">
-              <PhArrowClockwise :size="16" class="animate-spin text-text-secondary" />
-            </div>
-            <div
-              v-else-if="getTestStatus(profile.id) === 'success'"
-              class="status-indicator status-success"
-              :title="t('setting.ai.connectionSuccess')"
-            >
-              <PhCheck :size="14" class="text-green-500" />
-            </div>
-            <div
-              v-else-if="getTestStatus(profile.id) === 'error'"
-              class="status-indicator status-error"
-              :title="getTestError(profile.id)"
-            >
-              <PhX :size="14" class="text-red-500" />
-            </div>
+          <!-- Test Result Details (shown when there's an error) -->
+          <div
+            v-if="
+              testResults.get(profile.id)?.error_message && getTestStatus(profile.id) === 'error'
+            "
+            role="status"
+            class="mt-1.5 rounded bg-red-500/5 px-2 py-1 text-xs break-words text-red-500"
+          >
+            {{ getTestError(profile.id) }}
           </div>
-
-          <!-- Action buttons -->
-          <div class="flex items-center gap-1 sm:gap-2 shrink-0">
-            <button
-              class="action-btn"
-              :disabled="testingProfiles.has(profile.id)"
-              :title="t('setting.ai.testProfile')"
-              @click="handleTestProfile(profile)"
-            >
-              <PhTestTube :size="18" class="sm:w-5 sm:h-5" />
-            </button>
-            <button
-              class="action-btn"
-              :title="t('setting.ai.editProfile')"
-              @click="openEditModal(profile)"
-            >
-              <PhPencil :size="18" class="sm:w-5 sm:h-5" />
-            </button>
-            <button
-              class="action-btn danger"
-              :title="t('setting.ai.deleteProfile')"
-              @click="handleDelete(profile)"
-            >
-              <PhTrash :size="18" class="sm:w-5 sm:h-5" />
-            </button>
-          </div>
-        </div>
-
-        <!-- Test Result Details (shown when there's an error) -->
-        <div
-          v-if="testResults.get(profile.id)?.error_message && getTestStatus(profile.id) === 'error'"
-          class="mt-2 text-xs text-red-500 bg-red-500/5 rounded p-2 break-words"
-        >
-          {{ getTestError(profile.id) }}
         </div>
       </div>
     </div>
   </SettingGroup>
-
-  <!-- Profile Modal -->
-  <AIProfileModal
-    :is-open="isModalOpen"
+  <AIProfileEditor
+    v-if="isEditorOpen"
     :edit-profile-id="editProfileId"
     :initial-data="editProfileData"
-    @close="closeModal"
-    @saved="handleModalSaved"
+    @close="closeEditor"
   />
 </template>
 
@@ -281,16 +305,38 @@ function getTestError(profileId: number): string {
 @reference "../../../../style.css";
 /* Profile item styling - similar to RuleItem */
 .profile-item {
-  @apply p-2 sm:p-3 rounded-lg bg-bg-secondary border border-border transition-all;
+  @apply px-3 py-1 transition-colors;
+  min-height: var(--setting-list-row-height);
 }
 
 .profile-item:hover {
-  @apply bg-bg-tertiary;
+  @apply bg-bg-secondary;
 }
 
-/* Info badges */
-.info-badge {
-  @apply inline-flex items-center px-1.5 sm:px-2 py-0.5 rounded text-[10px] sm:text-xs bg-bg-tertiary;
+@container settings-pane (min-width: 36rem) {
+  .profile-info {
+    display: grid;
+    grid-template-columns: minmax(90px, 0.78fr) minmax(0, 2.2fr);
+    align-items: center;
+    gap: 8px;
+  }
+
+  .profile-details {
+    flex-wrap: nowrap;
+  }
+
+  .profile-endpoint {
+    flex: 1 1 auto;
+  }
+}
+
+@container settings-pane (max-width: 26rem) {
+  .profile-info {
+    flex-basis: 70%;
+  }
+  .profile-row > div:last-child {
+    margin-inline-start: auto;
+  }
 }
 
 /* Status indicator */
@@ -304,19 +350,6 @@ function getTestError(profileId: number): string {
 
 .status-indicator.status-error {
   @apply bg-red-500/10;
-}
-
-/* Action buttons */
-.action-btn {
-  @apply p-1.5 sm:p-2 rounded-lg bg-transparent border-none cursor-pointer text-text-secondary hover:bg-bg-tertiary hover:text-text-primary transition-all;
-}
-
-.action-btn.danger:hover {
-  @apply text-red-500 bg-red-500/10;
-}
-
-.action-btn:disabled {
-  @apply opacity-50 cursor-not-allowed;
 }
 
 /* Loading spinner */

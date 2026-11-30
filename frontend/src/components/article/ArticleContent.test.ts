@@ -86,7 +86,13 @@ describe('reader translation recovery', () => {
           JSON.stringify({ summary: rssSummary, sentence_count: 2, is_too_short: false })
         );
       if (url === '/api/articles/translate-text') {
-        const { text } = JSON.parse(String(options?.body));
+        const { text, segments } = JSON.parse(String(options?.body));
+        if (Array.isArray(segments))
+          return new Response(
+            JSON.stringify({
+              segments: segments.map((segment: string) => ({ translated_text: `译文 ${segment}` })),
+            })
+          );
         if (limited && first && text === (rssSummary || 'First paragraph')) {
           first = false;
           return new Response(null, { status: 429, headers: { 'Retry-After': '3' } });
@@ -161,6 +167,37 @@ describe('reader translation recovery', () => {
     );
     expect(paragraphs).toHaveLength(2);
     expect(window.showToast).not.toHaveBeenCalled();
+  });
+
+  it('translates AI paragraphs in article order with section and prior translation context', async () => {
+    const mock = mockTranslations(false, '', 'rss', {
+      translation_provider: 'ai',
+      translation_trigger_mode: 'manual',
+    });
+    const view = reader(
+      '<h2>Setup</h2><p>First paragraph</p><p>Second paragraph</p><h2>Deploy</h2><p>Third paragraph</p>'
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    const translation = view.vm.translateEntireArticle();
+    await vi.advanceTimersByTimeAsync(0);
+    await translation;
+
+    const requests = mock.mock.calls
+      .filter(([url]) => url === '/api/articles/translate-text')
+      .map(([, options]) => JSON.parse(String(options?.body)));
+    expect(requests[0].text).toBe('Title');
+    const batches = requests.slice(1);
+    expect(batches.map((request) => request.segments)).toEqual([
+      ['Setup', 'First paragraph', 'Second paragraph'],
+      ['Deploy', 'Third paragraph'],
+    ]);
+    expect(batches[1].article_context).toEqual({
+      title: 'Title',
+      heading: 'Deploy',
+      previous: 'Second paragraph',
+      previous_translation: '译文 Second paragraph',
+    });
+    expect(view.findAll('.translation-text')).toHaveLength(5);
   });
 
   it('cancels the old article while waiting and translates the new selection', async () => {

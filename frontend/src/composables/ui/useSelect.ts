@@ -2,6 +2,7 @@ import {
   ref,
   shallowRef,
   computed,
+  nextTick,
   onMounted,
   onUnmounted,
   type Ref,
@@ -10,13 +11,10 @@ import {
 import type { SelectOption } from '@/types/select';
 
 // Global state to track currently open dropdown
-let openDropdownId: string | null = null;
-let registerOpenDropdown: ((id: string | null) => void) | null = null;
+let closeOpenDropdown: (() => void) | undefined;
 
 interface UseSelectOptions {
-  options: SelectOption[];
   isOpen: Ref<boolean>;
-  dropdownId?: string;
   position?: Ref<'bottom' | 'top' | 'auto'>;
   width?: Ref<string>;
   maxWidth?: Ref<string>;
@@ -48,30 +46,70 @@ export function useSelect(options: UseSelectOptions) {
 
   // Register this dropdown as the open one
   function registerAsOpen() {
-    if (options.dropdownId) {
-      openDropdownId = options.dropdownId;
-      // Notify other dropdowns to close
-      if (registerOpenDropdown) {
-        registerOpenDropdown(options.dropdownId);
-      }
-    }
+    if (closeOpenDropdown === closeDropdown) return;
+    closeOpenDropdown?.();
+    closeOpenDropdown = closeDropdown;
   }
 
   // Unregister this dropdown
   function unregisterAsOpen() {
-    if (options.dropdownId && openDropdownId === options.dropdownId) {
-      openDropdownId = null;
-      if (registerOpenDropdown) {
-        registerOpenDropdown(null);
-      }
-    }
+    if (closeOpenDropdown === closeDropdown) closeOpenDropdown = undefined;
   }
 
-  // Handle other dropdown opening
-  function onOtherDropdownOpen(id: string | null) {
-    if (options.dropdownId && id !== options.dropdownId) {
-      options.isOpen.value = false;
-      resetIndex();
+  function closeDropdown() {
+    options.isOpen.value = false;
+    resetIndex();
+    unregisterAsOpen();
+    cleanupScrollListener();
+  }
+
+  function handleNavigation(
+    event: KeyboardEvent,
+    items: readonly SelectOption[],
+    choose: (option: SelectOption) => void,
+    toggle: () => void
+  ) {
+    if (event.isComposing || event.defaultPrevented) return;
+    if (options.isOpen.value && (event.key === 'Escape' || event.key === 'Tab')) {
+      closeDropdown();
+      triggerRef.value?.focus({ preventScroll: true });
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
+    const move = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    if (move) {
+      event.preventDefault();
+      if (!options.isOpen.value) toggle();
+      const enabled = items
+        .map((item, index) => (item.disabled ? -1 : index))
+        .filter((index) => index >= 0);
+      const current = enabled.indexOf(selectedIndex.value);
+      if (enabled.length) {
+        const next =
+          current < 0
+            ? move > 0
+              ? 0
+              : enabled.length - 1
+            : (current + move + enabled.length) % enabled.length;
+        selectedIndex.value = enabled[next];
+        void nextTick(() =>
+          dropdownRef.value
+            ?.querySelectorAll('.select-option')
+            [enabled[next]]?.scrollIntoView?.({ block: 'nearest' })
+        );
+      }
+    } else if (
+      options.isOpen.value &&
+      (event.key === 'Enter' || (event.key === ' ' && event.target === triggerRef.value))
+    ) {
+      const item = items[selectedIndex.value];
+      if (item && !item.disabled) {
+        event.preventDefault();
+        choose(item);
+      }
     }
   }
 
@@ -84,9 +122,7 @@ export function useSelect(options: UseSelectOptions) {
       !triggerRef.value.contains(event.target as Node) &&
       !dropdownRef.value.contains(event.target as Node)
     ) {
-      options.isOpen.value = false;
-      resetIndex();
-      unregisterAsOpen();
+      closeDropdown();
     }
   }
 
@@ -100,9 +136,7 @@ export function useSelect(options: UseSelectOptions) {
         !triggerRef.value.contains(event.target as Node) &&
         !dropdownRef.value.contains(event.target as Node)
       ) {
-        options.isOpen.value = false;
-        resetIndex();
-        unregisterAsOpen();
+        closeDropdown();
       }
     }
   }
@@ -116,9 +150,7 @@ export function useSelect(options: UseSelectOptions) {
       !triggerRef.value.contains(event.target as Node) &&
       !dropdownRef.value.contains(event.target as Node)
     ) {
-      options.isOpen.value = false;
-      resetIndex();
-      unregisterAsOpen();
+      closeDropdown();
     }
   }
 
@@ -161,43 +193,19 @@ export function useSelect(options: UseSelectOptions) {
 
     let element: HTMLElement | null = triggerRef.value;
     let scrollableContainer: HTMLElement | null = null;
-    let modalContent: HTMLElement | null = null;
+    const modalContent = element.closest<HTMLElement>('[data-modal-open="true"]');
 
     // Walk up the DOM tree to find relevant containers
-    while (element && element !== document.body) {
+    while (element && element !== document.body && element !== modalContent) {
       // Check if this is a scrollable container
       const style = window.getComputedStyle(element);
       const isScrollable =
         (style.overflowY === 'auto' || style.overflowY === 'scroll' || style.overflow === 'auto') &&
         element !== triggerRef.value;
 
-      // Check if this is inside a modal (has data-modal-open attribute)
-      const isInModal = element.closest('[data-modal-open]') !== null;
-
       if (isScrollable && !scrollableContainer) {
         scrollableContainer = element;
-      }
-
-      // Find the scrolling body while retaining the modal's stacking context.
-      const settingsModal = element.closest('[data-settings-modal]');
-      if (settingsModal) {
-        // The scrollable content in settings modal
-        const contentArea = settingsModal.querySelector('.overflow-y-scroll');
-        if (contentArea && contentArea.contains(triggerRef.value)) {
-          scrollableContainer = contentArea as HTMLElement;
-          modalContent = settingsModal as HTMLElement;
-          break;
-        }
-      }
-
-      // BaseModal uses the same scroll-body structure.
-      if (isInModal && !modalContent) {
-        modalContent = element.closest('[data-modal-open]') as HTMLElement;
-        const modalBody = modalContent.querySelector('.overflow-y-scroll');
-        if (modalBody && modalBody.contains(triggerRef.value)) {
-          scrollableContainer = modalBody as HTMLElement;
-          break;
-        }
+        break;
       }
 
       element = element.parentElement;
@@ -390,10 +398,6 @@ export function useSelect(options: UseSelectOptions) {
     // Use mousedown in capture phase to close dropdown before click propagation stops
     document.addEventListener('mousedown', handleMouseDown, true);
     window.addEventListener('resize', handleResize);
-    // Register for other dropdown notifications
-    if (options.dropdownId && !registerOpenDropdown) {
-      registerOpenDropdown = onOtherDropdownOpen;
-    }
   });
 
   onUnmounted(() => {
@@ -403,9 +407,6 @@ export function useSelect(options: UseSelectOptions) {
     window.removeEventListener('resize', handleResize);
     cleanupScrollListener();
     unregisterAsOpen();
-    if (registerOpenDropdown === onOtherDropdownOpen) {
-      registerOpenDropdown = null;
-    }
   });
 
   return {
@@ -421,6 +422,7 @@ export function useSelect(options: UseSelectOptions) {
     resetIndex,
     registerAsOpen,
     unregisterAsOpen,
+    handleNavigation,
     handleMouseLeave,
     updateDropdownPosition,
     setupScrollListener,

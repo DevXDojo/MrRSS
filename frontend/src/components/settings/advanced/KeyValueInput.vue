@@ -5,6 +5,7 @@ interface Props {
   modelValue: string;
   placeholder?: string;
   asciiOnly?: boolean;
+  commitOnInput?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -44,9 +45,11 @@ function onInput(event: Event) {
   }
 
   localValue.value = value;
+  if (props.commitOnInput) emit('update:modelValue', value);
 }
 
 function onChange(event: Event) {
+  if (props.commitOnInput) return;
   const target = event.target as HTMLInputElement;
   localValue.value = target.value;
   emit('update:modelValue', target.value);
@@ -58,6 +61,7 @@ function onChange(event: Event) {
     :value="localValue"
     type="text"
     :placeholder="placeholder"
+    :aria-label="placeholder"
     class="input-field"
     @input="onInput"
     @change="onChange"
@@ -67,7 +71,7 @@ function onChange(event: Event) {
 <style scoped>
 @reference "../../../style.css";
 .input-field {
-  @apply p-1.5 sm:p-2.5 border border-border rounded-md bg-bg-secondary text-text-primary focus:border-accent focus:outline-none transition-colors;
-  @apply text-xs sm:text-sm flex-1;
+  @apply min-w-0 flex-1 rounded-md border border-border bg-bg-primary px-2 py-1 text-xs text-text-primary transition-colors focus:border-accent focus:outline-none;
+  min-height: var(--ui-control-height);
 }
 </style>

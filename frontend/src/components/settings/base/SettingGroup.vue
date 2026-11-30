@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, useId } from 'vue';
 import type { Component } from 'vue';
 import { PhCaretRight, PhCaretDown } from '@phosphor-icons/vue';
+import SettingInfo from './SettingInfo.vue';
 
 interface Props {
   icon?: Component;
@@ -19,49 +20,75 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const isCollapsed = ref(props.defaultCollapsed);
-
-function toggleCollapse() {
-  if (props.collapsible) {
-    isCollapsed.value = !isCollapsed.value;
-  }
-}
+const groupId = useId();
 </script>
 
 <template>
-  <div class="setting-group">
-    <label
-      class="setting-group-label"
-      :class="{ 'cursor-pointer hover:text-text-primary': collapsible }"
-      @click="toggleCollapse"
-    >
-      <component :is="icon" v-if="icon" :size="14" class="sm:w-4 sm:h-4" />
-      <span>{{ title }}</span>
-      <component
-        :is="collapsible ? (isCollapsed ? PhCaretRight : PhCaretDown) : null"
-        :size="14"
-        class="ml-auto"
-      />
-    </label>
-    <div class="text-xs text-text-secondary mb-2 sm:mb-3 pl-6">
-      <slot name="description">{{ description }}</slot>
-    </div>
-    <div v-show="!isCollapsed" class="setting-group-children">
+  <section class="setting-group" :aria-labelledby="groupId">
+    <header class="setting-group-header">
+      <h3 :id="groupId" class="setting-group-label">
+        <button
+          v-if="collapsible"
+          type="button"
+          class="inline-flex min-w-0 cursor-pointer items-center gap-2"
+          :aria-expanded="!isCollapsed"
+          :aria-controls="`${groupId}-content`"
+          @click="isCollapsed = !isCollapsed"
+        >
+          <component :is="isCollapsed ? PhCaretRight : PhCaretDown" :size="14" aria-hidden="true" />
+          {{ title }}
+        </button>
+        <template v-else>
+          <component :is="icon" v-if="icon" :size="16" class="shrink-0" aria-hidden="true" />
+          {{ title }}
+        </template>
+      </h3>
+      <SettingInfo v-if="description || $slots.description" :label="title">
+        <slot name="description">{{ description }}</slot>
+      </SettingInfo>
+      <div v-if="$slots.actions" class="setting-group-actions">
+        <slot name="actions" />
+      </div>
+    </header>
+    <div v-show="!isCollapsed" :id="`${groupId}-content`" class="setting-group-children">
       <slot />
     </div>
-  </div>
+  </section>
 </template>
 
 <style scoped>
 @reference "../../../style.css";
 .setting-group {
-  @apply mb-4 sm:mb-6;
+  @apply min-w-0;
+}
+
+.setting-group-header {
+  @apply mb-2 flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 px-0.5 text-text-primary;
 }
 
 .setting-group-label {
-  @apply font-semibold mb-2 sm:mb-3 text-text-secondary uppercase text-xs tracking-wider flex items-center gap-2;
+  @apply m-0 flex min-w-0 items-center gap-2 text-sm font-semibold wrap-anywhere;
 }
 
-.setting-group-children > :not(:first-child) {
-  @apply mt-2 sm:mt-3;
+.setting-group-label :deep(svg) {
+  @apply shrink-0 text-text-secondary;
+}
+
+.setting-group-actions {
+  @apply ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5;
+}
+
+.setting-group-children {
+  @apply min-w-0 border border-border bg-bg-primary;
+  border-radius: var(--ui-radius-surface);
+}
+
+.setting-group-children > :deep(.setting-item + .setting-item),
+.setting-group-children > :deep(.nested-settings-container + .setting-item) {
+  border-block-start: 1px solid var(--settings-divider, var(--border-color));
+}
+
+.setting-group-children > :deep(.nested-settings-container:last-child) {
+  border-radius: 0 0 var(--ui-radius-surface) var(--ui-radius-surface);
 }
 </style>

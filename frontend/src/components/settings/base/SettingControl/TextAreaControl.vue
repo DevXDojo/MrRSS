@@ -7,6 +7,7 @@ interface Props {
   rows?: number;
   resize?: boolean;
   fontMono?: boolean;
+  compact?: boolean;
 }
 
 withDefaults(defineProps<Props>(), {
@@ -33,6 +34,7 @@ function handleInput(event: Event) {
       { 'border-red-500': error, 'opacity-50 cursor-not-allowed': disabled },
       { 'resize-none': !resize },
       { 'font-mono': fontMono },
+      { 'textarea-compact': compact },
     ]"
     :value="modelValue"
     :placeholder="placeholder"
@@ -54,10 +56,18 @@ function handleInput(event: Event) {
 }
 
 .textarea {
-  @apply w-full;
+  @apply block w-full;
 }
 
 .textarea::placeholder {
   @apply text-text-secondary;
+}
+
+@media (min-width: 760px) and (pointer: fine) {
+  .textarea-compact {
+    @apply resize-y px-2 py-1.5;
+    height: 3.75rem;
+    min-height: 3.25rem;
+  }
 }
 </style>

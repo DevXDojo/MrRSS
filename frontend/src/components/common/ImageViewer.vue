@@ -295,9 +295,9 @@ const imageStyle = computed<CSSProperties>(() => ({
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex flex-col bg-black/90" data-image-viewer="true">
+  <div class="overlay-viewer fixed inset-0 z-50 flex flex-col" data-image-viewer="true" role="dialog" aria-modal="true" :aria-label="t('common.imageViewer.title')">
     <!-- Close button -->
-    <button class="close-btn" @click="close">
+    <button type="button" class="overlay-viewer-chrome close-btn" :aria-label="t('common.close')" @click="close">
       <PhX :size="20" />
     </button>
 
@@ -313,7 +313,7 @@ const imageStyle = computed<CSSProperties>(() => ({
     </template>
 
     <!-- Controls -->
-    <div class="controls-container" @click.stop>
+    <div class="overlay-viewer-chrome controls-container" @click.stop>
       <button
         class="control-btn"
         :disabled="scale <= MIN_SCALE"
@@ -379,8 +379,8 @@ const imageStyle = computed<CSSProperties>(() => ({
 @reference "../../style.css";
 /* Close button */
 .close-btn {
-  @apply absolute top-4 right-4 w-8 h-8 bg-black/50 hover:bg-black/70;
-  @apply rounded-full text-white flex items-center justify-center;
+  @apply absolute top-4 right-4 w-8 h-8 hover:bg-white/20;
+  @apply flex items-center justify-center;
   @apply cursor-pointer transition-colors duration-200 z-10 shrink-0;
 }
 
@@ -430,8 +430,8 @@ const imageStyle = computed<CSSProperties>(() => ({
 
 /* Controls container */
 .controls-container {
-  @apply absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 px-3 py-2 rounded-lg;
-  @apply bg-black/50 backdrop-blur-sm z-10;
+  @apply absolute bottom-4 left-1/2 -translate-x-1/2 flex max-w-[calc(100%-1rem)] flex-wrap justify-center gap-1 px-2 py-1 z-10;
+  width: max-content;
 }
 
 .control-btn {

@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { watch, onMounted } from 'vue';
+import { watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhPlus, PhFunnel } from '@phosphor-icons/vue';
+import { PhPlus, PhInfo } from '@phosphor-icons/vue';
 import type { FilterCondition } from '@/types/filter';
 import { useFilterFields } from '@/composables/filter/useFilterFields';
 import { useFilterConditions } from '@/composables/filter/useFilterConditions';
 import RuleConditionItem from '../rules/RuleConditionItem.vue';
+import RuleLogicConnector from '../rules/RuleLogicConnector.vue';
 import BaseModal from '@/components/common/BaseModal.vue';
 import ModalFooter from '@/components/common/ModalFooter.vue';
-import TipBox from '@/components/settings/base/TipBox.vue';
+import { useConditionValidation } from '@/composables/rules/useConditionValidation';
 
 const { t } = useI18n();
 
@@ -28,49 +29,42 @@ const emit = defineEmits<{
 }>();
 
 // Use composables
-const { logicOptions, onFieldChange: handleFieldChange } = useFilterFields();
+const { onFieldChange: handleFieldChange } = useFilterFields();
 
 const {
   conditions,
   initializeConditions,
-  addCondition,
+  addCondition: addDraftCondition,
   removeCondition,
   toggleNegate,
   clearConditions,
-  getValidConditions,
 } = useFilterConditions();
+const conditionValidation = useConditionValidation(conditions);
 
 // Watch for modal show changes to reload filters
 watch(
   () => props.show,
   (newVal) => {
-    if (newVal && props.currentFilters && props.currentFilters.length > 0) {
+    if (newVal) {
       initializeConditions(props.currentFilters);
+      conditionValidation.resetValidation();
     }
-  }
+  },
+  { immediate: true }
 );
 
-onMounted(() => {
-  // Load existing filters if provided
-  if (props.currentFilters && props.currentFilters.length > 0) {
-    initializeConditions(props.currentFilters);
-  }
-});
+function addCondition() {
+  addDraftCondition();
+  conditionValidation.focusValue(conditions.value.length - 1);
+}
 
 function onFieldChange(index: number): void {
   handleFieldChange(conditions.value[index]);
 }
 
-function clearFilters(): void {
-  clearConditions();
-  // Auto-apply when clearing filters
-  emit('apply', []);
-  emit('close');
-}
-
 function applyFilters(): void {
-  const validConditions = getValidConditions();
-  emit('apply', validConditions);
+  if (!conditionValidation.validate()) return;
+  emit('apply', [...conditions.value]);
   emit('close');
 }
 
@@ -80,49 +74,40 @@ function close() {
 </script>
 
 <template>
-  <BaseModal v-if="show" size="2xl" :z-index="100" @close="close">
-    <!-- Custom Header -->
-    <template #header>
-      <h3 class="text-lg font-semibold m-0 flex items-center gap-2 text-text-primary">
-        <PhFunnel :size="20" />
-        {{ t('modal.filter.filterArticles') }}
-      </h3>
-    </template>
-
+  <BaseModal
+    v-if="show"
+    :title="t('modal.filter.filterArticles')"
+    size="2xl"
+    :z-index="100"
+    @close="close"
+  >
     <!-- Content -->
-    <div class="px-4 sm:px-6 pt-6 sm:pt-8 pb-20 sm:pb-24">
-      <!-- Logic Precedence Tip -->
-      <TipBox type="help" class="mb-4" :title="t('modal.filter.logicPrecedence')" />
+    <div :id="conditionValidation.containerId" class="space-y-3 px-4 py-3 sm:px-5 sm:py-4">
+      <h4 class="text-sm font-semibold">{{ t('modal.filter.filterConditions') }}</h4>
+      <p v-if="conditions.length > 1" class="flex items-start gap-2 text-xs text-text-secondary">
+        <PhInfo :size="15" class="shrink-0" aria-hidden="true" />
+        {{ t('modal.filter.logicPrecedence') }}
+      </p>
 
       <!-- Empty state -->
-      <div v-if="conditions.length === 0" class="text-center text-text-secondary py-8">
-        <PhFunnel :size="48" class="mx-auto mb-3 opacity-50" />
-        <p>{{ t('modal.filter.noFiltersApplied') }}</p>
-      </div>
+      <p v-if="conditions.length === 0" class="text-sm text-text-secondary">
+        {{ t('modal.filter.emptyDraft') }}
+      </p>
 
       <!-- Condition list -->
-      <div v-else class="space-y-3">
+      <div v-else>
         <div v-for="(condition, index) in conditions" :key="condition.id">
-          <!-- Logic connector (AND/OR) between conditions - styled distinctly -->
-          <div v-if="index > 0" class="flex items-center justify-center my-3">
-            <div class="flex-1 h-px bg-border"></div>
-            <div class="logic-connector mx-3">
-              <button
-                v-for="opt in logicOptions"
-                :key="opt.value"
-                :class="['logic-btn', condition.logic === opt.value ? 'active' : '']"
-                @click="(condition.logic as 'and' | 'or' | null) = opt.value"
-              >
-                {{ t(opt.labelKey) }}
-              </button>
-            </div>
-            <div class="flex-1 h-px bg-border"></div>
-          </div>
+          <RuleLogicConnector
+            v-if="index > 0"
+            :logic="condition.logic || 'and'"
+            @update="condition.logic = $event"
+          />
 
           <!-- Condition card -->
           <RuleConditionItem
             :condition="condition"
             :index="index"
+            :incomplete="conditionValidation.isIncomplete(condition)"
             @update:field="
               (value) => {
                 condition.field = value;
@@ -139,10 +124,7 @@ function close() {
       </div>
 
       <!-- Add condition button -->
-      <button
-        class="btn-secondary w-full mt-4 flex items-center justify-center gap-2"
-        @click="addCondition"
-      >
+      <button type="button" class="overlay-button overlay-ghost" @click="addCondition">
         <PhPlus :size="18" />
         {{ t('modal.filter.addCondition') }}
       </button>
@@ -153,9 +135,9 @@ function close() {
       <ModalFooter
         align="right"
         :secondary-button="{
-          label: t('modal.filter.clearFilters'),
+          label: t('modal.filter.clearConditions'),
           disabled: conditions.length === 0,
-          onClick: clearFilters,
+          onClick: clearConditions,
         }"
         :primary-button="{
           label: t('modal.filter.applyFilters'),
@@ -165,25 +147,3 @@ function close() {
     </template>
   </BaseModal>
 </template>
-
-<style scoped>
-@reference "../../../style.css";
-.btn-secondary {
-  @apply bg-bg-tertiary text-text-primary border border-border px-4 py-2.5 rounded-lg cursor-pointer font-medium hover:bg-bg-secondary transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
-}
-
-/* Logic connector styling - distinct visual appearance */
-.logic-connector {
-  @apply flex items-center gap-1 bg-bg-tertiary rounded-full p-1;
-}
-.logic-btn {
-  @apply px-3 py-1 text-xs font-bold rounded-full transition-all cursor-pointer;
-  @apply text-text-secondary bg-transparent;
-}
-.logic-btn:hover {
-  @apply text-text-primary bg-bg-secondary;
-}
-.logic-btn.active {
-  @apply text-white bg-accent;
-}
-</style>

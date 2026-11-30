@@ -1,4 +1,6 @@
 <script setup lang="ts">
+defineOptions({ inheritAttrs: false });
+
 interface Props {
   modelValue: string;
   type?: 'text' | 'password' | 'email' | 'url';
@@ -36,6 +38,7 @@ const widthClass = (width?: string) => {
 
 <template>
   <input
+    v-bind="$attrs"
     class="input-field"
     :class="[
       widthClass(width),

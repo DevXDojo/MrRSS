@@ -101,7 +101,7 @@ describe('ContextMenu', () => {
     }
   });
 
-  it('preserves icon weights, sizes and menu colors', () => {
+  it('keeps icon weights and explicit colors in the compact menu', () => {
     const weights = ['regular', 'bold', 'light', 'fill', 'duotone', 'thin'] as const;
     const wrapper = mount(ContextMenu, {
       props: {
@@ -123,14 +123,12 @@ describe('ContextMenu', () => {
       const circles = wrapper.findAllComponents(PhCircle);
       expect(circles.map((icon) => icon.props('weight'))).toEqual(weights);
       for (const icon of circles) {
-        expect(icon.props('size')).toBe(20);
+        expect(icon.props('size')).toBe(16);
         expect(icon.classes()).toContain('text-yellow-500');
       }
       const dangerIcon = wrapper.getComponent(PhLinkSimple);
       expect(dangerIcon.props('weight')).toBe('regular');
-      expect(dangerIcon.classes()).toEqual(
-        expect.arrayContaining(['text-red-600', 'dark:text-red-400'])
-      );
+      expect(wrapper.get('button.is-danger').text()).toBe('Danger');
     } finally {
       wrapper.unmount();
     }
@@ -154,5 +152,34 @@ describe('ContextMenu', () => {
 
     expect(wrapper.emitted('close')).toHaveLength(1);
     wrapper.unmount();
+  });
+
+  it('moves keyboard focus through enabled actions and returns to the opener on Escape', async () => {
+    const opener = document.createElement('button');
+    document.body.appendChild(opener);
+    opener.focus();
+
+    const wrapper = mount(ContextMenu, {
+      attachTo: document.body,
+      props: {
+        items: [{ label: 'Copy' }, { label: 'Disabled', disabled: true }, { label: 'Open' }],
+        x: 10,
+        y: 10,
+      },
+    });
+
+    try {
+      const menu = wrapper.get('[role="menu"]');
+      expect(document.activeElement).toBe(menu.element);
+      await menu.trigger('keydown', { key: 'ArrowDown' });
+      expect(document.activeElement?.textContent).toBe('Copy');
+      await menu.trigger('keydown', { key: 'ArrowDown' });
+      expect(document.activeElement?.textContent).toBe('Open');
+      await menu.trigger('keydown', { key: 'Escape' });
+      expect(document.activeElement).toBe(opener);
+      expect(wrapper.emitted('close')).toHaveLength(1);
+    } finally {
+      wrapper.unmount();
+    }
   });
 });

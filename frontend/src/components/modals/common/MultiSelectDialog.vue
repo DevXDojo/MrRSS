@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed } from 'vue';
+import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhCheckSquare, PhSquare } from '@phosphor-icons/vue';
 import BaseModal from '@/components/common/BaseModal.vue';
 import ModalFooter from '@/components/common/ModalFooter.vue';
 import type { MultiSelectOption } from '@/types/global';
@@ -60,85 +59,43 @@ function handleCancel() {
   emit('cancel');
   emit('close');
 }
-
-function handleClose() {
-  emit('cancel');
-  emit('close');
-}
-
-function handleKeyDown(e: KeyboardEvent) {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    handleConfirm();
-  } else if (e.key === 'Escape') {
-    e.preventDefault();
-    handleCancel();
-  }
-}
-
-onMounted(() => {
-  // Initialize with no selection
-  selectedValues.value = [];
-  window.addEventListener('keydown', handleKeyDown);
-});
-
-onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeyDown);
-});
-
-function toggleOption(value: string) {
-  const index = selectedValues.value.indexOf(value);
-  if (index > -1) {
-    selectedValues.value.splice(index, 1);
-  } else {
-    selectedValues.value.push(value);
-  }
-}
-
-function isOptionSelected(value: string): boolean {
-  return selectedValues.value.includes(value);
-}
 </script>
 
 <template>
-  <BaseModal :title="title" size="md" :closable="false" :z-index="150" @close="handleClose">
+  <BaseModal :title="title" size="md" :closable="false" :z-index="150" @close="handleCancel">
     <!-- Body -->
-    <div class="p-3 sm:p-5">
+    <div class="px-4 py-3 sm:px-5 sm:py-4">
       <p v-if="message" class="m-0 mb-3 text-text-primary text-sm sm:text-base">
         {{ message }}
       </p>
 
       <!-- Search Input -->
-      <div v-if="searchable" class="mb-2">
+      <div v-if="searchable" class="mb-3">
         <input
           v-model="searchQuery"
           type="text"
+          :aria-label="t('common.select.searchPlaceholder')"
           :placeholder="t('common.select.searchPlaceholder')"
-          class="w-full px-2 py-1 bg-bg-secondary text-text-primary text-xs focus:outline-none"
-          @keydown.enter.stop
+          class="selection-search w-full rounded-md border px-3 py-2 text-sm"
         />
       </div>
 
       <!-- Options List -->
-      <div class="max-h-64 overflow-y-auto border border-border rounded-lg bg-bg-secondary">
-        <div
+      <div class="max-h-64 overflow-y-auto overscroll-contain">
+        <label
           v-for="option in filteredOptions"
           :key="option.value"
-          class="flex items-center gap-2 px-3 py-2 hover:bg-bg-tertiary cursor-pointer transition-colors border-b border-border last:border-0"
-          @click="toggleOption(option.value)"
+          class="selection-option flex min-h-9 cursor-pointer items-center gap-3 px-2 py-1.5"
         >
-          <!-- Checkbox Icon -->
-          <component
-            :is="isOptionSelected(option.value) ? PhCheckSquare : PhSquare"
-            :size="20"
-            :class="[
-              'shrink-0',
-              isOptionSelected(option.value) ? 'text-accent' : 'text-text-secondary',
-            ]"
+          <input
+            v-model="selectedValues"
+            type="checkbox"
+            :value="option.value"
+            class="size-4 shrink-0 accent-accent"
           />
 
           <!-- Option Label -->
-          <span class="flex-1 text-sm sm:text-base text-text-primary">
+          <span class="min-w-0 flex-1 break-words text-sm">
             {{ option.label }}
           </span>
 
@@ -148,25 +105,17 @@ function isOptionSelected(value: string): boolean {
             class="w-4 h-4 rounded-full border border-border"
             :style="{ backgroundColor: option.color }"
           />
-        </div>
+        </label>
 
         <!-- Empty State -->
         <div
           v-if="filteredOptions.length === 0"
           class="px-3 py-8 text-center text-text-secondary text-sm"
         >
-          {{ searchable && searchQuery ? t('common.select.noResults') : t('modal.tag.noTags') }}
+          {{
+            searchable && searchQuery ? t('common.select.noResults') : t('common.select.noOptions')
+          }}
         </div>
-      </div>
-
-      <!-- Selection Count -->
-      <div v-if="selectedValues.length > 0" class="mt-2 text-xs text-text-secondary">
-        {{
-          t('common.search.totalAndSelected', {
-            total: filteredOptions.length,
-            selected: selectedValues.length,
-          })
-        }}
       </div>
     </div>
 
@@ -181,9 +130,39 @@ function isOptionSelected(value: string): boolean {
           label: getConfirmText(confirmText),
           onClick: handleConfirm,
         }"
-      />
+      >
+        <template #left>
+          <p role="status" class="me-auto text-xs text-text-secondary">
+            {{
+              t('common.search.totalAndSelected', {
+                total: options.length,
+                selected: selectedValues.length,
+              })
+            }}
+          </p>
+        </template>
+      </ModalFooter>
     </template>
   </BaseModal>
 </template>
 
-<style scoped></style>
+<style scoped>
+.selection-search {
+  border-color: var(--overlay-line);
+  background-color: var(--overlay-inset);
+}
+
+.selection-option + .selection-option {
+  border-top: 1px solid var(--overlay-line);
+}
+
+.selection-option:is(:hover, :has(:checked)) {
+  background-color: var(--overlay-hover);
+}
+
+@media (pointer: coarse) {
+  .selection-option {
+    min-height: 2.75rem;
+  }
+}
+</style>

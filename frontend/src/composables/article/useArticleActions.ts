@@ -118,21 +118,21 @@ export function useArticleActions(
       });
     }
 
+    // Only add "Open in Browser" option if not in external mode
+    if (effectiveMode !== 'external') {
+      menuItems.push({
+        label: t('article.action.openInBrowser'),
+        action: 'openBrowser',
+        icon: 'ph-arrow-square-out',
+      });
+    }
+
     // Add remaining menu items
     menuItems.push(
       {
         label: t('article.action.goToFeed'),
         action: 'goToFeed',
         icon: 'ph-rss-simple',
-      },
-      { separator: true },
-      {
-        label: article.is_hidden
-          ? t('article.action.unhideArticle')
-          : t('article.action.hideArticle'),
-        action: 'toggleHide',
-        icon: article.is_hidden ? 'ph-eye' : 'ph-eye-slash',
-        danger: !article.is_hidden,
       },
       { separator: true },
       {
@@ -146,18 +146,6 @@ export function useArticleActions(
         icon: 'ph-link-simple',
       }
     );
-
-    // Only add "Open in Browser" option if not in external mode
-    if (effectiveMode !== 'external') {
-      menuItems.push(
-        { separator: true },
-        {
-          label: t('article.action.openInBrowser'),
-          action: 'openBrowser',
-          icon: 'ph-arrow-square-out',
-        }
-      );
-    }
 
     // Add export options based on enabled plugins
     const exportItems = [];
@@ -192,12 +180,25 @@ export function useArticleActions(
       menuItems.push({ separator: true }, ...exportItems);
     }
 
+    menuItems.push(
+      { separator: true },
+      {
+        label: article.is_hidden
+          ? t('article.action.unhideArticle')
+          : t('article.action.hideArticle'),
+        action: 'toggleHide',
+        icon: article.is_hidden ? 'ph-eye' : 'ph-eye-slash',
+        danger: !article.is_hidden,
+      }
+    );
+
     window.dispatchEvent(
       new CustomEvent('open-context-menu', {
         detail: {
           x: e.clientX,
           y: e.clientY,
           items: menuItems,
+          subject: article.translated_title || article.title,
           data: article,
           callback: (action: string, article: Article) =>
             handleArticleAction(action, article, onReadStatusChange),

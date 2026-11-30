@@ -16,6 +16,7 @@ export function useContextMenu() {
       x: event.detail.x,
       y: event.detail.y,
       items: event.detail.items,
+      subject: event.detail.subject,
       data: event.detail.data,
       callback: event.detail.callback,
     };

@@ -381,6 +381,7 @@ function handleContextMenu(event: MouseEvent, article: Article): void {
         x: event.clientX,
         y: event.clientY,
         items: menuItems,
+        subject: article.translated_title || article.title,
         data: article,
         callback: handleImageAction,
       },

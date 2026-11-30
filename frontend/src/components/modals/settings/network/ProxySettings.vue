@@ -3,11 +3,6 @@ import { useI18n } from 'vue-i18n';
 import {
   PhWall,
   PhGlobe,
-  PhPlug,
-  PhUsb,
-  PhUser,
-  PhKey,
-  PhLink,
   PhArrowClockwise,
   PhTimer,
 } from '@phosphor-icons/vue';
@@ -17,7 +12,6 @@ import {
   SettingItem,
   SubSettingItem,
   NestedSettingsContainer,
-  TipBox,
   InputControl,
   NumberControl,
 } from '@/components/settings';
@@ -47,14 +41,13 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
 <template>
   <!-- Proxy Settings -->
-  <SettingGroup :icon="PhWall" :title="t('setting.network.proxySettings')">
-    <TipBox type="tip" :title="t('setting.network.systemProxyInfo')" />
+  <SettingGroup data-setting-id="setting.network.proxySettings" :icon="PhWall" :title="t('setting.network.proxySettings')" :description="t('setting.network.systemProxyInfo')">
 
     <!-- Enable Proxy Toggle -->
     <SettingWithToggle
+      data-setting-id="setting.network.enableProxy"
       :icon="PhGlobe"
       :title="t('setting.network.enableProxy')"
-      :description="t('setting.network.enableProxyDesc')"
       :model-value="props.settings.proxy_enabled"
       @update:model-value="updateSetting('proxy_enabled', $event)"
     />
@@ -63,9 +56,8 @@ function updateSetting(key: keyof SettingsData, value: any) {
     <NestedSettingsContainer v-if="props.settings.proxy_enabled">
       <!-- Proxy Type -->
       <SubSettingItem
-        :icon="PhPlug"
+        data-setting-id="setting.network.proxyType"
         :title="t('setting.network.proxyType')"
-        :description="t('setting.network.proxyTypeDesc')"
       >
         <BaseSelect
           :model-value="props.settings.proxy_type"
@@ -81,9 +73,8 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
       <!-- Proxy Host -->
       <SubSettingItem
-        :icon="PhLink"
+        data-setting-id="setting.network.proxyHost"
         :title="t('setting.network.proxyHost')"
-        :description="t('setting.network.proxyHostDesc')"
         required
       >
         <InputControl
@@ -97,26 +88,24 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
       <!-- Proxy Port -->
       <SubSettingItem
-        :icon="PhUsb"
+        data-setting-id="setting.network.proxyPort"
         :title="t('setting.network.proxyPort')"
-        :description="t('setting.network.proxyPortDesc')"
         required
       >
         <InputControl
           :model-value="props.settings.proxy_port"
           :placeholder="t('setting.network.proxyPortPlaceholder')"
           :error="props.settings.proxy_enabled && !props.settings.proxy_port?.trim()"
-          width="sm"
-          class="text-center"
+          inputmode="numeric"
+          class="setting-numeric-field tabular-nums"
           @update:model-value="updateSetting('proxy_port', $event)"
         />
       </SubSettingItem>
 
       <!-- Proxy Username -->
       <SubSettingItem
-        :icon="PhUser"
+        data-setting-id="setting.network.proxyUsername"
         :title="t('setting.network.proxyUsername')"
-        :description="t('setting.network.proxyUsernameDesc')"
       >
         <InputControl
           :model-value="props.settings.proxy_username"
@@ -128,9 +117,8 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
       <!-- Proxy Password -->
       <SubSettingItem
-        :icon="PhKey"
+        data-setting-id="setting.network.proxyPassword"
         :title="t('setting.network.proxyPassword')"
-        :description="t('setting.network.proxyPasswordDesc')"
       >
         <InputControl
           :model-value="props.settings.proxy_password"
@@ -144,8 +132,9 @@ function updateSetting(key: keyof SettingsData, value: any) {
   </SettingGroup>
 
   <!-- Retry Timeout Setting -->
-  <SettingGroup :icon="PhArrowClockwise" :title="t('modal.feed.refreshSettings')">
+  <SettingGroup data-setting-id="modal.feed.refreshSettings" :icon="PhArrowClockwise" :title="t('modal.feed.refreshSettings')">
     <SettingItem
+      data-setting-id="setting.feed.retryTimeout"
       :icon="PhTimer"
       :title="t('setting.feed.retryTimeout')"
       :description="t('setting.feed.retryTimeoutDesc')"
@@ -156,8 +145,6 @@ function updateSetting(key: keyof SettingsData, value: any) {
         :max="600"
         :step="10"
         :suffix="t('common.time.seconds')"
-        width="xs"
-        class="text-center"
         @update:model-value="updateSetting('retry_timeout_seconds', $event)"
       />
     </SettingItem>

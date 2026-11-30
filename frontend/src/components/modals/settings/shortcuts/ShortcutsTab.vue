@@ -27,9 +27,14 @@ import {
 } from '@phosphor-icons/vue';
 import ShortcutItem from './ShortcutItem.vue';
 import type { SettingsData } from '@/types/settings';
+import { shortcutSearchLabels } from '@/config/settingsSearch';
 import { useSettingsAutoSave } from '@/composables/core/useSettingsAutoSave';
-import { ButtonControl, SettingWithToggle, TipBox } from '@/components/settings';
-import { defaultShortcuts, type KeyboardShortcuts } from '@/composables/ui/shortcutBindings';
+import { ButtonControl, SettingGroup, SettingWithToggle } from '@/components/settings';
+import {
+  defaultShortcuts,
+  parseShortcutSettings,
+  type KeyboardShortcuts,
+} from '@/composables/ui/shortcutBindings';
 
 const { t } = useI18n();
 
@@ -84,20 +89,20 @@ const shortcutGroups = computed<Array<{ label: string; items: ShortcutItemData[]
   {
     label: t('shortcut.category.navigation'),
     items: [
-      { key: 'nextArticle', label: t('article.navigation.nextArticle'), icon: PhArrowDown },
-      { key: 'previousArticle', label: t('article.navigation.previousArticle'), icon: PhArrowUp },
-      { key: 'openArticle', label: t('article.action.openArticle'), icon: PhArrowRight },
-      { key: 'closeArticle', label: t('article.action.closeArticle'), icon: PhX },
+      { key: 'nextArticle', label: t(shortcutSearchLabels.nextArticle), icon: PhArrowDown },
+      { key: 'previousArticle', label: t(shortcutSearchLabels.previousArticle), icon: PhArrowUp },
+      { key: 'openArticle', label: t(shortcutSearchLabels.openArticle), icon: PhArrowRight },
+      { key: 'closeArticle', label: t(shortcutSearchLabels.closeArticle), icon: PhX },
       {
         key: 'goToAllArticles',
-        label: t('article.navigation.goToAllArticles'),
+        label: t(shortcutSearchLabels.goToAllArticles),
         icon: PhSquaresFour,
       },
-      { key: 'goToUnread', label: t('article.navigation.goToUnread'), icon: PhTray },
-      { key: 'goToFavorites', label: t('article.navigation.goToFavorites'), icon: PhStar },
+      { key: 'goToUnread', label: t(shortcutSearchLabels.goToUnread), icon: PhTray },
+      { key: 'goToFavorites', label: t(shortcutSearchLabels.goToFavorites), icon: PhStar },
       {
         key: 'goToReadLater',
-        label: t('article.navigation.goToReadLater'),
+        label: t(shortcutSearchLabels.goToReadLater),
         icon: PhClockCountdown,
       },
     ],
@@ -105,23 +110,23 @@ const shortcutGroups = computed<Array<{ label: string; items: ShortcutItemData[]
   {
     label: t('shortcut.category.articles'),
     items: [
-      { key: 'toggleReadStatus', label: t('shortcut.toggle.readStatus'), icon: PhCircle },
+      { key: 'toggleReadStatus', label: t(shortcutSearchLabels.toggleReadStatus), icon: PhCircle },
       {
         key: 'toggleFavoriteStatus',
-        label: t('article.action.toggleFavoriteStatus'),
+        label: t(shortcutSearchLabels.toggleFavoriteStatus),
         icon: PhStar,
       },
       {
         key: 'toggleReadLaterStatus',
-        label: t('shortcut.toggle.readLaterStatus'),
+        label: t(shortcutSearchLabels.toggleReadLaterStatus),
         icon: PhClockCountdown,
       },
       {
         key: 'openInBrowser',
-        label: t('article.action.openInBrowserShortcut'),
+        label: t(shortcutSearchLabels.openInBrowser),
         icon: PhArrowSquareOut,
       },
-      { key: 'toggleContentView', label: t('shortcut.toggle.contentView'), icon: PhArticle },
+      { key: 'toggleContentView', label: t(shortcutSearchLabels.toggleContentView), icon: PhArticle },
     ],
   },
   {
@@ -129,44 +134,30 @@ const shortcutGroups = computed<Array<{ label: string; items: ShortcutItemData[]
     items: [
       {
         key: 'refreshFeeds',
-        label: t('article.action.refreshFeedsShortcut'),
+        label: t(shortcutSearchLabels.refreshFeeds),
         icon: PhArrowClockwise,
       },
-      { key: 'markAllRead', label: t('article.action.markAllReadShortcut'), icon: PhCheckCircle },
-      { key: 'openSettings', label: t('setting.shortcut.openSettingsShortcut'), icon: PhGear },
-      { key: 'addFeed', label: t('setting.shortcut.addFeedShortcut'), icon: PhPlus },
-      { key: 'toggleFeedList', label: t('shortcut.toggle.feedList'), icon: PhSidebar },
+      { key: 'markAllRead', label: t(shortcutSearchLabels.markAllRead), icon: PhCheckCircle },
+      { key: 'openSettings', label: t(shortcutSearchLabels.openSettings), icon: PhGear },
+      { key: 'addFeed', label: t(shortcutSearchLabels.addFeed), icon: PhPlus },
+      { key: 'toggleFeedList', label: t(shortcutSearchLabels.toggleFeedList), icon: PhSidebar },
       ...(System.IsDesktop()
-        ? [{ key: 'toggleTicker' as const, label: t('setting.ticker.toggleVisibility'), icon: PhRss }]
+        ? [{ key: 'toggleTicker' as const, label: t(shortcutSearchLabels.toggleTicker), icon: PhRss }]
         : []),
-      { key: 'focusSearch', label: t('setting.shortcut.focusFeedSearch'), icon: PhMagnifyingGlass },
-      { key: 'toggleFilter', label: t('shortcut.toggle.filter'), icon: PhFunnel },
-      { key: 'toggleUnreadFilter', label: t('shortcut.toggle.unreadFilter'), icon: PhCircle },
-      { key: 'toggleFavoritesFilter', label: t('shortcut.toggle.favoritesFilter'), icon: PhStar },
+      { key: 'focusSearch', label: t(shortcutSearchLabels.focusSearch), icon: PhMagnifyingGlass },
+      { key: 'toggleFilter', label: t(shortcutSearchLabels.toggleFilter), icon: PhFunnel },
+      { key: 'toggleUnreadFilter', label: t(shortcutSearchLabels.toggleUnreadFilter), icon: PhCircle },
+      { key: 'toggleFavoritesFilter', label: t(shortcutSearchLabels.toggleFavoritesFilter), icon: PhStar },
       {
         key: 'toggleReadLaterFilter',
-        label: t('shortcut.toggle.readLaterFilter'),
+        label: t(shortcutSearchLabels.toggleReadLaterFilter),
         icon: PhClockCountdown,
       },
     ],
   },
 ]);
 
-// Load shortcuts from settings
 onMounted(() => {
-  if (props.settings.shortcuts) {
-    try {
-      const parsed =
-        typeof props.settings.shortcuts === 'string'
-          ? JSON.parse(props.settings.shortcuts)
-          : props.settings.shortcuts;
-      shortcuts.value = { ...defaultShortcuts, ...parsed };
-    } catch (e) {
-      console.error('Error parsing shortcuts:', e);
-      shortcuts.value = { ...defaultShortcuts };
-    }
-  }
-
   // Add global keyboard listener for recording
   window.addEventListener('keydown', handleKeyRecord, true);
 });
@@ -273,70 +264,46 @@ function resetToDefaults() {
 // Watch for settings changes from parent
 watch(
   () => props.settings.shortcuts,
-  (newVal) => {
-    if (newVal) {
-      try {
-        const parsed = typeof newVal === 'string' ? JSON.parse(newVal) : newVal;
-        shortcuts.value = { ...defaultShortcuts, ...parsed };
-      } catch (e) {
-        console.error('Error parsing shortcuts:', e);
-      }
-    }
+  (value) => {
+    shortcuts.value = parseShortcutSettings(value);
   },
   { immediate: true }
 );
 </script>
 
 <template>
-  <div class="space-y-4 sm:space-y-6">
-    <div class="flex items-center justify-between mb-3">
-      <div class="flex items-center gap-2 sm:gap-3">
-        <PhKeyboard :size="20" class="text-text-secondary sm:w-6 sm:h-6" />
-        <div>
-          <h3 class="font-semibold text-sm sm:text-base">{{ t('setting.shortcut.shortcuts') }}</h3>
-          <p class="text-xs text-text-secondary hidden sm:block">
-            {{ t('setting.shortcut.shortcutsDesc') }}
-          </p>
-        </div>
-      </div>
-      <ButtonControl
-        :label="t('common.action.resetToDefault')"
-        :icon="PhArrowCounterClockwise"
-        type="secondary"
-        @click="resetToDefaults"
+  <div class="space-y-3">
+    <SettingGroup :icon="PhKeyboard" :title="t('setting.shortcut.shortcuts')" :description="t('common.action.escToClear')">
+      <template #actions>
+        <ButtonControl
+          data-setting-id="common.action.resetToDefault"
+          :label="t('common.action.resetToDefault')"
+          :icon="PhArrowCounterClockwise"
+          type="secondary"
+          class="text-xs"
+          @click="resetToDefaults"
+        />
+      </template>
+      <SettingWithToggle
+        data-setting-id="setting.shortcut.shortcutsEnabled"
+        :title="t('setting.shortcut.shortcutsEnabled')"
+        :model-value="settings.shortcuts_enabled === true"
+        @update:model-value="updateSetting('shortcuts_enabled', $event)"
       />
-    </div>
-
-    <!-- Enable/Disable Shortcuts Toggle -->
-    <SettingWithToggle
-      :icon="PhKeyboard"
-      :title="t('setting.shortcut.shortcutsEnabled')"
-      :description="t('setting.shortcut.shortcutsEnabledDesc')"
-      :model-value="settings.shortcuts_enabled === true"
-      @update:model-value="updateSetting('shortcuts_enabled', $event)"
-    />
-
-    <!-- Tip moved to top with improved styling -->
-    <TipBox type="tip" :title="t('common.action.escToClear')" />
-
-    <div v-for="group in shortcutGroups" :key="group.label" class="setting-group">
-      <label
-        class="font-semibold mb-2 sm:mb-3 text-text-secondary uppercase text-xs tracking-wider flex items-center gap-2"
-      >
-        {{ group.label }}
-      </label>
-
-      <div class="space-y-2">
+    </SettingGroup>
+    <SettingGroup v-for="group in shortcutGroups" :key="group.label" :title="group.label">
+      <div class="divide-y divide-border">
         <ShortcutItem
           v-for="item in group.items"
           :key="item.key"
+          :data-setting-id="'shortcut.' + item.key"
           :item="item"
           :shortcut-value="shortcuts[item.key]"
           :is-editing="editingShortcut === item.key"
           @edit="startEditing(item.key)"
         />
       </div>
-    </div>
+    </SettingGroup>
   </div>
 </template>
 
