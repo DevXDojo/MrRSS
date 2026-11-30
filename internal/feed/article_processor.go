@@ -109,10 +109,20 @@ func (f *Fetcher) processArticles(feed models.Feed, items []*gofeed.Item) []*Art
 			author = item.Author.Name
 		}
 
+		// XPath and email parsers also populate GUID, but their generated IDs
+		// are not publisher-supplied feed identities.
+		var guid string
+		switch feed.Type {
+		case "HTML+XPath", "XML+XPath", "email":
+		default:
+			guid = item.GUID
+		}
+
 		article := &models.Article{
 			FeedID:                feed.ID,
 			Title:                 title,
 			URL:                   item.Link,
+			FeedItemGUID:          guid,
 			ImageURL:              imageURL,
 			AudioURL:              audioURL,
 			VideoURL:              videoURL,

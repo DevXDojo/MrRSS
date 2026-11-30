@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"MrRSS/internal/models"
+	"MrRSS/internal/utils/urlutil"
 )
 
 func setupIdentityDB(t *testing.T) *DB {
@@ -153,5 +154,98 @@ func TestArticleIdentityMigrationPreservesUserData(t *testing.T) {
 	}
 	if sessions, err := db.GetChatSessionsByArticle(101); err != nil || len(sessions) != 1 {
 		t.Fatalf("chat lost: %v", err)
+	}
+}
+
+func TestArticleIdentityKeepsRouteAndAdoptsMatchingLegacyRow(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		firstLink    string
+		survivorLink string
+		withGUID     bool
+	}{
+		{"hash routes without GUID", "https://example.org/#/first", "https://EXAMPLE.org/?utm_source=rss#!/second", false},
+		{"Agent Radar routes", "https://example.org/#2026-11-30/first", "https://EXAMPLE.org/?utm_source=rss#2026-11-30/second", true},
+		{"distinct GUIDs sharing one URL", "https://example.org/", "https://example.org/", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := setupIdentityDB(t)
+			const survivorID = 56
+			var feedID int64
+			if err := db.QueryRow("SELECT id FROM feeds LIMIT 1").Scan(&feedID); err != nil {
+				t.Fatal(err)
+			}
+			first := &models.Article{FeedID: feedID, Title: "First", URL: tc.firstLink}
+			survivor := &models.Article{FeedID: feedID, Title: "Saved", URL: tc.survivorLink}
+			if tc.withGUID {
+				first.FeedItemGUID, survivor.FeedItemGUID = "first", "second"
+			}
+			oldKey := urlutil.GenerateArticleUniqueID(survivor.Title, feedID, time.Time{}, false, "url:https://example.org/")
+			if _, err := db.Exec(`INSERT INTO articles (id, feed_id, title, url, unique_id, is_read, is_favorite, is_read_later)
+				VALUES (?, ?, ?, ?, ?, 1, 1, 1)`, survivorID, feedID, survivor.Title, survivor.URL, oldKey); err != nil {
+				t.Fatal(err)
+			}
+			if err := db.SetArticleContent(survivorID, "saved report"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.CreateChatSession(survivorID, "saved chat"); err != nil {
+				t.Fatal(err)
+			}
+
+			batch := []*models.Article{first, survivor}
+			for refresh := 0; refresh < 2; refresh++ {
+				if err := db.SaveArticles(t.Context(), batch); err != nil {
+					t.Fatal(err)
+				}
+				saved, err := db.GetArticles("all", feedID, "", false, 10, 0)
+				if err != nil || len(saved) != 2 {
+					t.Fatalf("refresh %d kept %d reports, want 2: %v", refresh, len(saved), err)
+				}
+				for _, a := range saved {
+					original := a.Title == survivor.Title
+					if (a.ID == survivorID) != original || a.IsRead != original ||
+						a.IsFavorite != original || a.IsReadLater != original {
+						t.Fatalf("wrong state or ID for %q: id %d, read %v, favorite %v, later %v",
+							a.Title, a.ID, a.IsRead, a.IsFavorite, a.IsReadLater)
+					}
+				}
+				id, err := db.GetSavedArticleID(survivor)
+				if err != nil || id != survivorID {
+					t.Fatalf("saved ID = %d, want %d: %v", id, survivorID, err)
+				}
+			}
+			if content, ok, err := db.GetArticleContent(survivorID); err != nil || !ok || content != "saved report" {
+				t.Fatalf("lost cached content: %q, %v", content, err)
+			}
+			if chats, err := db.GetChatSessionsByArticle(survivorID); err != nil || len(chats) != 1 {
+				t.Fatalf("lost chat: %v", err)
+			}
+			if tc.withGUID {
+				survivor.Title, survivor.URL = "Edited title", "https://example.org/moved"
+				if err := db.SaveArticles(t.Context(), []*models.Article{survivor}); err != nil {
+					t.Fatal(err)
+				}
+				id, err := db.GetSavedArticleID(survivor)
+				if err != nil || id != survivorID {
+					t.Fatalf("edited item got ID %d, want %d: %v", id, survivorID, err)
+				}
+			}
+		})
+	}
+}
+
+func TestArticleIdentityIgnoresAnchorsAndScopesGUIDToFeed(t *testing.T) {
+	a := models.Article{FeedID: 1, URL: "https://EXAMPLE.org/post?id=1&utm_source=rss#intro"}
+	b := models.Article{FeedID: 1, URL: "https://example.org/post?gclid=abc&id=1#details"}
+	if articleUniqueID(&a) != articleUniqueID(&b) {
+		t.Fatal("ordinary anchors and tracking parameters changed the URL identity")
+	}
+	a.FeedItemGUID, b.FeedItemGUID = " shared ", "shared"
+	if articleUniqueID(&a) != articleUniqueID(&b) {
+		t.Fatal("surrounding whitespace changed the GUID identity")
+	}
+	b.FeedID = 2
+	if articleUniqueID(&a) == articleUniqueID(&b) {
+		t.Fatal("a GUID from another feed must not share an identity")
 	}
 }

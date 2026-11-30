@@ -11,29 +11,95 @@ import (
 	"MrRSS/internal/utils/urlutil"
 )
 
+type articleKeys struct {
+	current string
+	urlKey  string
+	oldKey  string
+	link    string
+}
+
 func articleUniqueID(article *models.Article) string {
-	identity := ""
-	if article.FreshRSSItemID != "" {
-		identity = "item:" + article.FreshRSSItemID
-	} else if raw := strings.TrimSpace(article.URL); raw != "" {
-		// Remove only known tracking parameters. Other parameters can identify
-		// distinct posts (for example ?p=123 or ?id=456).
-		if parsed, err := url.Parse(raw); err == nil {
-			parsed.Fragment = ""
-			parsed.Host = strings.ToLower(parsed.Host)
-			query := parsed.Query()
-			for key := range query {
-				lower := strings.ToLower(key)
-				if strings.HasPrefix(lower, "utm_") || lower == "fbclid" || lower == "gclid" {
-					query.Del(key)
-				}
-			}
-			parsed.RawQuery = query.Encode()
-			raw = parsed.String()
-		}
-		identity = "url:" + raw
+	return keysForArticle(article).current
+}
+
+func keysForArticle(article *models.Article) articleKeys {
+	keyFor := func(identity string) string {
+		return urlutil.GenerateArticleUniqueID(article.Title, article.FeedID, article.PublishedAt, article.HasValidPublishedTime, identity)
 	}
-	return urlutil.GenerateArticleUniqueID(article.Title, article.FeedID, article.PublishedAt, article.HasValidPublishedTime, identity)
+	if article.FreshRSSItemID != "" {
+		return articleKeys{current: keyFor("item:" + article.FreshRSSItemID)}
+	}
+
+	link, oldLink := articleIdentityURLs(article.URL)
+	keys := articleKeys{link: link}
+	if link == "" {
+		keys.urlKey = keyFor("")
+	} else {
+		keys.urlKey = keyFor("url:" + link)
+	}
+	keys.current, keys.oldKey = keys.urlKey, keys.urlKey
+	if oldLink != link {
+		keys.oldKey = keyFor("url:" + oldLink)
+	}
+	if guid := strings.TrimSpace(article.FeedItemGUID); guid != "" {
+		keys.current = keyFor("guid:" + guid)
+	}
+	return keys
+}
+
+func articleIdentityURLs(raw string) (link, oldLink string) {
+	raw = strings.TrimSpace(raw)
+	parsed, err := url.Parse(raw)
+	if raw == "" || err != nil {
+		return raw, raw
+	}
+	// Strip tracking parameters without removing parameters that identify posts.
+	parsed.Host = strings.ToLower(parsed.Host)
+	query := parsed.Query()
+	for key := range query {
+		lower := strings.ToLower(key)
+		if strings.HasPrefix(lower, "utm_") || lower == "fbclid" || lower == "gclid" {
+			query.Del(key)
+		}
+	}
+	parsed.RawQuery = query.Encode()
+	fragment := parsed.Fragment
+	// Hash routes such as #/post, #!/post and #2026-11-30/report select
+	// different pages. Keep treating ordinary anchors as part of one page.
+	if strings.HasPrefix(fragment, ":~:") || (!strings.HasPrefix(fragment, "!") && !strings.Contains(fragment, "/")) {
+		parsed.Fragment, parsed.RawFragment = "", ""
+	}
+	link = parsed.String()
+	parsed.Fragment, parsed.RawFragment = "", ""
+	return link, parsed.String()
+}
+
+// rekeyLegacyArticle is called only if the current key does not exist. Match
+// the surviving article's link before moving its key: an old key may have
+// collapsed several different routes onto the same row.
+func rekeyLegacyArticle(ctx context.Context, tx *sql.Tx, article *models.Article, keys articleKeys, matchTitle bool) (bool, error) {
+	for i, oldKey := range [...]string{keys.urlKey, keys.oldKey} {
+		if oldKey == keys.current || (i == 1 && oldKey == keys.urlKey) {
+			continue
+		}
+		var id int64
+		var title, link string
+		err := tx.QueryRowContext(ctx, `
+			SELECT id, COALESCE(title, ''), COALESCE(url, '')
+			FROM articles WHERE feed_id = ? AND unique_id = ?`, article.FeedID, oldKey).Scan(&id, &title, &link)
+		if err == sql.ErrNoRows {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		storedLink, _ := articleIdentityURLs(link)
+		if storedLink == keys.link && (!matchTitle || title == article.Title) {
+			_, err = tx.ExecContext(ctx, "UPDATE articles SET unique_id = ? WHERE id = ?", keys.current, id)
+			return err == nil, err
+		}
+	}
+	return false, nil
 }
 
 func (db *DB) GetSavedArticleID(article *models.Article) (int64, error) {
