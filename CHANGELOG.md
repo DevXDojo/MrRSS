@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Apply article-list sorting and grouping immediately, preview and reorder article toolbar actions, and show which list will be affected before marking articles as read in bulk.
 - Group subscription editing, AI profile settings, and rule editing into tabs. Highlight incomplete filter or rule conditions, keep a subscription address after a failed preview, and keep a failed tag edit open for retry.
 
+### Fixed
+
+- Keep distinct RSS reports, such as those from Agent Radar, when they share a page address. Refreshing an affected feed restores reports still in the feed. (#1315)
+
 ## [1.4.1-beta.1] - 2026-11-29
 
 ### Changed

@@ -113,6 +113,31 @@ func (db *DB) saveArticlesOnce(ctx context.Context, articles []*models.Article) 
 	}
 	defer stmt.Close()
 
+	// When multiple new identities share a link, use a unique title match
+	// before adopting an older row that did not distinguish their GUIDs.
+	type linkTitle struct{ linkKey, title string }
+	linkOwners := make(map[string]string)
+	titleOwners := make(map[linkTitle]string)
+	batchKeys := make([]articleKeys, len(articles))
+	for i, article := range articles {
+		keys := keysForArticle(article)
+		batchKeys[i] = keys
+		if keys.urlKey == "" {
+			continue
+		}
+		if owner, exists := linkOwners[keys.urlKey]; !exists || owner == keys.current {
+			linkOwners[keys.urlKey] = keys.current
+		} else {
+			linkOwners[keys.urlKey] = ""
+		}
+		entry := linkTitle{keys.urlKey, article.Title}
+		if owner, exists := titleOwners[entry]; !exists || owner == keys.current {
+			titleOwners[entry] = keys.current
+		} else {
+			titleOwners[entry] = ""
+		}
+	}
+
 	for index, article := range articles {
 		// Check context before each insert
 		select {
@@ -121,22 +146,40 @@ func (db *DB) saveArticlesOnce(ctx context.Context, articles []*models.Article) 
 		default:
 		}
 
-		// Generate unique_id for deduplication
-		uniqueID := articleUniqueID(article)
+		keys := batchKeys[index]
+		uniqueID := keys.current
 
 		// Fetch the existing row to preserve user-controlled status fields and to
 		// detect whether the article actually changed (for no-pubDate feeds).
 		var existingIsRead, existingIsFavorite, existingIsHidden, existingIsReadLater int
 		var existingTitle, existingURL, existingImageURL, existingAudioURL, existingVideoURL, existingOriginalSummary, existingAuthor string
-		err := tx.QueryRowContext(ctx, `
-			SELECT is_read, is_favorite, is_hidden, is_read_later,
-				COALESCE(title, ''), COALESCE(url, ''), COALESCE(image_url, ''),
-				COALESCE(audio_url, ''), COALESCE(video_url, ''),
-				COALESCE(original_summary, ''), COALESCE(author, '')
-			FROM articles WHERE unique_id = ?`, uniqueID).Scan(
-			&existingIsRead, &existingIsFavorite, &existingIsHidden, &existingIsReadLater,
-			&existingTitle, &existingURL, &existingImageURL, &existingAudioURL, &existingVideoURL,
-			&existingOriginalSummary, &existingAuthor)
+		loadExisting := func() error {
+			return tx.QueryRowContext(ctx, `
+				SELECT is_read, is_favorite, is_hidden, is_read_later,
+					COALESCE(title, ''), COALESCE(url, ''), COALESCE(image_url, ''),
+					COALESCE(audio_url, ''), COALESCE(video_url, ''),
+					COALESCE(original_summary, ''), COALESCE(author, '')
+				FROM articles WHERE unique_id = ?`, uniqueID).Scan(
+				&existingIsRead, &existingIsFavorite, &existingIsHidden, &existingIsReadLater,
+				&existingTitle, &existingURL, &existingImageURL, &existingAudioURL, &existingVideoURL,
+				&existingOriginalSummary, &existingAuthor)
+		}
+		err := loadExisting()
+		if errors.Is(err, sql.ErrNoRows) && keys.urlKey != "" && (uniqueID != keys.urlKey || uniqueID != keys.oldKey) {
+			sharedLink := linkOwners[keys.urlKey] != uniqueID
+			// Even if the current batch has one entry at this URL, a
+			// different GUID may have used it in an earlier refresh.
+			matchTitle := sharedLink || strings.TrimSpace(article.FeedItemGUID) != ""
+			if !sharedLink || titleOwners[linkTitle{keys.urlKey, article.Title}] == uniqueID {
+				adopted, rekeyErr := rekeyLegacyArticle(ctx, tx, article, keys, matchTitle)
+				if rekeyErr != nil {
+					return fmt.Errorf("article %d/%d (feed %d): adopt existing identity: %w", index+1, len(articles), article.FeedID, rekeyErr)
+				}
+				if adopted {
+					err = loadExisting()
+				}
+			}
+		}
 		isRead := article.IsRead
 		isFavorite := article.IsFavorite
 		isHidden := article.IsHidden

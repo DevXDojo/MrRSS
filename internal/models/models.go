@@ -73,7 +73,8 @@ type Article struct {
 	TranslatedTitle       string    `json:"translated_title"`
 	Summary               string    `json:"summary"`          // Cached AI-generated summary
 	OriginalSummary       string    `json:"original_summary"` // Summary/description provided by the RSS item
-	UniqueID              string    `json:"unique_id"`        // Feed-scoped provider item ID or normalized URL identity
+	UniqueID              string    `json:"unique_id"`        // Feed-scoped provider item ID, GUID, or normalized URL identity
+	FeedItemGUID          string    `json:"-"`                // Source-supplied RSS/Atom/JSON item ID
 	FreshRSSItemID        string    `json:"freshrss_item_id"` // FreshRSS/Google Reader item ID for API operations
 }
 
