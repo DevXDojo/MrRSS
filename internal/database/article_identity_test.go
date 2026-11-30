@@ -249,3 +249,41 @@ func TestArticleIdentityIgnoresAnchorsAndScopesGUIDToFeed(t *testing.T) {
 		t.Fatal("a GUID from another feed must not share an identity")
 	}
 }
+
+func TestArticleIdentityDoesNotAdoptOutdatedReportAtSameLink(t *testing.T) {
+	for _, newTitle := range []string{"Latest reports", "New report"} {
+		t.Run(newTitle, func(t *testing.T) {
+			db := setupIdentityDB(t)
+			var feedID int64
+			if err := db.QueryRow("SELECT id FROM feeds LIMIT 1").Scan(&feedID); err != nil {
+				t.Fatal(err)
+			}
+			published := time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC)
+			const url = "https://example.org/reports"
+			older := &models.Article{FeedID: feedID, Title: "Latest reports", URL: url, PublishedAt: published, HasValidPublishedTime: true, IsFavorite: true}
+			newer := &models.Article{FeedID: feedID, Title: newTitle, URL: url, PublishedAt: published.Add(24 * time.Hour), HasValidPublishedTime: true, FeedItemGUID: "new-report"}
+			if err := db.SaveArticles(t.Context(), []*models.Article{older}); err != nil {
+				t.Fatal(err)
+			}
+			oldID, err := db.GetSavedArticleID(older)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := db.SaveArticles(t.Context(), []*models.Article{newer}); err != nil {
+				t.Fatal(err)
+			}
+			old, err := db.GetArticleByID(oldID)
+			if err != nil || !old.IsFavorite || !old.PublishedAt.Equal(older.PublishedAt) {
+				t.Fatalf("old report was changed: %#v, %v", old, err)
+			}
+			newID, err := db.GetSavedArticleID(newer)
+			if err != nil || newID == oldID {
+				t.Fatalf("new report reused old ID %d: %d, %v", oldID, newID, err)
+			}
+			updated, err := db.GetArticleByID(newID)
+			if err != nil || updated.IsFavorite {
+				t.Fatalf("new report inherited old state: %#v, %v", updated, err)
+			}
+		})
+	}
+}

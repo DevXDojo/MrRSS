@@ -166,8 +166,11 @@ func (db *DB) saveArticlesOnce(ctx context.Context, articles []*models.Article) 
 		}
 		err := loadExisting()
 		if errors.Is(err, sql.ErrNoRows) && keys.urlKey != "" && (uniqueID != keys.urlKey || uniqueID != keys.oldKey) {
-			matchTitle := linkOwners[keys.urlKey] != uniqueID
-			if !matchTitle || titleOwners[linkTitle{keys.urlKey, article.Title}] == uniqueID {
+			sharedLink := linkOwners[keys.urlKey] != uniqueID
+			// Even if the current batch has one entry at this URL, a
+			// different GUID may have used it in an earlier refresh.
+			matchTitle := sharedLink || strings.TrimSpace(article.FeedItemGUID) != ""
+			if !sharedLink || titleOwners[linkTitle{keys.urlKey, article.Title}] == uniqueID {
 				adopted, rekeyErr := rekeyLegacyArticle(ctx, tx, article, keys, matchTitle)
 				if rekeyErr != nil {
 					return fmt.Errorf("article %d/%d (feed %d): adopt existing identity: %w", index+1, len(articles), article.FeedID, rekeyErr)

@@ -84,9 +84,10 @@ func rekeyLegacyArticle(ctx context.Context, tx *sql.Tx, article *models.Article
 		}
 		var id int64
 		var title, link string
+		var published sql.NullTime
 		err := tx.QueryRowContext(ctx, `
-			SELECT id, COALESCE(title, ''), COALESCE(url, '')
-			FROM articles WHERE feed_id = ? AND unique_id = ?`, article.FeedID, oldKey).Scan(&id, &title, &link)
+			SELECT id, COALESCE(title, ''), COALESCE(url, ''), published_at
+			FROM articles WHERE feed_id = ? AND unique_id = ?`, article.FeedID, oldKey).Scan(&id, &title, &link, &published)
 		if err == sql.ErrNoRows {
 			continue
 		}
@@ -94,10 +95,19 @@ func rekeyLegacyArticle(ctx context.Context, tx *sql.Tx, article *models.Article
 			return false, err
 		}
 		storedLink, _ := articleIdentityURLs(link)
-		if storedLink == keys.link && (!matchTitle || title == article.Title) {
-			_, err = tx.ExecContext(ctx, "UPDATE articles SET unique_id = ? WHERE id = ?", keys.current, id)
-			return err == nil, err
+		if storedLink != keys.link {
+			continue
 		}
+		if matchTitle {
+			if title != article.Title {
+				continue
+			}
+			if article.HasValidPublishedTime && (!published.Valid || !published.Time.Equal(article.PublishedAt)) {
+				continue
+			}
+		}
+		_, err = tx.ExecContext(ctx, "UPDATE articles SET unique_id = ? WHERE id = ?", keys.current, id)
+		return err == nil, err
 	}
 	return false, nil
 }
