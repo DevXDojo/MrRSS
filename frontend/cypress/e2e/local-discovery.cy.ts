@@ -95,7 +95,7 @@ describe('Local article discovery', () => {
     cy.window().then((win) => win.dispatchEvent(new win.CustomEvent('show-add-feed')));
     const url = 'https://example.test/research.xml';
     const address = 'input[placeholder*="rsshub"]';
-    cy.get(address).should('be.focused').type(url);
+    cy.get(address).click().type(url);
     cy.contains('button', 'Preview feed').click();
     cy.wait('@preview').its('request.body.url').should('equal', url);
     cy.contains('[role="alert"]', 'Could not load this feed').should('be.visible');

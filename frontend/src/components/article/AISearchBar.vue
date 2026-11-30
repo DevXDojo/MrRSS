@@ -103,7 +103,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="ai-search-bar shrink-0 border-b border-border bg-bg-primary" :aria-busy="isSearching">
-    <div class="flex items-center">
+    <div class="list-search-row">
       <div class="relative flex-1 min-w-0">
         <input
           v-model="searchQuery"
@@ -113,14 +113,14 @@ onBeforeUnmount(() => {
           type="search"
           maxlength="300"
           :placeholder="t('localSearch.placeholder')"
-          class="w-full bg-bg-tertiary py-2 pl-3 pr-8 text-sm focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+          class="list-search-input"
           @input="cancelPendingSearch"
           @keydown="handleKeyDown"
         />
         <button
           v-if="searchQuery || resultMode"
           type="button"
-          class="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-text-secondary hover:text-text-primary"
+          class="list-search-clear"
           :title="t('common.clear')"
           :aria-label="t('common.clear')"
           @click="clearSearch"
@@ -130,7 +130,7 @@ onBeforeUnmount(() => {
       </div>
       <button
         type="button"
-        class="px-2.5 py-2 text-text-secondary hover:text-accent disabled:opacity-50"
+        class="list-search-action disabled:opacity-50"
         :disabled="!canSearch"
         :title="t('localSearch.button')"
         :aria-label="t('localSearch.button')"

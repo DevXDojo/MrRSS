@@ -16,7 +16,6 @@ import SidebarCategory from './SidebarCategory.vue';
 import SavedFilterItem from './SavedFilterItem.vue';
 import SavedFilterModal from '@/components/modals/filter/SavedFilterModal.vue';
 import {
-  PhMagnifyingGlass,
   PhX,
   PhPencil,
   PhCheck,
@@ -740,25 +739,22 @@ function handleFilterDragEnd() {
         <!-- Feeds Drawer (for all filters including imageGallery) -->
         <template v-if="drawerType === 'feeds'">
           <!-- Search Box -->
-          <div class="overlay-divider border-b px-2 py-2">
-            <div class="flex items-center gap-1.5">
-              <div class="relative flex-1">
+          <div class="shrink-0 border-b border-border bg-bg-primary">
+            <div class="list-search-row">
+              <div class="relative min-w-0 flex-1">
                 <input
                   v-model="searchQuery"
                   type="text"
                   :aria-label="t('common.search.searchFeeds')"
                   :placeholder="t('common.search.searchFeeds')"
-                  class="drawer-search w-full rounded-md border py-1.5 ps-8 pe-7 text-sm"
-                />
-                <PhMagnifyingGlass
-                  :size="14"
-                  class="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-secondary"
+                  class="list-search-input"
                 />
                 <button
                   v-if="searchQuery"
                   type="button"
                   :aria-label="t('common.clear')"
-                  class="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-text-secondary hover:text-text-primary"
+                  :title="t('common.clear')"
+                  class="list-search-clear"
                   @click="searchQuery = ''"
                 >
                   <PhX :size="12" />
@@ -767,14 +763,13 @@ function handleFilterDragEnd() {
               <!-- Edit Toggle Button -->
               <button
                 type="button"
-                class="overlay-icon-button"
-                :class="isEditMode ? 'text-accent' : ''"
+                class="list-search-action"
                 :title="isEditMode ? t('common.done') : t('common.edit')"
                 :aria-pressed="isEditMode"
                 @click="toggleEditMode"
               >
-                <PhPencil v-if="!isEditMode" :size="16" class="sm:w-5 sm:h-5" />
-                <PhCheck v-else :size="16" class="sm:w-5 sm:h-5" />
+                <PhPencil v-if="!isEditMode" :size="16" />
+                <PhCheck v-else :size="16" />
               </button>
             </div>
           </div>
@@ -977,11 +972,6 @@ function handleFilterDragEnd() {
 <style scoped>
 .feed-drawer-floating {
   border-radius: 0 var(--overlay-dialog-radius) var(--overlay-dialog-radius) 0;
-}
-
-.drawer-search {
-  border-color: var(--overlay-line);
-  background: var(--overlay-inset);
 }
 
 .sidebar-hover-scrollbar {

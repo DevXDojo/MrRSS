@@ -86,6 +86,36 @@ function openArticle() {
 }
 
 describe('Reading interactions', () => {
+  it('aligns the feed and article search bars while keeping the feed list filter and editor', () => {
+    cy.viewport(1120, 760);
+    setup({ translation_enabled: 'false' }, 'global', false, {
+      FeedListExpanded: 'true',
+      FeedListPinned: 'true',
+      openCategories: '["uncategorized"]',
+    });
+
+    const sidebar = '[role="complementary"][aria-label="Feeds"]';
+    const feedSearch = `${sidebar} input[aria-label^="Search feeds"]`;
+    cy.get(`${feedSearch}, [data-search-input]`).should(($inputs) => {
+      expect($inputs).to.have.length(2);
+      const [feed, article] = Array.from($inputs);
+      const left = feed.getBoundingClientRect();
+      const right = article.getBoundingClientRect();
+      expect(left.top).to.equal(right.top);
+      expect(left.height).to.equal(right.height);
+      expect(getComputedStyle(feed).backgroundColor).to.equal(getComputedStyle(article).backgroundColor);
+      expect(getComputedStyle(feed).borderRadius).to.equal(getComputedStyle(article).borderRadius);
+    });
+
+    cy.get(`${sidebar} .list-search-action`).should('have.length', 1).and('have.attr', 'title', 'Edit');
+    cy.get(feedSearch).type('no matching subscription');
+    cy.get(`${sidebar} [data-feed-id="1"]`).should('not.exist');
+    cy.get(`${sidebar} button[aria-label="Clear"]`).click();
+    cy.get(`${sidebar} [data-feed-id="1"]`).should('be.visible');
+    cy.get(`${sidebar} button[title="Edit"]`).click();
+    cy.get(`${sidebar} button[title="Done"]`).should('have.attr', 'aria-pressed', 'true');
+  });
+
   for (const [language, unreadTitle, galleryTitle, unreadToggle, emptyText, completedText] of [
     [
       'en-US',

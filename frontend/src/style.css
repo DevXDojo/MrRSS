@@ -8,6 +8,30 @@ button[title] > img {
 }
 @config "../tailwind.config.js";
 
+.list-search-row {
+  @apply flex h-9 min-w-0 items-stretch;
+}
+
+.list-search-input {
+  @apply block h-full w-full bg-bg-tertiary ps-3 pe-8 text-sm;
+}
+
+.list-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.list-search-action {
+  @apply flex w-9 shrink-0 items-center justify-center text-text-secondary;
+}
+
+button.list-search-action:not(:disabled):is(:hover, [aria-pressed='true']) {
+  color: var(--accent-color);
+}
+
+.list-search-clear {
+  @apply absolute end-2 top-1/2 -translate-y-1/2 p-1 text-text-secondary hover:text-text-primary;
+}
+
 @layer base {
   :root {
     --bg-primary: #ffffff;
