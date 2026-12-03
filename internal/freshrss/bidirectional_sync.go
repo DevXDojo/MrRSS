@@ -8,6 +8,7 @@ import (
 	"log"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"MrRSS/internal/database"
@@ -48,7 +49,10 @@ func NewBidirectionalSyncServiceForProvider(serverURL, username, password, provi
 	}
 }
 
-const syncStageTimeout = 10 * time.Minute
+const (
+	syncStageTimeout = 60 * time.Minute
+	pullConcurrency  = 8
+)
 
 var (
 	errSyncLogin = errors.New("reader login failed")
@@ -70,7 +74,7 @@ func (s *BidirectionalSyncService) syncWithTimeout(ctx context.Context, pullTime
 		cancelPull()
 		return result, fmt.Errorf("%w: %w", errSyncLogin, err)
 	}
-	pulled, pullErr := s.pullFromServer(pullCtx)
+	pulled, remoteRead, remoteStarred, incremental, pullErr := s.pullFromServer(pullCtx)
 	if pullErr == nil {
 		pullErr = pullCtx.Err()
 	}
@@ -88,8 +92,8 @@ func (s *BidirectionalSyncService) syncWithTimeout(ctx context.Context, pullTime
 	pushCtx, cancelPush := context.WithTimeout(ctx, pushTimeout)
 	defer cancelPush()
 	// Explicit queued changes can still be sent after a partial pull. Comparing
-	// entire libraries requires a successful pull to avoid overwriting remote state.
-	pushed, pushErr := s.pushToServer(pushCtx, result.PullSuccess)
+	// entire libraries requires a successful full pull to avoid overwriting remote state.
+	pushed, pushErr := s.pushToServer(pushCtx, result.PullSuccess && !incremental, remoteRead, remoteStarred)
 	if pushErr == nil {
 		pushErr = pushCtx.Err()
 	}
@@ -194,76 +198,289 @@ func (s *BidirectionalSyncService) SyncArticleStatus(ctx context.Context, articl
 	return nil
 }
 
+func (s *BidirectionalSyncService) getStreamContentsWithRetry(ctx context.Context, streamID string, excludeTypes []string, maxItems int, continuationToken string, olderThanUnix int64) (*StreamContentsResult, error) {
+	const maxAttempts = 3
+	var lastErr error
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		page, err := s.client.GetStreamContentsSince(ctx, streamID, excludeTypes, maxItems, continuationToken, olderThanUnix)
+		if err == nil {
+			return page, nil
+		}
+		lastErr = err
+		if attempt < maxAttempts-1 {
+			backoff := time.Duration(attempt+1) * 750 * time.Millisecond
+			timer := time.NewTimer(backoff)
+			select {
+			case <-timer.C:
+			case <-ctx.Done():
+				timer.Stop()
+				return nil, ctx.Err()
+			}
+		}
+	}
+	return nil, lastErr
+}
+
 // pullFromServer applies available changes and reports a partial pull as failed.
-func (s *BidirectionalSyncService) pullFromServer(ctx context.Context) (int, error) {
+func (s *BidirectionalSyncService) pullFromServer(ctx context.Context) (int, map[string]bool, map[string]bool, bool, error) {
 	subscriptions, err := s.client.GetSubscriptions(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("get subscriptions: %w", err)
+		return 0, nil, nil, false, fmt.Errorf("get subscriptions: %w", err)
 	}
 	total, err := s.createFeedsFromSubscriptions(ctx, subscriptions)
 	if err != nil {
-		return total, fmt.Errorf("save subscriptions: %w", err)
+		return total, nil, nil, false, fmt.Errorf("save subscriptions: %w", err)
 	}
+
+	feedStreamIDMap, feedURLMap, err := s.loadFeedMaps()
+	if err != nil {
+		return total, nil, nil, false, err
+	}
+
+	// Use fast incremental sync via reading-list (`ot`) when a previous full sync succeeded.
+	if s.provider == string(ProviderFreshRSS) {
+		if lastSyncStr, err := s.db.GetSetting(s.provider + "_last_sync_time"); err == nil && lastSyncStr != "" {
+			if lastSync, err := time.Parse(time.RFC3339Nano, lastSyncStr); err == nil {
+				incCount, incErr := s.pullIncrementalFreshRSS(ctx, lastSync, feedStreamIDMap, feedURLMap)
+				return total + incCount, nil, nil, true, incErr
+			}
+		}
+	}
+
+	remoteRead := make(map[string]bool)
+	remoteStarred := make(map[string]bool)
+
 	// Keep fetching healthy feeds when one feed fails. Retain the first failure
 	// so even a large account produces a bounded error.
-	var firstErr error
+	var (
+		mu       sync.Mutex
+		firstErr error
+	)
 	record := func(err error) {
+		mu.Lock()
 		if firstErr == nil {
 			firstErr = err
 		}
+		mu.Unlock()
 	}
-	for _, sub := range subscriptions {
+
+	workers := pullConcurrency
+	if len(subscriptions) < workers {
+		workers = len(subscriptions)
+	}
+	if workers > 0 {
+		subCh := make(chan Subscription, len(subscriptions))
+		for _, sub := range subscriptions {
+			subCh <- sub
+		}
+		close(subCh)
+
+		var wg sync.WaitGroup
+		for range workers {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for sub := range subCh {
+					continuation := ""
+					for {
+						if err := ctx.Err(); err != nil {
+							record(err)
+							return
+						}
+						page, err := s.getStreamContentsWithRetry(ctx, sub.ID, nil, 10000, continuation, 0)
+						if err != nil {
+							record(fmt.Errorf("fetch subscription articles: %w", err))
+							break
+						}
+
+						mu.Lock()
+						for _, article := range page.Items {
+							for _, cat := range article.Categories {
+								if isGoogleReaderState(cat, "read") {
+									remoteRead[article.URL] = true
+								}
+								if isGoogleReaderState(cat, "starred") {
+									remoteStarred[article.URL] = true
+								}
+							}
+						}
+						saved, saveErr := s.saveArticlesFromServerWithMaps(ctx, page.Items, feedStreamIDMap, feedURLMap)
+						total += saved
+						mu.Unlock()
+
+						if saveErr != nil {
+							record(fmt.Errorf("save subscription articles: %w", saveErr))
+							break
+						}
+						if page.Continuation == "" {
+							break
+						}
+						if page.Continuation == continuation {
+							record(errors.New("reader returned a repeated continuation token"))
+							break
+						}
+						continuation = page.Continuation
+					}
+				}
+			}()
+		}
+		wg.Wait()
+	}
+
+	if err := ctx.Err(); err != nil {
+		return total, remoteRead, remoteStarred, false, err
+	}
+	return total, remoteRead, remoteStarred, false, firstErr
+}
+
+// pullIncrementalFreshRSS fetches only recent articles (using `ot`), plus current
+// unread and starred sets, reducing routine syncs from O(feeds) to a few requests.
+func (s *BidirectionalSyncService) pullIncrementalFreshRSS(ctx context.Context, lastSync time.Time, feedStreamIDMap, feedURLMap map[string]int64) (int, error) {
+	total := 0
+	sinceUnix := lastSync.Add(-1 * time.Hour).Unix()
+	if sinceUnix < 0 {
+		sinceUnix = 0
+	}
+
+	fetchStream := func(streamID string, exclude []string, olderThan int64, onPage func([]Article)) error {
 		continuation := ""
 		for {
 			if err := ctx.Err(); err != nil {
-				return total, err
+				return err
 			}
-			page, err := s.client.GetStreamContents(ctx, sub.ID, nil, 10000, continuation)
+			page, err := s.getStreamContentsWithRetry(ctx, streamID, exclude, 1000, continuation, olderThan)
 			if err != nil {
-				record(fmt.Errorf("fetch subscription articles: %w", err))
-				break
+				return err
 			}
-			saved, err := s.saveArticlesFromServer(ctx, page.Items)
+			if onPage != nil {
+				onPage(page.Items)
+			}
+			saved, err := s.saveArticlesFromServerWithMaps(ctx, page.Items, feedStreamIDMap, feedURLMap)
 			total += saved
 			if err != nil {
-				record(fmt.Errorf("save subscription articles: %w", err))
-				break
+				return err
 			}
 			if page.Continuation == "" {
 				break
 			}
 			if page.Continuation == continuation {
-				record(errors.New("reader returned a repeated continuation token"))
-				break
+				return errors.New("reader returned a repeated continuation token")
 			}
 			continuation = page.Continuation
-			if err := waitForArticlePage(ctx); err != nil {
-				return total, err
-			}
 		}
-		if err := waitForArticlePage(ctx); err != nil {
+		return nil
+	}
+
+	// 1. Pull new articles since lastSync - 1h across all subscriptions.
+	if err := fetchStream("user/-/state/com.google/reading-list", nil, sinceUnix, nil); err != nil {
+		return total, fmt.Errorf("incremental reading-list: %w", err)
+	}
+
+	// 2. Pull all currently unread items so read/unread states stay exact.
+	serverUnreadURLs := make(map[string]bool)
+	if err := fetchStream("user/-/state/com.google/reading-list", []string{"user/-/state/com.google/read"}, 0, func(items []Article) {
+		for _, item := range items {
+			serverUnreadURLs[item.URL] = true
+		}
+	}); err != nil {
+		return total, fmt.Errorf("incremental unread list: %w", err)
+	}
+
+	// Mark local unread FreshRSS articles that are already read on the server.
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT a.id, a.url
+		FROM articles a
+		JOIN feeds f ON a.feed_id = f.id
+		WHERE f.is_freshrss_source = 1 AND f.sync_provider = ? AND a.is_read = 0
+		  AND NOT EXISTS (
+			SELECT 1 FROM freshrss_sync_queue q
+			WHERE q.article_id = a.id AND q.synced_at IS NULL AND q.sync_action = 'mark_unread'
+		  )
+	`, s.provider)
+	if err != nil {
+		return total, fmt.Errorf("query local unread articles: %w", err)
+	}
+	var toMarkRead []int64
+	for rows.Next() {
+		var id int64
+		var url string
+		if scanErr := rows.Scan(&id, &url); scanErr != nil {
+			rows.Close()
+			return total, fmt.Errorf("scan local unread article: %w", scanErr)
+		}
+		if !serverUnreadURLs[url] {
+			toMarkRead = append(toMarkRead, id)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return total, fmt.Errorf("iterate local unread articles: %w", err)
+	}
+	rows.Close()
+
+	for _, id := range toMarkRead {
+		if err := ctx.Err(); err != nil {
 			return total, err
 		}
-	}
-	for _, state := range []struct{ stream, column string }{
-		{"starred", "is_favorite"},
-		{"read", "is_read"},
-	} {
-		articles, err := s.fetchAllArticles(ctx, "user/-/state/com.google/"+state.stream, 10000)
-		if err != nil {
-			record(fmt.Errorf("fetch %s state: %w", state.stream, err))
-			continue
-		}
-		for _, article := range articles {
-			if err := ctx.Err(); err != nil {
-				return total, err
-			}
-			if _, err := s.applyServerStatus(ctx, article.URL, true, state.column); err != nil {
-				record(fmt.Errorf("apply %s state: %w", state.stream, err))
-			}
+		if _, err := s.db.ApplyReaderArticleStatus(ctx, id, true, "is_read"); err != nil {
+			return total, fmt.Errorf("mark remote-read article: %w", err)
 		}
 	}
-	return total, firstErr
+
+	// 3. Pull all starred items and clear local favorites that were unstarred on the server.
+	serverStarredURLs := make(map[string]bool)
+	if err := fetchStream("user/-/state/com.google/starred", nil, 0, func(items []Article) {
+		for _, item := range items {
+			serverStarredURLs[item.URL] = true
+		}
+	}); err != nil {
+		return total, fmt.Errorf("incremental starred list: %w", err)
+	}
+
+	starRows, err := s.db.QueryContext(ctx, `
+		SELECT a.id, a.url
+		FROM articles a
+		JOIN feeds f ON a.feed_id = f.id
+		WHERE f.is_freshrss_source = 1 AND f.sync_provider = ? AND a.is_favorite = 1
+		  AND NOT EXISTS (
+			SELECT 1 FROM freshrss_sync_queue q
+			WHERE q.article_id = a.id AND q.synced_at IS NULL AND q.sync_action = 'star'
+		  )
+	`, s.provider)
+	if err != nil {
+		return total, fmt.Errorf("query local starred articles: %w", err)
+	}
+	var toUnstar []int64
+	for starRows.Next() {
+		var id int64
+		var url string
+		if scanErr := starRows.Scan(&id, &url); scanErr != nil {
+			starRows.Close()
+			return total, fmt.Errorf("scan local starred article: %w", scanErr)
+		}
+		if !serverStarredURLs[url] {
+			toUnstar = append(toUnstar, id)
+		}
+	}
+	if err := starRows.Err(); err != nil {
+		starRows.Close()
+		return total, fmt.Errorf("iterate local starred articles: %w", err)
+	}
+	starRows.Close()
+
+	for _, id := range toUnstar {
+		if err := ctx.Err(); err != nil {
+			return total, err
+		}
+		if _, err := s.db.ApplyReaderArticleStatus(ctx, id, false, "is_favorite"); err != nil {
+			return total, fmt.Errorf("unstar remote-unstarred article: %w", err)
+		}
+	}
+
+	return total, nil
 }
 
 func waitForArticlePage(ctx context.Context) error {
@@ -574,20 +791,14 @@ func (s *BidirectionalSyncService) createFeedsFromSubscriptions(ctx context.Cont
 	return feedsCreated, nil
 }
 
-// saveArticlesFromServer saves articles from FreshRSS to local database
-func (s *BidirectionalSyncService) saveArticlesFromServer(ctx context.Context, articles []Article) (int, error) {
-	if len(articles) == 0 {
-		return 0, nil
-	}
-
-	// Get all existing feeds to map stream IDs to feed IDs
+func (s *BidirectionalSyncService) loadFeedMaps() (map[string]int64, map[string]int64, error) {
 	existingFeeds, err := s.db.GetFeeds()
 	if err != nil {
-		return 0, fmt.Errorf("get existing feeds: %w", err)
+		return nil, nil, fmt.Errorf("get existing feeds: %w", err)
 	}
 
-	feedStreamIDMap := make(map[string]int64)
-	feedURLMap := make(map[string]int64)
+	feedStreamIDMap := make(map[string]int64, len(existingFeeds))
+	feedURLMap := make(map[string]int64, len(existingFeeds))
 	for i := range existingFeeds {
 		if !existingFeeds[i].IsFreshRSSSource || existingFeeds[i].SyncProvider != s.provider {
 			continue
@@ -600,6 +811,25 @@ func (s *BidirectionalSyncService) saveArticlesFromServer(ctx context.Context, a
 		}
 		feedStreamIDMap[streamID] = existingFeeds[i].ID
 		feedURLMap[existingFeeds[i].URL] = existingFeeds[i].ID
+	}
+	return feedStreamIDMap, feedURLMap, nil
+}
+
+// saveArticlesFromServer saves articles from FreshRSS to local database
+func (s *BidirectionalSyncService) saveArticlesFromServer(ctx context.Context, articles []Article) (int, error) {
+	if len(articles) == 0 {
+		return 0, nil
+	}
+	feedStreamIDMap, feedURLMap, err := s.loadFeedMaps()
+	if err != nil {
+		return 0, err
+	}
+	return s.saveArticlesFromServerWithMaps(ctx, articles, feedStreamIDMap, feedURLMap)
+}
+
+func (s *BidirectionalSyncService) saveArticlesFromServerWithMaps(ctx context.Context, articles []Article, feedStreamIDMap, feedURLMap map[string]int64) (int, error) {
+	if len(articles) == 0 {
+		return 0, nil
 	}
 
 	// Convert FreshRSS articles to models.Article
@@ -771,7 +1001,7 @@ func (s *BidirectionalSyncService) saveArticlesFromServer(ctx context.Context, a
 	}
 
 	// Save articles to database
-	err = s.db.SaveArticles(ctx, mrssArticles)
+	err := s.db.SaveArticles(ctx, mrssArticles)
 	if err != nil {
 		return 0, fmt.Errorf("save articles: %w", err)
 	}
@@ -815,7 +1045,7 @@ func isGoogleReaderState(category, state string) bool {
 
 // pushToServer pushes local changes to FreshRSS server
 // This compares local vs remote state and immediately syncs any differences
-func (s *BidirectionalSyncService) pushToServer(ctx context.Context, reconcile bool) (int, error) {
+func (s *BidirectionalSyncService) pushToServer(ctx context.Context, reconcile bool, remoteReadArticles, remoteStarredArticles map[string]bool) (int, error) {
 	pending, err := s.db.GetPendingSyncChanges(500, s.provider)
 	if err != nil {
 		return 0, fmt.Errorf("get queued changes: %w", err)
@@ -846,26 +1076,27 @@ func (s *BidirectionalSyncService) pushToServer(ctx context.Context, reconcile b
 
 	log.Printf("[Push] Checking %d FreshRSS feeds for local changes to push", len(freshRSSFeeds))
 
-	// Get remote read and starred articles
-	remoteReadArticles := make(map[string]bool)    // URL -> is read
-	remoteStarredArticles := make(map[string]bool) // URL -> is starred
+	// Reuse remote read/starred maps collected during pullFromServer when available.
+	if remoteReadArticles == nil {
+		remoteReadArticles = make(map[string]bool)
+		readArticles, err := s.fetchAllArticles(ctx, "user/-/state/com.google/read", 10000)
+		if err != nil {
+			return totalChanges, fmt.Errorf("fetch remote read state: %w", err)
+		}
+		for _, article := range readArticles {
+			remoteReadArticles[article.URL] = true
+		}
+	}
 
-	// Fetch remote read status (fetch all with pagination)
-	readArticles, err := s.fetchAllArticles(ctx, "user/-/state/com.google/read", 10000)
-	if err != nil {
-		return totalChanges, fmt.Errorf("fetch remote read state: %w", err)
-	}
-	for _, article := range readArticles {
-		remoteReadArticles[article.URL] = true
-	}
-
-	// Fetch remote starred status (fetch all with pagination)
-	starredArticles, err := s.fetchAllArticles(ctx, "user/-/state/com.google/starred", 10000)
-	if err != nil {
-		return totalChanges, fmt.Errorf("fetch remote starred state: %w", err)
-	}
-	for _, article := range starredArticles {
-		remoteStarredArticles[article.URL] = true
+	if remoteStarredArticles == nil {
+		remoteStarredArticles = make(map[string]bool)
+		starredArticles, err := s.fetchAllArticles(ctx, "user/-/state/com.google/starred", 10000)
+		if err != nil {
+			return totalChanges, fmt.Errorf("fetch remote starred state: %w", err)
+		}
+		for _, article := range starredArticles {
+			remoteStarredArticles[article.URL] = true
+		}
 	}
 
 	// For each FreshRSS feed, check articles and sync differences

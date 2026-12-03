@@ -46,9 +46,12 @@ func NewClient(serverURL, username, password string) *Client {
 		password: password,
 		provider: ProviderFreshRSS,
 		httpClient: &http.Client{
-			Timeout: 30 * time.Second,
+			Timeout: 60 * time.Second,
 			Transport: &http.Transport{
-				TLSClientConfig: &tls.Config{InsecureSkipVerify: false},
+				MaxIdleConns:        32,
+				MaxIdleConnsPerHost: 16,
+				MaxConnsPerHost:     16,
+				TLSClientConfig:     &tls.Config{InsecureSkipVerify: false},
 			},
 		},
 	}
@@ -68,9 +71,12 @@ func NewClientForProvider(serverURL, username, password, provider string) *Clien
 		password: password,
 		provider: ProviderMiniflux,
 		httpClient: &http.Client{
-			Timeout: 30 * time.Second,
+			Timeout: 60 * time.Second,
 			Transport: &http.Transport{
-				TLSClientConfig: &tls.Config{InsecureSkipVerify: false},
+				MaxIdleConns:        32,
+				MaxIdleConnsPerHost: 16,
+				MaxConnsPerHost:     16,
+				TLSClientConfig:     &tls.Config{InsecureSkipVerify: false},
 			},
 		},
 	}
@@ -341,6 +347,12 @@ func (c *Client) GetReadArticles(ctx context.Context, maxItems int) ([]Article, 
 // maxItems: maximum number of items to retrieve
 // continuationToken: token for pagination (empty for first request)
 func (c *Client) GetStreamContents(ctx context.Context, streamID string, excludeTypes []string, maxItems int, continuationToken string) (*StreamContentsResult, error) {
+	return c.GetStreamContentsSince(ctx, streamID, excludeTypes, maxItems, continuationToken, 0)
+}
+
+// GetStreamContentsSince retrieves articles from a specific stream, optionally
+// restricting results to items newer than olderThanUnix (Google Reader `ot` parameter).
+func (c *Client) GetStreamContentsSince(ctx context.Context, streamID string, excludeTypes []string, maxItems int, continuationToken string, olderThanUnix int64) (*StreamContentsResult, error) {
 	if c.authToken == "" {
 		return nil, fmt.Errorf("not authenticated")
 	}
@@ -352,6 +364,10 @@ func (c *Client) GetStreamContents(ctx context.Context, streamID string, exclude
 	params := url.Values{}
 	params.Set("output", "json")
 	params.Set("n", fmt.Sprintf("%d", maxItems))
+
+	if olderThanUnix > 0 {
+		params.Set("ot", fmt.Sprintf("%d", olderThanUnix))
+	}
 
 	if continuationToken != "" {
 		params.Set("c", continuationToken)
