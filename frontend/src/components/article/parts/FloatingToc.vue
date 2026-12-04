@@ -1,422 +1,416 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, useId, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhArrowLineUp } from '@phosphor-icons/vue';
+import { PhArrowLineUp, PhCaretDown, PhListBullets } from '@phosphor-icons/vue';
 import {
   buildTocItems,
   calcTocProgress,
-  shouldShowTocText,
-  type TocItem,
   type HeadingSnapshot,
+  type TocItem,
 } from '@/composables/article/floatingToc';
 
-interface Props {
+const props = defineProps<{
+  autoDock: boolean;
   articleId: number;
-  enabled: boolean;
   scrollContainer: HTMLElement | null;
-}
+  showTranslations: boolean;
+  translationOnly: boolean;
+}>();
 
-const props = defineProps<Props>();
 const { t } = useI18n();
-
-const tocItems = ref<TocItem[]>([]);
-const tocListEl = ref<HTMLElement | null>(null);
+const outlineId = useId();
+const items = ref<TocItem[]>([]);
+const open = ref(false);
 const activeIndex = ref(-1);
-const sectionProgress = ref(0);
 const articleProgress = ref(0);
-const isDesktop = ref(false);
+const sectionProgress = ref(0);
+const outline = ref<HTMLElement | null>(null);
+const toggle = ref<HTMLButtonElement | null>(null);
+const list = ref<HTMLUListElement | null>(null);
 
-let mediaQuery: ReturnType<typeof window.matchMedia> | null = null;
-let containerObserver: InstanceType<typeof window.MutationObserver> | null = null;
-let pendingProseObserver: InstanceType<typeof window.MutationObserver> | null = null;
-let scrollContainerEl: HTMLElement | null = null;
-let rebuildRaf: number | null = null;
-let scrollRaf: number | null = null;
-let lastAutoScrolledIndex = -1;
+let boundContainer: HTMLElement | null = null;
+let observedProse: HTMLElement | null = null;
+let mutationObserver: MutationObserver | undefined;
+let resizeObserver: ResizeObserver | undefined;
+let rebuildFrame = 0;
+let scrollFrame = 0;
+let targets: HTMLElement[] = [];
 
-function shouldShowText(itemIndex: number): boolean {
-  return shouldShowTocText(itemIndex, activeIndex.value, tocItems.value);
-}
-
-function queueRebuild(): void {
-  if (rebuildRaf !== null) {
-    window.cancelAnimationFrame(rebuildRaf);
+function followActiveSection() {
+  const viewport = list.value;
+  const item = viewport?.children.item(activeIndex.value);
+  if (!viewport?.clientHeight || !(item instanceof HTMLElement)) return;
+  const viewportBox = viewport.getBoundingClientRect();
+  const itemBox = item.getBoundingClientRect();
+  if (itemBox.top < viewportBox.top) {
+    viewport.scrollTop += itemBox.top - viewportBox.top;
+  } else if (itemBox.bottom > viewportBox.bottom) {
+    viewport.scrollTop += itemBox.bottom - viewportBox.bottom;
   }
-  rebuildRaf = window.requestAnimationFrame(() => {
-    rebuildRaf = null;
-    buildToc();
-  });
 }
 
-function queueScrollSync(): void {
-  if (scrollRaf !== null) return;
-  scrollRaf = window.requestAnimationFrame(() => {
-    scrollRaf = null;
-    updateActiveSection();
-  });
-}
-
-function getMarkerFillPercent(index: number): number {
-  if (index !== activeIndex.value) return 0;
-  return sectionProgress.value;
-}
-
-function autoScrollTocToActive(index: number): void {
-  const list = tocListEl.value;
-  if (!list || index < 0) return;
-  if (list.scrollHeight <= list.clientHeight + 1) return;
-
-  const item = list.querySelector<HTMLElement>(`[data-toc-index="${index}"]`);
-  if (!item) return;
-
-  const itemTop = item.offsetTop;
-  const targetTop = itemTop - (list.clientHeight - item.offsetHeight) / 2;
-  const maxTop = Math.max(0, list.scrollHeight - list.clientHeight);
-  const nextTop = Math.max(0, Math.min(targetTop, maxTop));
-  const delta = Math.abs(nextTop - list.scrollTop);
-  if (delta < 6) return;
-
-  list.scrollTo({
-    top: nextTop,
-    behavior: 'smooth',
-  });
-}
-
-function buildToc(): void {
-  const container = props.scrollContainer;
-  if (!props.enabled || !isDesktop.value || !container) {
-    tocItems.value = [];
-    activeIndex.value = -1;
-    sectionProgress.value = 0;
-    articleProgress.value = 0;
-    return;
-  }
-
-  const proseContainer = container.querySelector('.prose-content');
-  if (!proseContainer) {
-    tocItems.value = [];
-    activeIndex.value = -1;
-    sectionProgress.value = 0;
-    articleProgress.value = calcTocProgress(
-      container.scrollTop,
-      container.scrollHeight,
-      container.clientHeight,
-      []
-    ).articleProgress;
-    return;
-  }
-
-  const headings = Array.from(proseContainer.querySelectorAll<HTMLElement>('h1, h2, h3'));
-  const containerRect = container.getBoundingClientRect();
-  const articleId = props.articleId || 0;
-
-  const snapshots: HeadingSnapshot[] = headings
-    .map((heading, index) => {
-      const level = Number(heading.tagName.slice(1));
-      if (level < 1 || level > 3) return null;
-
-      const translationEl = heading.nextElementSibling as HTMLElement | null;
-      const hasHeadingTranslation =
-        translationEl &&
-        translationEl.classList.contains('translation-text') &&
-        !translationEl.classList.contains('translation-inline') &&
-        !translationEl.classList.contains('translation-blockquote');
-
-      return {
-        level: level as 1 | 2 | 3,
-        offsetTop: heading.getBoundingClientRect().top - containerRect.top + container.scrollTop,
-        rawText: heading.textContent || '',
-        translatedText: hasHeadingTranslation ? translationEl.textContent || '' : '',
-        existingId: heading.id || undefined,
-        domIndex: index,
-      };
-    })
-    .filter((item): item is HeadingSnapshot => item !== null);
-
-  const { items, generatedIds } = buildTocItems(snapshots, articleId);
-  generatedIds.forEach(({ domIndex, id }) => {
-    if (headings[domIndex]) {
-      headings[domIndex].id = id;
-    }
-  });
-
-  tocItems.value = items;
-  updateActiveSection();
-}
-
-function updateActiveSection(): void {
-  const container = props.scrollContainer;
-  const items = tocItems.value;
-
-  if (!container || items.length === 0) {
-    activeIndex.value = -1;
-    sectionProgress.value = 0;
-    articleProgress.value = container
-      ? calcTocProgress(container.scrollTop, container.scrollHeight, container.clientHeight, [])
-          .articleProgress
-      : 0;
-    lastAutoScrolledIndex = -1;
-    return;
-  }
-
+function syncProgress() {
+  const container = boundContainer;
+  if (!container) return;
+  const previous = activeIndex.value;
   const progress = calcTocProgress(
     container.scrollTop,
     container.scrollHeight,
     container.clientHeight,
-    items
+    items.value
   );
-  articleProgress.value = progress.articleProgress;
   activeIndex.value = progress.activeIndex;
+  articleProgress.value = progress.articleProgress;
   sectionProgress.value = progress.sectionProgress;
-
-  if (progress.activeIndex !== lastAutoScrolledIndex) {
-    autoScrollTocToActive(progress.activeIndex);
-    lastAutoScrolledIndex = progress.activeIndex;
-  }
+  if (previous !== progress.activeIndex) void nextTick(followActiveSection);
 }
 
-function scrollToHeading(item: TocItem): void {
-  const container = props.scrollContainer;
+function rebuildOutline() {
+  const container = boundContainer;
   if (!container) return;
+  const prose = container.querySelector<HTMLElement>('.prose-content');
+  if (prose !== observedProse) {
+    if (observedProse) resizeObserver?.unobserve(observedProse);
+    observedProse = prose;
+    if (prose) resizeObserver?.observe(prose);
+  }
+  const headings = Array.from(prose?.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6') ?? []);
+  const top = container.getBoundingClientRect().top;
+  const snapshots: HeadingSnapshot[] = [];
+  targets = [];
 
-  const targetTop = Math.max(0, item.offsetTop - 12);
-  container.scrollTo({
-    top: targetTop,
-    behavior: 'smooth',
+  for (const [index, heading] of headings.entries()) {
+    const translationNode = heading.nextElementSibling;
+    const translation =
+      props.showTranslations &&
+      translationNode instanceof HTMLElement &&
+      translationNode.classList.contains('translation-text') &&
+      !translationNode.matches('.translation-inline, .translation-blockquote')
+        ? translationNode
+        : null;
+    const target = props.translationOnly && translation && !heading.getClientRects().length
+      ? translation
+      : heading;
+    if (!target.getClientRects().length) continue;
+
+    targets[index] = target;
+    snapshots.push({
+      level: Number(heading.tagName.slice(1)),
+      offsetTop: target.getBoundingClientRect().top - top + container.scrollTop,
+      rawText: heading.textContent ?? '',
+      translatedText: translation?.textContent ?? '',
+      domIndex: index,
+    });
+  }
+
+  items.value = buildTocItems(snapshots, props.articleId);
+  syncProgress();
+}
+
+function queueRebuild() {
+  if (rebuildFrame) return;
+  rebuildFrame = window.requestAnimationFrame(() => {
+    rebuildFrame = 0;
+    rebuildOutline();
   });
 }
 
-function scrollToTop(): void {
-  const container = props.scrollContainer;
-  if (!container) return;
-
-  container.scrollTo({
-    top: 0,
-    behavior: 'smooth',
+function queueProgress() {
+  if (scrollFrame) return;
+  scrollFrame = window.requestAnimationFrame(() => {
+    scrollFrame = 0;
+    syncProgress();
   });
 }
 
-function handleMediaChange(event: Event): void {
-  const mediaEvent = event as Event & { matches?: boolean };
-  isDesktop.value = Boolean(mediaEvent.matches);
-  queueRebuild();
-}
+function bindContainer(container: HTMLElement | null) {
+  mutationObserver?.disconnect();
+  resizeObserver?.disconnect();
+  boundContainer?.removeEventListener('scroll', queueProgress);
+  observedProse = null;
 
-function bindScrollContainer(container: HTMLElement | null): void {
-  if (scrollContainerEl) {
-    scrollContainerEl.removeEventListener('scroll', queueScrollSync);
-  }
-
-  scrollContainerEl = container;
-
-  if (scrollContainerEl) {
-    scrollContainerEl.addEventListener('scroll', queueScrollSync, { passive: true });
-  }
-}
-
-function connectContainerObserver(): void {
-  containerObserver?.disconnect();
-  pendingProseObserver?.disconnect();
-  containerObserver = null;
-  pendingProseObserver = null;
-
-  const container = props.scrollContainer;
-  if (!container) return;
-
-  const proseContainer = container.querySelector('.prose-content');
-  if (!proseContainer) {
-    // The article body may render asynchronously. Watch container until prose appears.
-    pendingProseObserver = new window.MutationObserver(() => {
-      const readyProse = container.querySelector('.prose-content');
-      if (!readyProse) return;
-
-      pendingProseObserver?.disconnect();
-      pendingProseObserver = null;
-      connectContainerObserver();
-      queueRebuild();
-    });
-
-    pendingProseObserver.observe(container, {
-      childList: true,
-      subtree: true,
-    });
+  boundContainer = container;
+  if (!container) {
+    targets = [];
+    items.value = [];
+    activeIndex.value = -1;
     return;
   }
 
-  containerObserver = new window.MutationObserver(() => queueRebuild());
-  containerObserver.observe(proseContainer, {
-    childList: true,
-    subtree: true,
-    characterData: true,
-  });
+  mutationObserver?.observe(container, { childList: true, subtree: true, characterData: true });
+  resizeObserver?.observe(container);
+  container.addEventListener('scroll', queueProgress, { passive: true });
+  queueRebuild();
 }
 
-onMounted(async () => {
-  mediaQuery = window.matchMedia('(min-width: 768px)');
-  isDesktop.value = mediaQuery.matches;
+function dismissOutline(event: KeyboardEvent) {
+  if (!open.value) return;
+  event.preventDefault();
+  event.stopPropagation();
+  open.value = false;
+  toggle.value?.focus();
+}
 
-  mediaQuery.addEventListener('change', handleMediaChange);
+function closeOnOutsidePress(event: PointerEvent) {
+  if (open.value && event.target instanceof Node && !outline.value?.contains(event.target)) {
+    open.value = false;
+  }
+}
+
+function goToHeading(index: number) {
+  const container = boundContainer;
+  const item = items.value[index];
+  const heading = item && targets[item.domIndex];
+  if (!container || !heading?.isConnected) return;
+
+  const temporaryTabIndex = !heading.hasAttribute('tabindex');
+  if (temporaryTabIndex) heading.setAttribute('tabindex', '-1');
+  heading.focus({ preventScroll: true });
+  if (temporaryTabIndex) {
+    if (document.activeElement === heading) {
+      heading.addEventListener('blur', () => heading.removeAttribute('tabindex'), { once: true });
+    } else {
+      heading.removeAttribute('tabindex');
+    }
+  }
+
+  const top = container.scrollTop + heading.getBoundingClientRect().top -
+    container.getBoundingClientRect().top - 12;
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  container.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? 'instant' : 'smooth' });
+  open.value = false;
+}
+
+function goToTop() {
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  boundContainer?.scrollTo({ top: 0, behavior: reduceMotion ? 'instant' : 'smooth' });
+}
+
+onMounted(() => {
+  mutationObserver = new MutationObserver(queueRebuild);
+  if ('ResizeObserver' in window) resizeObserver = new ResizeObserver(queueRebuild);
   window.addEventListener('resize', queueRebuild);
-
-  await nextTick();
-  bindScrollContainer(props.scrollContainer);
-  connectContainerObserver();
-  queueRebuild();
+  document.addEventListener('pointerdown', closeOnOutsidePress);
+  bindContainer(props.scrollContainer);
 });
 
-watch(
-  () => [props.articleId, props.enabled] as const,
-  async () => {
-    await nextTick();
-    bindScrollContainer(props.scrollContainer);
-    connectContainerObserver();
-    queueRebuild();
-  }
-);
-
-watch(
-  () => props.scrollContainer,
-  async (container) => {
-    await nextTick();
-    bindScrollContainer(container);
-    connectContainerObserver();
-    queueRebuild();
-  }
-);
+watch(() => props.scrollContainer, bindContainer, { flush: 'post' });
+watch(() => props.articleId, () => {
+  open.value = false;
+  targets = [];
+  items.value = [];
+  activeIndex.value = -1;
+  queueRebuild();
+}, { flush: 'post' });
+watch([() => props.showTranslations, () => props.translationOnly], queueRebuild, { flush: 'post' });
+watch(open, (expanded) => {
+  if (expanded) void nextTick(followActiveSection);
+});
 
 onBeforeUnmount(() => {
-  if (mediaQuery) {
-    mediaQuery.removeEventListener('change', handleMediaChange);
-  }
-
+  bindContainer(null);
   window.removeEventListener('resize', queueRebuild);
-  scrollContainerEl?.removeEventListener('scroll', queueScrollSync);
-  containerObserver?.disconnect();
-  pendingProseObserver?.disconnect();
-
-  if (rebuildRaf !== null) {
-    window.cancelAnimationFrame(rebuildRaf);
-  }
-  if (scrollRaf !== null) {
-    window.cancelAnimationFrame(scrollRaf);
-  }
+  document.removeEventListener('pointerdown', closeOnOutsidePress);
+  window.cancelAnimationFrame(rebuildFrame);
+  window.cancelAnimationFrame(scrollFrame);
 });
 </script>
 
 <template>
-  <div
-    v-if="enabled && isDesktop && tocItems.length > 0"
-    class="pointer-events-none absolute right-[8px] top-[76px] bottom-6 z-40 flex w-[max(15%,125px)] flex-col items-end justify-center [container-type:inline-size]"
+  <aside
+    v-if="items.length"
+    ref="outline"
+    class="article-outline"
+    :class="{ 'auto-dock': autoDock, 'is-open': open }"
+    @keydown.enter.stop
+    @keydown.space.stop
+    @keydown.esc="dismissOutline"
   >
-    <div class="mb-2 w-full text-right text-[10px] font-medium text-text-secondary opacity-75">
-      {{ articleProgress }}%
-    </div>
+    <button
+      ref="toggle"
+      type="button"
+      class="outline-toggle"
+      :aria-expanded="open"
+      :aria-controls="outlineId"
+      @click="open = !open"
+    >
+      <PhListBullets :size="16" aria-hidden="true" />
+      <span class="shrink-0 font-medium">{{ t('article.content.outline') }}</span>
+      <span v-if="items[activeIndex]" class="min-w-0 truncate text-text-secondary">{{ items[activeIndex].text }}</span>
+      <span class="ms-auto shrink-0 tabular-nums text-text-secondary">{{ articleProgress }}%</span>
+      <PhCaretDown :size="13" class="shrink-0" aria-hidden="true" />
+    </button>
 
-    <div class="group/toclist pointer-events-auto relative w-full max-h-[80%]">
-      <div
-        class="overlay-popover pointer-events-none absolute -inset-y-1.5 -left-2 -right-1 scale-[0.98] opacity-0 transition-all duration-200 group-hover/toclist:scale-100 group-hover/toclist:opacity-100"
-      ></div>
-
-      <ul
-        ref="tocListEl"
-        class="toc-list-scroll relative z-[1] flex w-full max-h-full flex-col items-start gap-1 overflow-y-scroll [scrollbar-gutter:stable_both-edges]"
-      >
-        <li
-          v-for="(item, index) in tocItems"
-          :key="item.id"
-          class="w-full"
-          :data-level="item.level"
-          :data-toc-index="index"
-        >
+    <nav :id="outlineId" class="outline-panel" :aria-label="t('article.content.outline')">
+      <div class="outline-panel-heading">
+        <span class="font-semibold">{{ t('article.content.outline') }}</span>
+        <span class="tabular-nums text-text-secondary">{{ articleProgress }}%</span>
+      </div>
+      <ul ref="list" class="outline-list">
+        <li v-for="(item, index) in items" :key="item.id">
           <button
-            class="group/item flex w-full cursor-pointer items-center justify-start gap-1 rounded py-0.5 transition-colors"
-            :style="{ '--toc-level': String(item.level) }"
-            @click="scrollToHeading(item)"
+            type="button"
+            class="outline-entry"
+            :aria-current="index === activeIndex ? 'location' : undefined"
+            :style="{ '--indent': Math.min(item.depth, 4) }"
+            @click="goToHeading(index)"
           >
+            {{ item.text }}
             <span
-              :class="[
-                'toc-text flex-1 min-w-0 truncate text-left text-xs opacity-0 transition-all duration-200 [margin-left:calc((var(--toc-level,1)-1)*12px)]',
-                index === activeIndex ? 'text-text-primary' : 'text-text-secondary',
-                shouldShowText(index) ? 'toc-text-visible opacity-[0.85] max-w-full' : 'max-w-0',
-                'group-hover/toclist:opacity-[0.85] group-hover/toclist:max-w-full group-hover/item:text-text-primary group-hover/item:opacity-100',
-              ]"
-              :data-level="item.level"
-              :title="item.text"
-            >
-              {{ item.text }}
-            </span>
-            <span class="ml-auto flex w-[34px] shrink-0 justify-end">
-              <span
-                :class="[
-                  'relative overflow-hidden bg-text-secondary transition-colors duration-150 group-hover/item:bg-text-primary',
-                  index === activeIndex ? 'h-[3px] opacity-100' : 'h-[2px] opacity-70',
-                ]"
-                :style="{ width: `${item.markerWidth}px` }"
-              >
-                <span
-                  class="absolute left-0 top-0 h-full bg-accent transition-all duration-150 group-hover/item:bg-text-primary"
-                  :style="{ width: `${getMarkerFillPercent(index)}%` }"
-                ></span>
-              </span>
-            </span>
+              v-if="index === activeIndex"
+              class="outline-section-progress"
+              :style="{ width: sectionProgress + '%' }"
+              aria-hidden="true"
+            ></span>
           </button>
         </li>
       </ul>
-    </div>
-
-    <button
-      class="pointer-events-auto mt-3 flex h-7 w-7 items-center justify-center self-end rounded bg-transparent text-text-secondary transition-colors hover:bg-[color-mix(in_srgb,var(--bg-tertiary)_70%,transparent)] hover:text-text-primary"
-      :title="t('common.back')"
-      @click="scrollToTop"
-    >
-      <PhArrowLineUp :size="14" />
-    </button>
-  </div>
-
-  <template v-else-if="enabled && !isDesktop">
-    <!-- TODO: Add floating TOC UI for mobile devices. -->
-  </template>
+      <button type="button" class="outline-top" @click="goToTop">
+        <PhArrowLineUp :size="14" aria-hidden="true" /> {{ t('article.action.backToTop') }}
+      </button>
+    </nav>
+  </aside>
 </template>
 
 <style scoped>
-.toc-list-scroll {
+.article-outline {
+  grid-area: 1 / 1;
+  min-width: 0;
+  position: relative;
+  z-index: 22;
+}
+
+.outline-toggle {
+  display: flex;
+  width: 100%;
+  min-height: 2.375rem;
+  align-items: center;
+  padding: 0.375rem 0.875rem;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  font-size: 0.8125rem;
+  text-align: start;
+  cursor: pointer;
+  outline-offset: -2px;
+}
+
+.outline-toggle:hover,
+.outline-entry:hover,
+.outline-top:hover {
+  background: var(--bg-tertiary);
+}
+
+.outline-panel {
+  display: none;
+  flex-direction: column;
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 100%;
+  max-height: min(55dvh, 23rem);
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--border-color);
+  box-shadow: var(--overlay-shadow);
+}
+
+.is-open .outline-panel {
+  display: flex;
+}
+
+.outline-panel-heading {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem;
+  font-size: 0.8125rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.outline-list {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
+  padding-block: 0.375rem;
 }
 
-.group\/toclist:hover .toc-list-scroll {
-  scrollbar-color: var(--border-color) transparent;
+.outline-entry {
+  position: relative;
+  width: 100%;
+  padding: 0.375rem 0.75rem 0.375rem calc(0.875rem + var(--indent) * 0.75rem);
+  min-height: 2rem;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  text-align: start;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  cursor: pointer;
+  outline-offset: -2px;
+  border-inline-start: 2px solid transparent;
 }
 
-.toc-list-scroll::-webkit-scrollbar {
-  width: 6px;
+.outline-entry[aria-current] {
+  color: var(--accent-color);
+  font-weight: 600;
+  border-inline-start-color: var(--accent-color);
+  background: var(--overlay-hover);
 }
 
-.toc-list-scroll::-webkit-scrollbar-track {
-  background: transparent;
+.outline-section-progress {
+  position: absolute;
+  height: 1px;
+  inset-inline-start: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--accent-color) 50%, transparent);
 }
 
-.toc-list-scroll::-webkit-scrollbar-thumb {
-  background: transparent;
-  border-radius: 3px;
+.outline-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2rem;
+  border-top: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  cursor: pointer;
 }
 
-.group\/toclist:hover .toc-list-scroll::-webkit-scrollbar-thumb {
-  background: var(--border-color);
+@media (pointer: coarse) {
+  :is(.outline-toggle, .outline-entry, .outline-top) {
+    min-height: 2.75rem;
+  }
 }
 
-.toc-list-scroll::-webkit-scrollbar-thumb:hover {
-  background: transparent;
-}
+@container reader (min-width: 46rem) {
+  .article-outline.auto-dock {
+    grid-area: 1 / 2;
+    width: clamp(10rem, 23cqi, 14rem);
+    min-height: 0;
+    border-inline-start: 1px solid var(--border-color);
+  }
 
-.group\/toclist:hover .toc-list-scroll::-webkit-scrollbar-thumb:hover {
-  background: var(--text-secondary);
-}
+  .auto-dock .outline-toggle {
+    display: none;
+  }
 
-@container (max-width: 150px) {
-  .toc-text-visible {
-    opacity: 0;
-    max-width: 0;
+  .auto-dock .outline-panel {
+    display: flex;
+    position: static;
+    height: 100%;
+    max-height: none;
+    box-shadow: none;
+    background: var(--bg-secondary);
+    border-bottom: 0;
+  }
+
+  .auto-dock .outline-panel-heading {
+    display: flex;
+  }
+
+  .auto-dock .outline-list {
+    flex: 1;
   }
 }
 </style>

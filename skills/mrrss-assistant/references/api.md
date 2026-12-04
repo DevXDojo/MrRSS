@@ -6,7 +6,7 @@ Generated from `docs/SERVER_MODE/swagger.json`. Regenerate with:
 python skills/mrrss-assistant/scripts/generate_api_reference.py docs/SERVER_MODE/swagger.json skills/mrrss-assistant/references/api.md
 ```
 
-- API version: `1.4.1`
+- API version: `1.4.2`
 - API root: `{base_url}/api`
 - Endpoint paths below are relative to the API root unless they already start with `/api/`.
 
@@ -109,15 +109,6 @@ Preview reading report sources
 
 Parameters:
   - `request` (body, required): Selected article IDs
-
-Request body: see the Swagger schema for full field details.
-
-### `POST /ai/search`
-
-AI-powered article search
-
-Parameters:
-  - `request` (body, required): Search query
 
 Request body: see the Swagger schema for full field details.
 
@@ -262,6 +253,22 @@ Parameters:
 ### `POST /articles/refresh`
 
 Refresh all feeds
+
+### `GET /articles/search`
+
+Search local articles
+
+Parameters:
+  - `q` (query, required): Search query
+
+### `POST /articles/status-batch`
+
+Update selected article favorites or read-later state
+
+Parameters:
+  - `request` (body, required): Selected article IDs, status, and target value
+
+Request body: see the Swagger schema for full field details.
 
 ### `POST /articles/toggle-favorite-sync`
 

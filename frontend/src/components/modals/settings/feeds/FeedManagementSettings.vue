@@ -267,7 +267,7 @@ onUnmounted(() =>
       />
     </template>
 
-    <div>
+    <div class="feed-management">
       <div
         class="feed-management-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2"
         :class="{ 'feed-management-toolbar-selected': selectedCount > 0 }"
@@ -374,9 +374,9 @@ onUnmounted(() =>
         </button>
       </div>
 
-      <div class="max-h-[32rem] overflow-auto scroll-smooth" data-testid="feed-list">
+      <div class="feed-management-scroll max-h-[32rem] overflow-auto scroll-smooth motion-reduce:scroll-auto" data-testid="feed-list">
         <template v-if="isInitialLoading">
-          <div class="min-w-[32rem]">
+          <div class="feed-table">
             <div
               v-for="index in 6"
               :key="index"
@@ -425,9 +425,9 @@ onUnmounted(() =>
         </div>
 
         <template v-else-if="sortedFeeds.length > 0">
-          <div class="min-w-[32rem]" data-testid="feed-list-grid">
+          <div class="feed-table" data-testid="feed-list-grid">
             <div
-              class="feed-table-row sticky top-0 z-10 border-b border-border bg-bg-secondary py-1.5 text-xs font-medium text-text-secondary"
+              class="feed-table-row feed-table-header sticky top-0 z-10 border-b border-border py-2 text-xs font-semibold text-text-secondary"
               data-testid="feed-column-headers"
             >
               <span aria-hidden="true" />
@@ -452,6 +452,7 @@ onUnmounted(() =>
               v-for="feed in sortedFeeds"
               :key="feed.id"
               :data-feed-id="feed.id"
+              :data-selected="selectedFeeds.includes(feed.id) || undefined"
               :class="[
                 'feed-table-row feed-entry group border-b border-border/70 transition-colors last:border-0',
                 feed.is_freshrss_source
@@ -467,17 +468,17 @@ onUnmounted(() =>
                 :value="feed.id"
                 :disabled="feed.is_freshrss_source"
                 :aria-label="feed.title"
-                class="h-4 w-4 cursor-pointer rounded border-border text-accent focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-40"
+                class="feed-entry-check h-4 w-4 cursor-pointer rounded border-border text-accent focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-40"
                 @click.stop
               />
 
               <div
-                class="flex size-6 items-center justify-center overflow-hidden rounded-md bg-bg-tertiary text-text-tertiary"
+                class="feed-entry-avatar flex size-6 items-center justify-center overflow-hidden rounded-md bg-bg-tertiary text-text-tertiary"
               >
                 <FeedIcon :feed="feed" lazy class="h-full w-full" />
               </div>
 
-              <div class="min-w-0">
+              <div class="feed-entry-name min-w-0">
                 <div class="flex min-w-0 items-center gap-1.5">
                   <span
                     class="min-w-0 truncate text-sm font-medium text-text-primary group-hover:text-accent"
@@ -550,7 +551,7 @@ onUnmounted(() =>
                 :title="feed.latest_article_time || '-'"
                 data-testid="feed-latest"
               >
-                {{
+                <span class="feed-field-label">{{ t('sidebar.sort.latest') }}</span>{{
                   feed.latest_article_time
                     ? formatRelativeTime(feed.latest_article_time, locale, t)
                     : '-'
@@ -562,7 +563,7 @@ onUnmounted(() =>
                 :title="String(feed.articles_per_month ?? 0)"
                 data-testid="feed-frequency"
               >
-                {{ feed.articles_per_month ?? 0 }}
+                <span class="feed-field-label">{{ t('sidebar.sort.frequency') }}</span>{{ feed.articles_per_month ?? 0 }}
               </div>
 
               <div
@@ -648,6 +649,14 @@ onUnmounted(() =>
 </template>
 
 <style scoped>
+.feed-management {
+  border: 1px solid var(--border-color);
+}
+
+.feed-management-scroll {
+  container-type: inline-size;
+}
+
 .feed-management-toolbar {
   background: var(--settings-inset, var(--bg-secondary));
 }
@@ -664,8 +673,80 @@ onUnmounted(() =>
   padding-inline: 12px;
 }
 
+.feed-table-header {
+  background: var(--bg-tertiary);
+}
+
 .feed-entry {
   min-height: var(--setting-list-row-height);
   padding-block: 0.125rem;
+}
+
+.feed-entry[data-selected] {
+  background-color: var(--overlay-hover);
+}
+
+.feed-field-label {
+  display: none;
+}
+
+@container (max-width: 36rem) {
+  .feed-table-header {
+    display: none;
+  }
+
+  .feed-table-row {
+    grid-template-columns: 16px 24px minmax(0, 1fr) minmax(0, 1fr) auto;
+    column-gap: 0.5rem;
+  }
+
+  .feed-entry {
+    padding-block: 0.625rem;
+    row-gap: 0.4375rem;
+  }
+
+  .feed-entry-check,
+  .feed-entry-avatar {
+    grid-row: 1;
+  }
+
+  .feed-entry-name {
+    grid-area: 1 / 3 / 2 / 5;
+  }
+
+  [data-testid='feed-actions'] {
+    grid-area: 1 / 5;
+  }
+
+  [data-testid='feed-category'] {
+    grid-area: 2 / 3 / 3 / 5;
+  }
+
+  [data-testid='feed-status'] {
+    grid-area: 2 / 5;
+    justify-content: flex-end;
+    padding-inline-end: 0.625rem;
+  }
+
+  [data-testid='feed-latest'],
+  [data-testid='feed-frequency'] {
+    grid-row: 3;
+    text-align: start;
+  }
+
+  [data-testid='feed-latest'] {
+    grid-column: 3 / 5;
+  }
+
+  [data-testid='feed-frequency'] {
+    grid-column: 5;
+    text-align: end;
+  }
+
+  .feed-field-label {
+    display: block;
+    font-size: 0.625rem;
+    color: var(--text-tertiary);
+  }
 }
 </style>

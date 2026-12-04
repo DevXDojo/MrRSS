@@ -168,6 +168,11 @@ async function clearTranslationCache() {
       <SubSettingItem
         data-setting-id="setting.content.translationProvider"
         :title="t('setting.content.translationProvider')"
+        :description="
+          settings.translation_provider === 'microsoft_edge'
+            ? t('setting.content.microsoftEdgeTranslateDesc')
+            : undefined
+        "
       >
         <BaseSelect
           :model-value="settings.translation_provider"
@@ -186,13 +191,6 @@ async function clearTranslationCache() {
           @update:model-value="updateSetting('translation_provider', $event)"
         />
       </SubSettingItem>
-
-      <p
-        v-if="settings.translation_provider === 'microsoft_edge'"
-        class="text-xs text-text-secondary"
-      >
-        {{ t('setting.content.microsoftEdgeTranslateDesc') }}
-      </p>
 
       <!-- Google Translate Endpoint -->
       <SubSettingItem

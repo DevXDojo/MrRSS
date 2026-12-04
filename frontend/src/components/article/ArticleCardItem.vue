@@ -9,18 +9,20 @@ import { getProxiedMediaUrl, isMediaCacheEnabled } from '@/utils/mediaProxy';
 import { useAppStore } from '@/stores/app';
 import { useSettings } from '@/composables/core/useSettings';
 import { imageCache } from '@/utils/imageCache';
+import { formatArticleExcerpt } from '@/utils/articleExcerpt';
 
 interface Props {
   article: Article;
   isActive: boolean;
   selectionMode?: boolean;
   selected?: boolean;
+  showExcerpt?: boolean;
 }
 
 const props = defineProps<Props>();
 
 const emit = defineEmits<{
-  click: [];
+  click: [event: MouseEvent];
   contextmenu: [event: MouseEvent];
   observeElement: [element: Element | null];
 }>();
@@ -28,6 +30,11 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const store = useAppStore();
 const { settings } = useSettings();
+const rssExcerpt = computed(() =>
+  props.showExcerpt
+    ? formatArticleExcerpt(props.article.original_summary || '', props.article.title, 240)
+    : ''
+);
 const hasTranslation = computed(
   () =>
     !settings.value.translation_skip_title &&
@@ -138,15 +145,12 @@ function handleImageError(event: Event) {
     "
     :class="[
       'article-card-item',
-      article.is_read ? 'read' : '',
-      article.is_favorite ? 'favorite' : '',
       article.is_hidden ? 'hidden-article' : '',
-      article.is_read_later ? 'read-later' : '',
       isActive ? 'active' : '',
       shouldShowImage ? 'has-thumbnail' : 'no-thumbnail',
       selected ? 'selected' : '',
     ]"
-    @click="emit('click')"
+    @click="emit('click', $event)"
     @contextmenu="emit('contextmenu', $event)"
   >
     <span
@@ -224,6 +228,8 @@ function handleImageError(event: Event) {
         </div>
       </div>
 
+      <p v-if="rssExcerpt" class="card-excerpt">{{ rssExcerpt }}</p>
+
       <!-- Meta info -->
       <div class="card-meta">
         <span class="feed-name">{{ article.feed_title }}</span>
@@ -238,48 +244,20 @@ function handleImageError(event: Event) {
 <style scoped>
 @reference "../../style.css";
 .article-card-item {
-  @apply bg-bg-primary border border-border rounded-lg overflow-hidden cursor-pointer;
-  transition: all 0.2s ease;
+  @apply flex-1 bg-bg-primary border border-border rounded-lg overflow-hidden cursor-pointer;
+  transition: border-color var(--ui-transition-fast);
   display: flex;
   flex-direction: column;
   position: relative;
 }
 
-/* All cards have the same fixed height for consistency */
-.article-card-item {
-  height: 260px;
-}
-
 .article-card-item:hover {
-  @apply shadow-md;
   border-color: var(--accent-color);
 }
 
-.article-card-item.active {
-  @apply shadow-md;
+.article-card-item:is(.active, .selected) {
   border-color: var(--accent-color);
-  box-shadow: 0 0 0 2px rgba(var(--accent-rgb, 59, 130, 246), 0.2);
-}
-
-.article-card-item.selected {
-  border-color: var(--accent-color);
-  box-shadow: 0 0 0 2px rgba(var(--accent-rgb, 59, 130, 246), 0.25);
-}
-
-.article-card-item.read {
-  @apply opacity-70;
-}
-
-.article-card-item.read:hover {
-  @apply opacity-100;
-}
-
-.article-card-item.favorite {
-  background-color: rgba(234, 179, 8, 0.05);
-}
-
-.article-card-item.read-later {
-  background-color: rgba(59, 130, 246, 0.05);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-color) 25%, transparent);
 }
 
 .article-card-item.hidden-article {
@@ -288,19 +266,26 @@ function handleImageError(event: Event) {
 
 /* Thumbnail area - fixed height */
 .card-thumbnail {
-  @apply w-full bg-bg-secondary relative overflow-hidden flex-shrink-0;
-  height: 130px;
+  @apply w-full bg-bg-secondary relative overflow-hidden flex-shrink-0 border-b border-border;
+  aspect-ratio: 16 / 9;
+  max-height: 11rem;
 }
 
 .thumbnail-image {
   @apply w-full h-full object-cover;
   dynamic-range-limit: standard;
   opacity: 0;
-  transition: opacity 0.2s ease-in-out;
+  transition: opacity var(--ui-transition-fast), transform 200ms ease-out;
 }
 
 .thumbnail-image.image-loaded {
   opacity: 1;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .article-card-item:hover .thumbnail-image {
+    transform: scale(1.025);
+  }
 }
 
 .thumbnail-loading {
@@ -317,12 +302,23 @@ function handleImageError(event: Event) {
   @apply flex items-start gap-2 mb-1.5;
 }
 
+.card-excerpt {
+  @apply line-clamp-2 text-sm leading-relaxed text-text-secondary;
+  margin-bottom: 0.625rem;
+  overflow-wrap: anywhere;
+}
+
+.no-thumbnail .card-excerpt {
+  @apply line-clamp-4;
+}
+
 .card-title-wrapper {
   @apply flex-1 min-w-0;
 }
 
 .card-title {
   @apply text-base font-semibold text-text-primary leading-snug;
+  font-size: calc(0.9375rem * var(--ui-font-scale));
   display: -webkit-box;
   -webkit-line-clamp: 3;
   line-clamp: 3;
@@ -362,15 +358,47 @@ function handleImageError(event: Event) {
 }
 
 .card-meta {
-  @apply flex items-center justify-between text-xs text-text-secondary gap-2;
+  @apply flex flex-wrap items-center justify-between text-xs text-text-secondary gap-x-2 gap-y-0.5;
   margin-top: auto;
+  padding-top: 0.5rem;
 }
 
 .feed-name {
-  @apply font-medium text-accent truncate flex-1;
+  @apply font-medium truncate flex-1;
 }
 
 .publish-date {
-  @apply whitespace-nowrap flex-shrink-0;
+  @apply whitespace-nowrap flex-shrink-0 tabular-nums;
+}
+
+@container article-tile (min-width: 15rem) {
+  .article-card-item.has-thumbnail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(4rem, 28cqi, 6.5rem);
+    align-items: start;
+    gap: 0.75rem;
+    padding: 0.875rem;
+  }
+
+  .has-thumbnail .card-thumbnail {
+    grid-area: 1 / 2;
+    aspect-ratio: 1;
+    border: 0;
+    border-radius: var(--ui-radius-control);
+  }
+
+  .has-thumbnail .card-content {
+    grid-area: 1 / 1;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .has-thumbnail .card-excerpt {
+    -webkit-line-clamp: 3;
+  }
+
+  .has-thumbnail .card-meta .feed-name {
+    flex-basis: 100%;
+  }
 }
 </style>

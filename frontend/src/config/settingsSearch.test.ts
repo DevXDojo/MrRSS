@@ -373,11 +373,11 @@ describe('settings intent ranking', () => {
       ['content:setting.content.enableSummary', 'content:setting.content.enableTranslation'],
     ],
     [
-      '启用翻译、摘要和 AI 搜索',
+      '启用翻译、摘要和 AI 聊天',
       [
         'content:setting.content.enableTranslation',
         'content:setting.content.enableSummary',
-        'ai:setting.ai.aiSearchEnabled',
+        'ai:setting.ai.aiChatEnabled',
       ],
     ],
     [
@@ -556,8 +556,8 @@ describe('functionally related troubleshooting settings', () => {
       ],
     ],
     [
-      'AI 搜索一直卡住',
-      ['ai:setting.ai.aiSearchEnabled', 'ai:aiSearchProfile', 'ai:setting.ai.testAllProfiles'],
+      'AI 聊天一直卡住',
+      ['ai:setting.ai.aiChatEnabled', 'ai:aiChatProfile', 'ai:setting.ai.testAllProfiles'],
     ],
     [
       'AI 摘要服务出错',
@@ -600,7 +600,7 @@ describe('functionally related troubleshooting settings', () => {
   ])('connects controls that can help with %s', (query, expected) => {
     expect(
       findSettings(desktopIndex, query, undefined, {
-        ai_search_enabled: true,
+        ai_chat_enabled: true,
         summary_enabled: true,
         summary_provider: 'ai',
       }).map(({ id }) => id)

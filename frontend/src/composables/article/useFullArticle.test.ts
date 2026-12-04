@@ -8,23 +8,26 @@ vi.mock('@/utils/mediaProxy', () => ({
   proxyImagesInHtml: (s: string) => s,
 }));
 afterEach(() => vi.unstubAllGlobals());
-function fixture(auto = true) {
+function fixture(auto = true, rssContent = '') {
   const article = ref({ id: 1, url: 'https://example.org/1' } as Article);
   const enabled = ref(true);
   const loading = ref(false);
   const onError = vi.fn();
   const onContent = vi.fn();
+  const onAutomaticFallback = vi.fn();
   let result!: ReturnType<typeof useFullArticle>;
   const wrapper = mount(
     defineComponent({
       setup() {
         result = useFullArticle({
           article: () => article.value,
+          rssContent: () => rssContent,
           enabled: () => enabled.value,
           automatic: () => auto,
           loading: () => loading.value,
           onError,
           onContent,
+          onAutomaticFallback,
           onSuccess: vi.fn(),
         });
         return () => null;
@@ -37,6 +40,7 @@ function fixture(auto = true) {
     loading,
     onError,
     onContent,
+    onAutomaticFallback,
     wrapper,
     get result() {
       return result;
@@ -47,6 +51,28 @@ function response(content: string) {
   return { ok: true, json: async () => ({ content }) };
 }
 describe('full article loading', () => {
+  it('keeps a complete feed report when automatic extraction returns a loading shell', async () => {
+    const shell = '<header>Agent Radar</header><p>Loading…</p>';
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(shell)));
+    const f = fixture(true, '<h1>Daily report</h1><table><tr><td>Full product details</td></tr></table>');
+    await flushPromises();
+    expect(f.result.fullArticleContent.value).toBe('');
+    expect(f.onContent).not.toHaveBeenCalled();
+    expect(f.onAutomaticFallback).toHaveBeenCalledOnce();
+    await f.result.fetchFullArticle();
+    expect(f.onContent).toHaveBeenCalledWith(shell);
+    f.wrapper.unmount();
+  });
+
+  it('automatically expands a short feed excerpt when extraction adds content', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response('<p>The complete daily report</p>')));
+    const f = fixture(true, '<p>Daily report</p>');
+    await flushPromises();
+    expect(f.result.fullArticleContent.value).toBe('<p>The complete daily report</p>');
+    expect(f.onAutomaticFallback).not.toHaveBeenCalled();
+    f.wrapper.unmount();
+  });
+
   it('reports manual extraction failures without replacing the current reader content', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500 }));
     const f = fixture(false);

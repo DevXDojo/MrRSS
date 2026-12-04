@@ -313,12 +313,6 @@ onBeforeUnmount(() => statisticsRequest?.abort());
         {{ t('setting.statistic.loadFailed') }}
       </p>
       <template v-else-if="stats">
-        <ReadingTrend
-          v-if="stats.start_date && stats.end_date"
-          :start-date="stats.start_date"
-          :end-date="stats.end_date"
-          :daily-data="stats.daily_data"
-        />
         <dl class="statistics-totals">
           <div
             v-for="stat in totalStats"
@@ -329,6 +323,12 @@ onBeforeUnmount(() => statisticsRequest?.abort());
             <dd>{{ n(stat.value) }}</dd>
           </div>
         </dl>
+        <ReadingTrend
+          v-if="stats.start_date && stats.end_date"
+          :start-date="stats.start_date"
+          :end-date="stats.end_date"
+          :daily-data="stats.daily_data"
+        />
       </template>
     </div>
   </section>
@@ -353,9 +353,7 @@ onBeforeUnmount(() => statisticsRequest?.abort());
 
 .statistics-heading h2 {
   color: var(--text-primary);
-  font-size: 1.625rem;
-  font-weight: 650;
-  line-height: 1.2;
+  font: 700 calc(1.875rem * var(--ui-font-scale)) / 1.2 var(--ui-font-family);
 }
 
 .statistics-reset {
@@ -455,13 +453,12 @@ onBeforeUnmount(() => statisticsRequest?.abort());
 .statistics-totals {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
+  border-top: 1px solid var(--border-color);
+  padding-block-end: 0.25rem;
 }
 
-.statistics-body :deep(.reading-trend) + .statistics-totals {
+.statistics-body :deep(.reading-trend) {
   margin-block-start: 1.25rem;
-  padding-block-start: 1.25rem;
-  border-top: 1px solid var(--border-color);
 }
 
 .statistics-totals > div {
@@ -470,6 +467,9 @@ onBeforeUnmount(() => statisticsRequest?.abort());
   justify-content: flex-end;
   min-width: 0;
   gap: 0.125rem;
+  padding: 0.75rem;
+  border-block-end: 1px solid var(--border-color);
+  background: var(--bg-secondary);
   overflow-wrap: anywhere;
 }
 
@@ -480,10 +480,8 @@ onBeforeUnmount(() => statisticsRequest?.abort());
 
 .statistics-totals dd {
   color: var(--text-primary);
-  font-size: 1.5rem;
-  font-weight: 620;
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
+  font: 700 calc(1.7rem * var(--ui-font-scale)) / 1.15 var(--ui-font-family);
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 @container settings-pane (max-width: 23rem) {

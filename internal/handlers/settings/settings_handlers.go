@@ -67,6 +67,9 @@ func HandleSettings(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 		delete(req, "data_directory")
 		// The usage tracker owns this counter. A stale settings snapshot must not overwrite it.
 		delete(req, "ai_usage_tokens")
+		// Ignore retired settings sent by older clients.
+		delete(req, "ai_search_enabled")
+		delete(req, "ai_search_profile_id")
 		if rawLimit, exists := req["ai_usage_limit"]; exists {
 			value := strings.TrimSpace(rawLimit)
 			if value == "" {

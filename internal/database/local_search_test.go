@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -92,6 +93,56 @@ func TestLocalArticleSearchBilingualAndRelated(t *testing.T) {
 		if slices.Contains(relatedIDs, excluded) {
 			t.Errorf("unrelated, hidden or current article %d was recommended", excluded)
 		}
+	}
+}
+
+func TestLocalArticleSearchAppendsLiteralMatchesAfterRankedResults(t *testing.T) {
+	ctx := context.Background()
+	db := openLocalSearchTestDB(t, filepath.Join(t.TempDir(), "reader.db"))
+	feed := addLocalSearchFeed(t, db, "Feed", "", "")
+	now := time.Now().UTC()
+	semantic := addLocalSearchArticle(t, db, feed, "太阳能发电的运维成本", "光伏面板与逆变器维护支出。", now.Add(-time.Hour))
+	overlap := addLocalSearchArticle(t, db, feed, "Solar power maintenance checklist", "", now.Add(-time.Hour))
+	longSummary := strings.Repeat("Weekend notes. ", 150) + "SOLAR POWER MAINTENANCE"
+	literal := addLocalSearchArticle(t, db, feed, "Weekend journal", longSummary, now)
+	older := addLocalSearchArticle(t, db, feed, "Older journal", longSummary, now.Add(-8*24*time.Hour))
+	read := addLocalSearchArticle(t, db, feed, "Finished journal", longSummary, now)
+	hidden := addLocalSearchArticle(t, db, feed, "Hidden journal", longSummary, now)
+	if _, err := db.Exec("UPDATE articles SET is_read = 1 WHERE id = ?", read); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("UPDATE articles SET is_hidden = 1 WHERE id = ?", hidden); err != nil {
+		t.Fatal(err)
+	}
+
+	query := localtext.Query{Text: "solar power maintenance", Since: now.Add(-7 * 24 * time.Hour), Unread: true}
+	results, err := db.SearchLocalArticles(ctx, query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := localSearchIDs(t, results)
+	if len(ids) != 3 || ids[2] != literal ||
+		!slices.Contains(ids[:2], semantic) || !slices.Contains(ids[:2], overlap) {
+		t.Fatalf("results = %v, want ranked articles %d and %d followed by literal match %d", ids, semantic, overlap, literal)
+	}
+	for _, excluded := range []int64{older, read, hidden} {
+		if slices.Contains(ids, excluded) {
+			t.Errorf("matched out-of-scope article %d", excluded)
+		}
+	}
+}
+
+func TestLocalArticleSearchFindsLiteralSubstringWithoutIndexedMatch(t *testing.T) {
+	db := openLocalSearchTestDB(t, filepath.Join(t.TempDir(), "reader.db"))
+	feed := addLocalSearchFeed(t, db, "Feed", "", "")
+	id := addLocalSearchArticle(t, db, feed, "我的数据", "", time.Now())
+
+	results, err := db.SearchLocalArticles(context.Background(), localtext.Query{Text: "我"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ids := localSearchIDs(t, results); !slices.Equal(ids, []int64{id}) {
+		t.Fatalf("results = %v, want article %d", ids, id)
 	}
 }
 

@@ -24,6 +24,7 @@ import {
   PhFloppyDisk,
   PhSortAscending,
   PhCaretDown,
+  PhMagnifyingGlass,
 } from '@phosphor-icons/vue';
 import type { Feed } from '@/types/models';
 import type { FilterCondition, SavedFilter } from '@/types/filter';
@@ -660,11 +661,13 @@ function handleFilterDragEnd() {
     >
       <!-- Drawer Header -->
       <div
-        class="p-2 sm:p-4 border-b border-border flex items-center justify-between flex-shrink-0"
+        class="flex min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border px-2 py-1.5 sm:px-4 sm:py-2"
         :class="isPinned ? 'bg-bg-primary' : 'overlay-heading overlay-heading--soft'"
       >
-        <h3 class="m-0 text-base sm:text-lg font-semibold">{{ drawerTitle }}</h3>
-        <div class="flex items-center gap-1 sm:gap-2">
+        <h3 class="m-0 truncate text-base font-semibold sm:text-lg" :title="drawerTitle">
+          {{ drawerTitle }}
+        </h3>
+        <div class="flex shrink-0 items-center gap-1 sm:gap-2">
           <!-- Pin/Unpin Button -->
           <button
             class="text-text-secondary hover:text-text-primary hover:bg-bg-tertiary p-1 sm:p-1.5 rounded transition-colors"
@@ -747,18 +750,21 @@ function handleFilterDragEnd() {
                   type="text"
                   :aria-label="t('common.search.searchFeeds')"
                   :placeholder="t('common.search.searchFeeds')"
-                  class="list-search-input"
+                  class="list-search-input list-search-input--with-icon"
                 />
                 <button
                   v-if="searchQuery"
                   type="button"
                   :aria-label="t('common.clear')"
                   :title="t('common.clear')"
-                  class="list-search-clear"
+                  class="list-search-clear list-search-clear--with-icon"
                   @click="searchQuery = ''"
                 >
                   <PhX :size="12" />
                 </button>
+                <span class="list-search-icon" aria-hidden="true">
+                  <PhMagnifyingGlass :size="16" />
+                </span>
               </div>
               <!-- Edit Toggle Button -->
               <button

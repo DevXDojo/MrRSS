@@ -27,8 +27,6 @@ var AllSettings = []SettingDef{
 	{Key: "ai_custom_headers", Encrypted: false},
 	{Key: "ai_endpoint", Encrypted: false},
 	{Key: "ai_model", Encrypted: false},
-	{Key: "ai_search_enabled", Encrypted: false},
-	{Key: "ai_search_profile_id", Encrypted: false},
 	{Key: "ai_summary_profile_id", Encrypted: false},
 	{Key: "ai_summary_prompt", Encrypted: false},
 	{Key: "ai_translation_profile_id", Encrypted: false},

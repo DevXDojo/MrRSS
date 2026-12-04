@@ -28,8 +28,6 @@ type Defaults struct {
 	AICustomHeaders string              `json:"ai_custom_headers"`
 	AIEndpoint string                   `json:"ai_endpoint"`
 	AIModel string                      `json:"ai_model"`
-	AISearchEnabled bool                `json:"ai_search_enabled"`
-	AISearchProfileId string            `json:"ai_search_profile_id"`
 	AISummaryProfileId string           `json:"ai_summary_profile_id"`
 	AISummaryPrompt string              `json:"ai_summary_prompt"`
 	AITranslationProfileId string       `json:"ai_translation_profile_id"`
@@ -225,10 +223,6 @@ func GetString(key string) string {
 		return defaults.AIEndpoint
 	case "ai_model":
 		return defaults.AIModel
-	case "ai_search_enabled":
-		return strconv.FormatBool(defaults.AISearchEnabled)
-	case "ai_search_profile_id":
-		return defaults.AISearchProfileId
 	case "ai_summary_profile_id":
 		return defaults.AISummaryProfileId
 	case "ai_summary_prompt":

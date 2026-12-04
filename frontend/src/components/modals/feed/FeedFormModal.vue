@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhArrowClockwise, PhCaretDown, PhCaretRight } from '@phosphor-icons/vue';
+import { PhArrowClockwise, PhCaretDown, PhCaretRight, PhRss } from '@phosphor-icons/vue';
 import type { Feed } from '@/types/models';
 import { useFeedForm } from '@/composables/feed/useFeedForm';
 import { useFeedPreview } from '@/composables/feed/useFeedPreview';
@@ -399,7 +399,7 @@ const submitButtonText = computed(() => {
 <template>
   <BaseModal
     :title="modalTitle"
-    :size="showPreview || feedType === 'xpath' || feedType === 'email' ? 'lg' : 'md'"
+    :size="showPreview || feedType === 'xpath' || feedType === 'email' ? '2xl' : 'xl'"
     :z-index="70"
     :loading="isSubmitting"
     :closable="!showPreview"
@@ -407,7 +407,8 @@ const submitButtonText = computed(() => {
     @close="close"
   >
     <template #header>
-      <h3 ref="previewHeading" tabindex="-1" class="overlay-focus-anchor text-base font-semibold sm:text-lg">
+      <h3 ref="previewHeading" tabindex="-1" class="overlay-focus-anchor feed-form-title">
+        <PhRss :size="19" aria-hidden="true" />
         {{ modalTitle }}
       </h3>
     </template>
@@ -418,7 +419,7 @@ const submitButtonText = computed(() => {
       :failed="previewFailed"
       @retry="startPreview"
     />
-    <fieldset v-else :disabled="isSubmitting" class="min-w-0 space-y-4 px-4 py-3 sm:px-5 sm:py-4">
+    <fieldset v-else :disabled="isSubmitting" class="feed-form min-w-0">
       <OverlayTabs
         v-model="feedType"
         :items="sourceTypes"
@@ -430,7 +431,7 @@ const submitButtonText = computed(() => {
         :id="sourceId + '-panel-' + feedType"
         role="tabpanel"
         :aria-labelledby="sourceId + '-tab-' + feedType"
-        class="space-y-2"
+        class="feed-source-panel"
       >
         <template v-if="feedType === 'url'">
           <UrlInput ref="urlField" v-model="url" :mode="mode" :is-invalid="isUrlInvalid" />
@@ -514,7 +515,7 @@ const submitButtonText = computed(() => {
         />
       </div>
 
-      <label class="block">
+      <label class="feed-title-field block">
         <span class="mb-1 block text-sm font-medium">
           {{ t('common.form.title') }}
         </span>
@@ -527,34 +528,38 @@ const submitButtonText = computed(() => {
       </label>
 
       <section class="feed-organization" :aria-label="t('modal.feed.organization')">
-        <CategorySelector
-          :category="category"
-          :category-selection="categorySelection"
-          :show-custom-category="showCustomCategory"
-          :existing-categories="existingCategories"
-          @update:category="category = $event"
-          @update:category-selection="categorySelection = $event"
-          @update:show-custom-category="showCustomCategory = $event"
-          @handle-category-change="handleCategoryChange"
-        />
-        <button
-          v-if="suggestedCategory && !category"
-          type="button"
-          class="-mt-2 mb-3 block text-left text-xs text-accent hover:underline"
-          data-testid="suggested-feed-category"
-          @click="handleCategoryChange(suggestedCategory)"
-        >
-          {{ t('modal.feed.suggestedCategory', { category: suggestedCategory }) }}
-        </button>
-
-        <TagSelector :selected-tags="selectedTags" @update:selected-tags="selectedTags = $event" />
+        <h4 class="feed-organization-title">{{ t('modal.feed.organization') }}</h4>
+        <div class="feed-taxonomy">
+          <div class="min-w-0">
+            <CategorySelector
+              :category="category"
+              :category-selection="categorySelection"
+              :show-custom-category="showCustomCategory"
+              :existing-categories="existingCategories"
+              @update:category="category = $event"
+              @update:category-selection="categorySelection = $event"
+              @update:show-custom-category="showCustomCategory = $event"
+              @handle-category-change="handleCategoryChange"
+            />
+            <button
+              v-if="suggestedCategory && !category"
+              type="button"
+              class="-mt-2 mb-3 block text-left text-xs text-accent hover:underline"
+              data-testid="suggested-feed-category"
+              @click="handleCategoryChange(suggestedCategory)"
+            >
+              {{ t('modal.feed.suggestedCategory', { category: suggestedCategory }) }}
+            </button>
+          </div>
+          <TagSelector :selected-tags="selectedTags" @update:selected-tags="selectedTags = $event" />
+        </div>
       </section>
 
       <!-- Advanced Settings Toggle -->
-      <div class="mb-3 sm:mb-4">
+      <div class="feed-advanced-toggle">
         <button
           type="button"
-          class="overlay-button overlay-ghost -ms-2"
+          class="overlay-button overlay-secondary"
           :aria-expanded="showAdvancedSettings"
           @click="showAdvancedSettings = !showAdvancedSettings"
         >
@@ -652,13 +657,67 @@ const submitButtonText = computed(() => {
 
 <style scoped>
 @reference "../../../style.css";
+.feed-form-title {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font: 700 calc(1.375rem * var(--ui-font-scale)) / 1.2 var(--ui-font-family);
+}
+
+.feed-form-title svg {
+  flex: none;
+  color: var(--accent-color);
+}
+
+.feed-form {
+  container-type: inline-size;
+  padding: 1rem clamp(0.875rem, 3vw, 1.5rem) 1.25rem;
+}
+
+.feed-source-panel {
+  display: grid;
+  gap: 0.625rem;
+  padding: 1rem;
+  background: var(--overlay-inset);
+  border-inline: 1px solid var(--overlay-line);
+  border-bottom: 1px solid var(--overlay-line);
+}
+
+.feed-title-field {
+  margin-block: 1.25rem;
+}
+
 .input-field {
-  @apply w-full p-2 sm:p-2.5 border border-border rounded-md bg-bg-tertiary text-text-primary text-xs sm:text-sm focus:border-accent focus:outline-none transition-colors;
+  @apply w-full p-2 sm:p-2.5 border border-border bg-bg-primary text-text-primary text-sm focus:border-accent transition-colors;
+  border-radius: var(--ui-radius-control);
 }
 
 .feed-organization {
   border-top: 1px solid var(--overlay-line);
-  padding-top: 0.75rem;
+  padding-top: 1rem;
+}
+
+.feed-organization-title {
+  font-size: 0.875rem;
+  font-weight: 650;
+  margin-bottom: 0.75rem;
+}
+
+.feed-taxonomy {
+  display: grid;
+  gap: 0 1rem;
+}
+
+.feed-advanced-toggle {
+  border-top: 1px solid var(--overlay-line);
+  padding-block-start: 0.875rem;
+  margin-block-end: 0.5rem;
+}
+
+@container (min-width: 26rem) {
+  .feed-taxonomy {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .source-link {

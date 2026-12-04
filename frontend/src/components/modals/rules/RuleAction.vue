@@ -65,7 +65,10 @@ function handleUpdate(value: string | number): void {
 <style scoped>
 @reference "../../../style.css";
 .action-row {
-  @apply grid min-w-0 max-w-md items-center gap-2;
+  @apply grid min-w-0 items-center gap-2;
   grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 0.625rem 0.75rem;
+  border-inline-start: 2px solid var(--overlay-line);
+  background: var(--overlay-inset);
 }
 </style>

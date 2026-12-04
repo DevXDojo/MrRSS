@@ -463,12 +463,6 @@ export const settingsSearchTerms: Readonly<Record<string, readonly string[]>> = 
   ],
   'setting.ai.aiApiKey': ['openai密钥', 'llm token', 'openai key', 'ai api token'],
   'setting.ai.aiEndpoint': ['ai接口地址', 'openai base url', 'open ai api address', 'llm endpoint'],
-  'setting.ai.aiSearchEnabled': [
-    '语义搜索文章',
-    '用ai找文章',
-    'semantic article search',
-    'search articles by meaning',
-  ],
   'setting.ai.aiChatEnabled': [
     '和文章聊天',
     '问文章问题',

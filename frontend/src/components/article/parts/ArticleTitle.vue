@@ -35,6 +35,7 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const store = useAppStore();
 const feed = computed(() => store.feedMap.get(props.article.feed_id));
+const feedTitle = computed(() => props.article.feed_title || feed.value?.title);
 
 const { formatArticleDate: formatDateWithI18n, formatArticleDateTime } = useArticleDateFormat();
 
@@ -63,87 +64,91 @@ function selectArticleFeed() {
 </script>
 
 <template>
-  <!-- Title Section - Bilingual when translation enabled -->
-  <div class="mb-3 sm:mb-4">
-    <!-- Original Title -->
+  <header class="mb-4 sm:mb-5" @keydown.enter.stop @keydown.space.stop>
+    <div
+      class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-border pb-2.5 text-xs text-text-secondary"
+    >
+      <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <button
+          type="button"
+          class="inline-flex min-h-6 min-w-0 items-center gap-2 rounded-sm text-left text-sm font-semibold text-text-primary transition-colors hover:text-accent"
+          :title="t('article.action.goToFeed')"
+          :aria-label="feedTitle ? undefined : t('article.action.goToFeed')"
+          @click="selectArticleFeed"
+        >
+          <FeedIcon v-if="feed" :feed="feed" class="size-4 shrink-0" />
+          <PhRss v-else :size="16" class="shrink-0 text-text-tertiary" aria-hidden="true" />
+          <span class="min-w-0 break-words">{{ feedTitle }}</span>
+        </button>
+        <span v-if="article.author && article.author !== feedTitle" class="min-w-0 break-words">
+          <span class="me-1.5 text-text-tertiary" aria-hidden="true">·</span>
+          {{ article.author }}
+        </span>
+      </div>
+      <time
+        class="tabular-nums"
+        :datetime="article.published_at"
+        :title="formatArticleDateTime(article.published_at)"
+      >
+        {{ formatDateWithI18n(article.published_at) }}
+      </time>
+    </div>
+
     <h1
-      v-if="!translationOnlyMode || !showBilingualTitle"
-      class="text-xl sm:text-3xl font-bold leading-tight text-text-primary select-text"
+      class="article-headline mt-3.5 font-bold tracking-tight text-balance break-words text-text-primary select-text @lg:mt-4"
     >
-      {{ article.title }}
+      {{ translationOnlyMode && showBilingualTitle ? translatedTitle : article.title }}
     </h1>
-    <button
-      v-if="translationEnabled && translateTitleEnabled"
-      type="button"
-      class="mt-2 flex items-center gap-1 text-xs text-accent hover:underline disabled:opacity-50"
-      :disabled="isTranslatingTitle"
-      :title="t('article.translation.translateTitle')"
-      @click="emit('translate-title')"
-    >
-      <PhTranslate :size="14" />{{ t('article.translation.translateTitle') }}
-    </button>
-    <!-- Translated Title (shown below if different from original) -->
-    <component
-      :is="translationOnlyMode ? 'h1' : 'h2'"
-      v-if="showBilingualTitle"
-      class="leading-tight select-text"
-      :class="
-        translationOnlyMode
-          ? 'text-xl sm:text-3xl font-bold text-text-primary'
-          : 'text-base sm:text-xl font-medium mt-2 text-text-secondary'
-      "
+    <p
+      v-if="showBilingualTitle && !translationOnlyMode"
+      class="mt-2.5 border-s-2 border-border ps-2.5 text-base leading-snug break-words text-text-secondary select-text @lg:text-xl"
     >
       {{ translatedTitle }}
-    </component>
-    <!-- Translation loading indicator for title -->
-    <div v-if="isTranslatingTitle" class="flex items-center gap-1 mt-1 text-text-secondary">
-      <PhSpinnerGap :size="12" class="animate-spin" />
-      <span class="text-xs">{{ t('article.translation.translatingTitle') }}</span>
-    </div>
-  </div>
+    </p>
 
-  <div
-    class="text-xs sm:text-sm text-text-secondary mb-4 sm:mb-6 flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-1.5 sm:gap-3"
-  >
-    <div class="flex items-center gap-2">
-      <button
-        type="button"
-        class="inline-flex items-center gap-1.5 font-medium text-text-primary hover:text-accent transition-colors cursor-pointer"
-        :title="t('article.action.goToFeed')"
-        @click="selectArticleFeed"
-      >
-        <FeedIcon v-if="feed" :feed="feed" class="size-4" />
-        <PhRss v-else :size="16" class="shrink-0 text-text-tertiary" aria-hidden="true" />
-        <span>{{ article.feed_title || feed?.title }}</span>
-      </button>
-      <template v-if="article.author && article.author !== article.feed_title">
-        <span class="text-text-secondary font-normal text-[11px] sm:text-xs opacity-75">{{
-          article.author
-        }}</span>
-      </template>
-    </div>
-    <div class="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
-      <span class="text-text-secondary" :title="formatArticleDateTime(article.published_at)">{{
-        formatDateWithI18n(article.published_at)
-      }}</span>
+    <div
+      v-if="translationEnabled"
+      class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-secondary"
+    >
       <span
-        v-if="translationEnabled"
-        class="flex items-center gap-1.5 sm:gap-2"
-        :class="translationSkipped ? 'text-amber-600 dark:text-amber-400' : 'text-accent'"
+        class="inline-flex items-center gap-1"
+        :class="{ 'text-amber-600 dark:text-amber-400': translationSkipped }"
       >
-        <PhTranslate :size="14" />
-        <span class="text-xs">{{ translationStatusText }}</span>
+        {{ translationStatusText }}
         <button
           v-if="translationSkipped"
-          class="flex items-center justify-center w-5 h-5 rounded hover:bg-bg-tertiary active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          type="button"
+          class="grid size-5 shrink-0 place-items-center rounded transition-colors hover:bg-bg-tertiary disabled:opacity-50"
           :disabled="isTranslatingContent"
           :title="t('common.text.forceTranslate')"
+          :aria-label="t('common.text.forceTranslate')"
           @click="emit('force-translate')"
         >
           <PhSpinnerGap v-if="isTranslatingContent" :size="12" class="animate-spin" />
           <PhArrowsClockwise v-else :size="12" />
         </button>
       </span>
+      <button
+        v-if="translateTitleEnabled"
+        type="button"
+        class="inline-flex min-h-6 items-center gap-1 text-accent hover:underline disabled:opacity-50"
+        :disabled="isTranslatingTitle"
+        :aria-busy="isTranslatingTitle"
+        @click="emit('translate-title')"
+      >
+        <PhSpinnerGap v-if="isTranslatingTitle" :size="14" class="animate-spin" />
+        <PhTranslate v-else :size="14" />
+        {{
+          t(isTranslatingTitle ? 'article.translation.translatingTitle' : 'article.translation.translateTitle')
+        }}
+      </button>
     </div>
-  </div>
+  </header>
 </template>
+
+<style scoped>
+.article-headline {
+  font-size: clamp(1.5rem, 1rem + 3cqi, 2.25rem);
+  line-height: 1.16;
+}
+</style>

@@ -10,7 +10,6 @@ export type SettingsSearchContext = Partial<
     | 'summary_provider'
     | 'proxy_enabled'
     | 'ai_chat_enabled'
-    | 'ai_search_enabled'
   >
 >;
 
@@ -95,13 +94,12 @@ function translationControls(context?: SettingsSearchContext): RelatedSetting[] 
   ];
 }
 
-function aiFeatureControls(feature: 'Chat' | 'Search', context?: SettingsSearchContext) {
-  const enabled = feature === 'Chat' ? context?.ai_chat_enabled : context?.ai_search_enabled;
-  const toggle = target('ai:setting.ai.ai' + feature + 'Enabled');
-  if (enabled === false) return [toggle];
+function aiChatControls(context?: SettingsSearchContext): RelatedSetting[] {
+  const toggle = target('ai:setting.ai.aiChatEnabled');
+  if (context?.ai_chat_enabled === false) return [toggle];
   return [
     toggle,
-    target('ai:ai' + feature + 'Profile'),
+    target('ai:aiChatProfile'),
     target(aiProfiles),
     target(aiTest),
     networkProxy(context),
@@ -134,11 +132,7 @@ const troubleshooting: readonly TroubleshootingIntent[] = [
   {
     feature:
       /ai.{0,4}(?:聊天|对话)|文章问答|\b(?:ai chat|ai conversation|chat with (?:this|an) article)\b/u,
-    controls: (context) => aiFeatureControls('Chat', context),
-  },
-  {
-    feature: /ai.{0,4}搜索|语义搜索|\b(?:ai search|semantic search)\b/u,
-    controls: (context) => aiFeatureControls('Search', context),
+    controls: aiChatControls,
   },
   {
     feature:

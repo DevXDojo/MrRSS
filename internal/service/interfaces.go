@@ -73,9 +73,6 @@ type AIService interface {
 	// Chat handles AI chat conversations
 	Chat(ctx context.Context, sessionID int64, message string) (string, error)
 
-	// Search performs semantic search
-	Search(ctx context.Context, query string) ([]models.Article, error)
-
 	// TestConfig tests AI configuration
 	TestConfig(ctx context.Context) error
 }

@@ -126,7 +126,7 @@ async function copyTitle(article: Article) {
 
 <template>
   <div
-    class="p-2 sm:p-4 border-b border-border flex justify-between items-center bg-bg-primary shrink-0"
+    class="flex min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-bg-primary px-2 py-1.5 sm:px-4 sm:py-2"
   >
     <!-- Modal mode: X button always visible -->
     <button
@@ -146,7 +146,7 @@ async function copyTitle(article: Article) {
       <PhArrowLeft :size="18" class="sm:w-5 sm:h-5" />
       <span class="hidden xs:inline">{{ t('common.back') }}</span>
     </button>
-    <div class="flex flex-wrap justify-end gap-1 sm:gap-2 ml-auto">
+    <div class="ml-auto flex flex-wrap justify-end gap-x-0.5 gap-y-1 sm:gap-x-2">
       <template v-for="action in visibleActions" :key="action.id">
         <button
           v-if="action.id === 'readingMode'"

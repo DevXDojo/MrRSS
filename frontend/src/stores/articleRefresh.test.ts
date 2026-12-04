@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { useAppStore } from './app';
 import { useArticleFilter } from '@/composables/article/useArticleFilter';
+import { setSettingsFromRawData } from '@/composables/core/useSettings';
 import type { Article } from '@/types/models';
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ locale: { value: 'en' } }) }));
@@ -10,8 +11,24 @@ const article = (id: number, title = `Article ${id}`) => ({ id, title }) as Arti
 const response = (articles: Article[]) => new Response(JSON.stringify(articles));
 
 describe('article refresh integration', () => {
-  beforeEach(() => setActivePinia(createPinia()));
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    setSettingsFromRawData({});
+  });
   afterEach(() => vi.unstubAllGlobals());
+
+  it('includes the source description for cards without expanding the regular list payload', async () => {
+    const fetchMock = vi.fn(async (_url: string) => response([]));
+    vi.stubGlobal('fetch', fetchMock);
+    const store = useAppStore();
+
+    await store.fetchArticles();
+    expect(fetchMock.mock.calls[0][0]).not.toContain('include_original_summary');
+
+    setSettingsFromRawData({ layout_mode: 'card' });
+    await store.fetchArticles();
+    expect(fetchMock.mock.calls[1][0]).toContain('include_original_summary=true');
+  });
 
   it('keeps the reader populated and restores the retained article to its page without duplicates', async () => {
     const store = useAppStore();

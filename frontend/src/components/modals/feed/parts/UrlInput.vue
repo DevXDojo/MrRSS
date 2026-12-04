@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { PhLinkSimple } from '@phosphor-icons/vue';
 
 interface Props {
   modelValue: string;
@@ -51,25 +52,31 @@ function handleInput(event: Event) {
       >{{ t('modal.feed.rssUrl') }}
       <span v-if="props.mode === 'add'" class="text-red-500">*</span></label
     >
-    <input
-      v-model="localValue"
-      :id="inputId"
-      ref="input"
-      type="text"
-      inputmode="url"
-      required
-      :placeholder="inputPlaceholder"
-      class="input-field"
-      :aria-invalid="(Boolean(localValue) && props.isInvalid) || undefined"
-      @input="handleInput"
-    />
+    <div class="relative">
+      <PhLinkSimple :size="17" class="pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
+      <input
+        v-model="localValue"
+        :id="inputId"
+        ref="input"
+        type="text"
+        inputmode="url"
+        autocomplete="url"
+        :spellcheck="false"
+        required
+        :placeholder="inputPlaceholder"
+        class="input-field"
+        :aria-invalid="(Boolean(localValue) && props.isInvalid) || undefined"
+        @input="handleInput"
+      />
+    </div>
   </div>
 </template>
 
 <style scoped>
 @reference "../../../../style.css";
 .input-field {
-  @apply w-full p-2 sm:p-2.5 border border-border rounded-md bg-bg-tertiary text-text-primary text-xs sm:text-sm focus:border-accent focus:outline-none transition-colors;
+  @apply min-h-11 w-full ps-10 pe-3 py-2 border border-border bg-bg-primary text-text-primary text-sm focus:border-accent transition-colors;
+  border-radius: var(--ui-radius-control);
 }
 .input-field[aria-invalid='true'] {
   border-color: var(--overlay-danger);

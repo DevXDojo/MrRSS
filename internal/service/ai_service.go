@@ -10,7 +10,6 @@ import (
 	"MrRSS/internal/ai"
 	"MrRSS/internal/config"
 	"MrRSS/internal/database"
-	"MrRSS/internal/models"
 	"MrRSS/internal/utils/httputil"
 )
 
@@ -102,13 +101,6 @@ func (s *aiService) Chat(ctx context.Context, sessionID int64, message string) (
 
 	// Send chat message
 	return client.RequestContext(ai.WithUsageTracking(ctx, s.registry.AITracker()), message, "")
-}
-
-// Search performs semantic search
-func (s *aiService) Search(ctx context.Context, query string) ([]models.Article, error) {
-	// This is a placeholder - actual implementation would use vector embeddings
-	// For now, return empty results
-	return []models.Article{}, nil
 }
 
 // TestConfig tests AI configuration

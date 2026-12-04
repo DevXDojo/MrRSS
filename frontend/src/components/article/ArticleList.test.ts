@@ -7,6 +7,8 @@ import { setSettingsFromRawData } from '@/composables/core/useSettings';
 import en from '@/i18n/locales/en';
 import type { Article } from '@/types/models';
 import ArticleList from './ArticleList.vue';
+import ArticleItem from './ArticleItem.vue';
+import BaseSelect from '@/components/common/BaseSelect.vue';
 
 vi.mock('vue-i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-i18n')>()),
@@ -52,6 +54,35 @@ async function setup() {
 }
 
 describe('article list bulk read and navigation', () => {
+  it('selects a range in display order and applies a status without opening articles', async () => {
+    const { store, wrapper, fetch } = await setup();
+    store.articles = [1, 2, 3, 4].map((id) => ({
+      id, feed_id: 7, is_read: false, is_favorite: false, published_at: `2026-09-0${id}`,
+    }) as Article);
+    await flushPromises();
+    function click(id: number, modifiers: MouseEventInit) {
+      const row = wrapper.findAllComponents(ArticleItem).find((item) => item.props('article').id === id);
+      expect(row).toBeDefined();
+      row!.vm.$emit('click', new MouseEvent('click', modifiers));
+    }
+    click(4, { ctrlKey: true });
+    click(2, { shiftKey: true });
+    click(3, { metaKey: true });
+    await flushPromises();
+    const actions = wrapper.findAllComponents(BaseSelect).find((select) =>
+      select.props('placeholder') === en.article.action.batchActions
+    );
+    expect(actions).toBeDefined();
+    actions!.vm.$emit('update:modelValue', 'favorite');
+    await flushPromises();
+    expect(fetch).toHaveBeenCalledWith('/api/articles/status-batch', expect.objectContaining({
+      body: JSON.stringify({ ids: [4, 2], status: 'favorite', value: true }),
+    }));
+    expect(store.articles.filter((article) => article.is_favorite).map((article) => article.id)).toEqual([2, 4]);
+    expect(store.currentArticleId).toBeNull();
+    wrapper.unmount();
+  });
+
   it('keeps favorites bulk-read within the displayed result set', async () => {
     const f = await setup();
     f.store.currentFilter = 'favorites';

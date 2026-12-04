@@ -7,6 +7,37 @@ All notable changes to MrRSS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.2] - 2026-12-04
+
+### Added
+
+- Select a range of articles with Shift-click and toggle individual selections with Ctrl-click or Command-click. Use Batch actions to mark the selection as read or unread, add or remove favorites, or manage Read Later. (#1323)
+- Edit an article's source subscription directly from the article list context menu. (#1325)
+- Show excerpts from feed descriptions in the article card layout when available.
+
+### Changed
+
+- Open the article contents from the reading pane and jump to headings, including translated headings. Enable **Keep the contents visible** to dock it beside the text when the pane is wide enough.
+- Refresh the article header, summary controls, related articles, media players, and image viewer. The full-text action shows the source site, and audio articles can display their cover art.
+- Group AND conditions together in article filters and rules so you can see which groups are joined by OR.
+- Improve subscription previews and discovery progress, adapt subscription management to narrow panes, and put reading totals above the trend chart.
+- Search saved articles as you type, entirely on your device. Locally ranked matches appear first, followed by additional literal text matches with duplicates removed.
+
+### Fixed
+
+- Show Microsoft Edge translation help alongside the translation provider setting. (#1319)
+- Reuse a previously downloaded macOS installer after checking it against the official release checksum. Expired installers are cleaned up the next time an update is downloaded. (#1320)
+- Keep the feed's article when automatic full-text fetching returns a shorter page or loses embedded media or tables. (#1321)
+
+### Removed
+
+- Remove AI-assisted article search and its settings. API clients can search saved articles with `GET /api/articles/search?q=…` in place of `POST /api/ai/search`.
+
+### Security
+
+- Update the transitive `glob` development dependency to address [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c).
+- Update `cross-spawn` in the app and website toolchains, and `ws` and `minimatch` in the app's test tooling. [cross-spawn advisories](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) · [Windows argument handling](https://github.com/advisories/GHSA-m6qr-m48x-3xhh) · [ws advisory](https://github.com/advisories/GHSA-37g9-w4hg-h9qr) · [minimatch advisory](https://github.com/advisories/GHSA-c859-jr93-m5j4)
+
 ## [1.4.1] - 2026-11-30
 
 ### Added

@@ -396,13 +396,6 @@
       "encrypted": false,
       "frontend_key": "ai_chat_quick_prompts"
     },
-    "ai_search_enabled": {
-      "type": "bool",
-      "default": false,
-      "category": "ai",
-      "encrypted": false,
-      "frontend_key": "aiSearchEnabled"
-    },
     "sidebar_sort_mode": {
       "type": "string",
       "default": "manual",
@@ -1039,13 +1032,6 @@
       "category": "ai",
       "encrypted": false,
       "frontend_key": "aiChatProfileId"
-    },
-    "ai_search_profile_id": {
-      "type": "string",
-      "default": "",
-      "category": "ai",
-      "encrypted": false,
-      "frontend_key": "aiSearchProfileId"
     },
     "ticker_feed_id": {
       "type": "int",

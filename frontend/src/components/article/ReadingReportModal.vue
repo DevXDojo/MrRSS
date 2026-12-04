@@ -213,7 +213,7 @@ async function copyReport() {
                 </label>
               </li>
               <li v-if="!filteredCandidates.length" class="px-1 text-text-secondary">
-                {{ t('aiSearch.noResults') }}
+                {{ t('article.report.noMatchingArticles') }}
               </li>
               <li v-if="filteredCandidates.length > visibleLimit">
                 <button

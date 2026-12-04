@@ -15,8 +15,6 @@ export interface SettingsData {
   ai_custom_headers: string;
   ai_endpoint: string;
   ai_model: string;
-  ai_search_enabled: boolean;
-  ai_search_profile_id: string;
   ai_summary_profile_id: string;
   ai_summary_prompt: string;
   ai_translation_profile_id: string;

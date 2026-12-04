@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhArrowUpRight, PhRss, PhSpinnerGap, PhTranslate } from '@phosphor-icons/vue';
+import { PhCaretRight, PhRss, PhSpinnerGap, PhTranslate } from '@phosphor-icons/vue';
 import FeedIcon from '@/components/common/FeedIcon.vue';
 import { useAppStore } from '@/stores/app';
 import type { Article } from '@/types/models';
@@ -182,11 +182,11 @@ watch(
   <div ref="anchor" class="h-px" aria-hidden="true"></div>
   <section
     v-if="loading || failed || articles.length"
-    class="mt-6 border-t border-border pt-4"
+    class="mt-8 rounded-lg border border-border bg-bg-secondary px-2.5 pt-3 pb-1.5 @sm:px-3"
     :aria-labelledby="headingId"
   >
-    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-      <h2 :id="headingId" class="text-sm font-semibold text-text-primary">
+    <div class="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-2">
+      <h2 :id="headingId" class="text-base font-semibold text-text-primary">
         {{ t('localSearch.related') }}
       </h2>
       <button
@@ -196,66 +196,85 @@ watch(
           (untranslated.length || translating)
         "
         type="button"
-        class="inline-flex items-center gap-1 text-xs text-accent hover:underline disabled:opacity-50"
+        class="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-accent enabled:cursor-pointer enabled:hover:bg-bg-tertiary disabled:cursor-wait"
         :disabled="translating"
         @click="translateTitles(true)"
       >
-        <PhSpinnerGap v-if="translating" :size="14" class="animate-spin" />
-        <PhTranslate v-else :size="14" />
+        <PhSpinnerGap
+          v-if="translating"
+          :size="14"
+          class="shrink-0 motion-safe:animate-spin"
+          aria-hidden="true"
+        />
+        <PhTranslate v-else :size="14" class="shrink-0" aria-hidden="true" />
         {{ t('localSearch.translateTitles') }}
       </button>
     </div>
     <div
       v-if="loading"
-      class="inline-flex items-center gap-2 text-sm text-text-secondary"
+      class="flex min-h-8 items-center gap-2 px-2 pb-2 text-sm text-text-secondary"
       role="status"
     >
-      <PhSpinnerGap :size="16" class="animate-spin" />
+      <PhSpinnerGap :size="16" class="shrink-0 motion-safe:animate-spin" aria-hidden="true" />
       {{ t('localSearch.loadingRelated') }}
     </div>
     <button
       v-else-if="failed"
       type="button"
-      class="text-sm text-accent hover:underline"
+      class="mb-2 ms-2 min-h-8 cursor-pointer rounded-md border border-border px-2.5 text-sm text-accent hover:bg-bg-tertiary"
       @click="retry?.()"
     >
       {{ t('localSearch.retryRelated') }}
     </button>
-    <ul v-else class="space-y-1">
+    <ul v-else class="related-list divide-y divide-border/75 border-t border-border/75">
       <li v-for="{ article, feed, translatedTitle } in rows" :key="article.id">
         <button
           type="button"
-          class="flex w-full items-center justify-between gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-bg-secondary"
+          class="related-item group relative grid min-h-12 w-full cursor-pointer items-center gap-x-4 gap-y-1.5 rounded-md py-2.5 ps-2 pe-8 text-start text-sm motion-safe:transition-colors hover:bg-bg-tertiary/60 focus-visible:bg-bg-tertiary/60"
           @click="emit('open', article)"
         >
-          <span class="min-w-0 break-words">
+          <span class="min-w-0 wrap-anywhere">
             <span
               v-if="!titleTranslation?.translationOnly || !translatedTitle"
-              class="block text-text-primary"
+              class="block font-medium leading-snug text-text-primary"
             >
               {{ article.title }}
             </span>
             <span
               v-if="translatedTitle"
-              class="block"
+              class="block leading-snug"
               :class="
-                titleTranslation?.translationOnly ? 'text-text-primary' : 'text-text-secondary'
+                titleTranslation?.translationOnly
+                  ? 'font-medium text-text-primary'
+                  : 'mt-1 text-text-secondary'
               "
             >
               {{ translatedTitle }}
             </span>
-            <span
-              v-if="feed || article.feed_title"
-              class="flex items-center gap-1 text-xs text-text-secondary"
-            >
-              <FeedIcon v-if="feed" :feed="feed" lazy class="size-3" />
-              <PhRss v-else :size="12" class="shrink-0 text-text-tertiary" aria-hidden="true" />
-              <span>{{ article.feed_title || feed?.title }}</span>
-            </span>
           </span>
-          <PhArrowUpRight :size="14" class="shrink-0 text-text-secondary" />
+          <span
+            v-if="feed || article.feed_title"
+            class="flex min-w-0 items-center gap-1.5 text-xs text-text-secondary"
+          >
+            <FeedIcon v-if="feed" :feed="feed" lazy class="size-3.5 shrink-0" />
+            <PhRss v-else :size="14" class="shrink-0 text-text-tertiary" aria-hidden="true" />
+            <span class="min-w-0 wrap-anywhere">{{ article.feed_title || feed?.title }}</span>
+          </span>
+          <PhCaretRight
+            :size="14"
+            class="absolute end-2 top-1/2 -translate-y-1/2 text-text-secondary group-hover:text-accent group-focus-visible:text-accent"
+            aria-hidden="true"
+          />
         </button>
       </li>
     </ul>
   </section>
 </template>
+
+<style scoped>
+@container (min-width: 36rem) {
+  .related-item {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 8rem);
+  }
+}
+</style>

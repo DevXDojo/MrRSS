@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, watch, nextTick, onMounted } from 'vue';
+import { ref, watch, nextTick, onMounted, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { PhCaretDown, PhCaretUp } from '@phosphor-icons/vue';
 import { getProxiedMediaUrl, isMediaCacheEnabled } from '@/utils/mediaProxy';
 
 interface Props {
@@ -18,6 +19,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const stripId = useId();
 
 // Track media cache setting
 const mediaCacheEnabled = ref(false);
@@ -145,41 +147,35 @@ function getProxiedUrl(url: string): string {
 <template>
   <!-- Thumbnail strip (only shown when there are multiple images) -->
   <div v-if="images.length > 1" class="w-full shrink-0" @click.stop>
-    <!-- Collapsed state: show expand hint -->
-    <div
-      v-if="!show"
-      class="relative w-full py-3 flex items-center justify-center"
+    <button
+      type="button"
+      class="filmstrip-toggle mx-auto flex min-h-9 items-center gap-2 px-3 text-xs font-semibold"
+      :aria-expanded="show"
+      :aria-controls="show ? stripId : undefined"
       @click="emit('toggle')"
     >
-      <div
-        class="h-1 w-12 bg-white/30 rounded-full cursor-pointer hover:bg-white/50 hover:w-16 transition-all duration-300"
-      ></div>
-    </div>
+      {{ t('common.imageViewer.thumbnails') }}
+      <span class="font-normal tabular-nums opacity-70">{{ images.length }}</span>
+      <PhCaretDown v-if="show" :size="13" aria-hidden="true" />
+      <PhCaretUp v-else :size="13" aria-hidden="true" />
+    </button>
 
-    <!-- Expanded state: show thumbnails with collapse handle -->
-    <template v-else>
-      <!-- Collapse handle above thumbnails -->
-      <div class="relative w-full py-2 flex items-center justify-center" @click="emit('toggle')">
-        <div
-          class="h-1 w-16 bg-white/20 rounded-full cursor-pointer hover:bg-white/40 hover:w-20 transition-all duration-300"
-        ></div>
-      </div>
-
-      <!-- Thumbnail strip -->
-      <div class="w-full px-2" @click.stop>
+      <div v-if="show" :id="stripId" class="w-full px-2" @click.stop>
         <div
           ref="thumbnailStripRef"
-          class="flex gap-2 overflow-x-auto pb-2 scrollbar-hide scroll-smooth"
+          class="flex gap-2 overflow-x-auto p-2 scrollbar-hide scroll-smooth motion-reduce:scroll-auto"
           :class="shouldCenterThumbnails() ? 'justify-center' : 'justify-start'"
           @wheel="handleThumbnailWheel"
         >
           <button
             v-for="(image, index) in images"
             :key="index"
-            class="relative shrink-0 w-16 h-16 rounded overflow-hidden border-2 transition-all duration-200"
+            type="button"
+            class="filmstrip-thumbnail relative shrink-0 size-16 overflow-hidden border transition-colors"
+            :aria-current="index === currentIndex ? 'true' : undefined"
             :class="
               index === currentIndex
-                ? 'border-accent shadow-lg shadow-accent/30'
+                ? 'border-white'
                 : 'border-white/30 hover:border-white/60'
             "
             @click="selectThumbnail(index)"
@@ -190,19 +186,27 @@ function getProxiedUrl(url: string): string {
               class="w-full h-full object-cover"
               loading="lazy"
             />
-            <!-- Active indicator -->
-            <div
-              v-if="index === currentIndex"
-              class="absolute inset-0 bg-accent/20 pointer-events-none"
-            ></div>
           </button>
         </div>
       </div>
-    </template>
   </div>
 </template>
 
 <style scoped>
+.filmstrip-toggle,
+.filmstrip-thumbnail {
+  border-radius: var(--ui-radius-control);
+}
+
+.filmstrip-toggle:hover {
+  background: var(--overlay-viewer-control);
+}
+
+.filmstrip-thumbnail[aria-current] {
+  outline: 1px solid currentColor;
+  outline-offset: 2px;
+}
+
 /* Hide scrollbar but keep functionality */
 .scrollbar-hide {
   -ms-overflow-style: none; /* IE and Edge */

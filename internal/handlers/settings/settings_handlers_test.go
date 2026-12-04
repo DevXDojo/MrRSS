@@ -2,6 +2,7 @@ package settings
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -43,6 +44,32 @@ func TestSettingsSaveCannotOverwriteAIUsage(t *testing.T) {
 	usage, err := h.AITracker.GetCurrentUsage()
 	if w.Code != http.StatusOK || err != nil || usage != 42 {
 		t.Fatalf("status = %d usage = %d error = %v", w.Code, usage, err)
+	}
+}
+
+func TestSettingsIgnoreRemovedAISearchOptions(t *testing.T) {
+	h := setupHandlerWithDB(t)
+	defer h.DB.Close()
+	w := httptest.NewRecorder()
+	body := bytes.NewBufferString(`{"ai_search_enabled":"true","ai_search_profile_id":"1","ai_chat_enabled":"true"}`)
+	HandleSettings(h, w, httptest.NewRequest(http.MethodPost, "/api/settings", body))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", w.Code, http.StatusOK)
+	}
+	var settings map[string]string
+	if err := json.Unmarshal(w.Body.Bytes(), &settings); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"ai_search_enabled", "ai_search_profile_id"} {
+		if _, exists := settings[key]; exists {
+			t.Errorf("retired setting %q was returned", key)
+		}
+		if _, err := h.DB.GetSetting(key); !errors.Is(err, sql.ErrNoRows) {
+			t.Errorf("retired setting %q: want missing row, got %v", key, err)
+		}
+	}
+	if settings["ai_chat_enabled"] != "true" {
+		t.Errorf("AI chat setting was not saved: %q", settings["ai_chat_enabled"])
 	}
 }
 
