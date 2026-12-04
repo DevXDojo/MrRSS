@@ -238,9 +238,14 @@ export const settingsSearchTerms: Readonly<Record<string, readonly string[]>> = 
   'setting.typography.layoutMode': [
     '改变文章列表布局',
     '卡片视图',
+    '杂志视图',
+    '宽松布局',
     '表格视图',
     'article list layout',
     'card view',
+    'magazine view',
+    'fluent reader',
+    'reeder',
     'table view',
   ],
   'setting.feed.enableFullTextFetch': [

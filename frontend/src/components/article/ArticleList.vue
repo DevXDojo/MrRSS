@@ -29,6 +29,7 @@ import {
 import { formatCalendarDate } from '@/utils/date';
 import ArticleItem from './ArticleItem.vue';
 import ArticleCardItem from './ArticleCardItem.vue';
+import ArticleMagazineItem from './ArticleMagazineItem.vue';
 import ArticleTableRow from './ArticleTableRow.vue';
 import { parseArticleTableColumns } from '@/utils/articleTable';
 import { loadArticleContent, invalidateArticleContent } from '@/utils/articleContentCache';
@@ -89,6 +90,7 @@ const hasScrolledToBottom = ref(false);
 // Layout mode computed
 const layoutMode = computed(() => settings.value.layout_mode || 'normal');
 const isCardMode = computed(() => layoutMode.value === 'card');
+const isMagazineMode = computed(() => layoutMode.value === 'magazine');
 const isTableMode = computed(() => layoutMode.value === 'table');
 const tableColumns = computed(() => parseArticleTableColumns(settings.value.article_table_columns));
 
@@ -430,7 +432,7 @@ const {
   // Grid row boundaries and grouped/table headers need layout-specific
   // virtualization. Preserve those layouts until that support is available.
   enabled: computed(
-    () => !isCardMode.value && !isTableMode.value && resultGroupBy.value === 'none'
+    () => !isCardMode.value && !isMagazineMode.value && !isTableMode.value && resultGroupBy.value === 'none'
   ),
   layoutKey: layoutMode,
 });
@@ -857,12 +859,20 @@ function onShowPreviewImagesChanged(e: Event): void {
   updateValue(customEvent.detail.value);
 }
 
-function onLayoutModeChanged(): void {
+function onLayoutModeChanged(e: Event): void {
+  const mode = (e as CustomEvent<{ mode?: string }>).detail?.mode;
   // Force a re-fetch of settings to update the reactive settings object
   fetch('/api/settings')
     .then((res) => res.json())
     .then((data) => {
       settings.value = parseSettingsData(data);
+      if (
+        (mode === 'magazine' || settings.value.layout_mode === 'magazine') &&
+        store.articles.length > 0 &&
+        !store.articles.some((article) => article.original_summary)
+      ) {
+        void store.fetchArticles(false, { preserveExisting: true });
+      }
     })
     .catch((err) => console.error('Error refreshing settings after layout mode change:', err));
 }
@@ -874,6 +884,9 @@ function onSettingsLoaded(): void {
     .then((data) => {
       settings.value = parseSettingsData(data);
       console.log('ArticleList settings loaded on startup:', settings.value.layout_mode);
+      if (settings.value.layout_mode === 'magazine' && store.articles.length > 0 && !store.articles[0].original_summary) {
+        void store.fetchArticles(false, { preserveExisting: true });
+      }
     })
     .catch((err) => console.error('Error loading initial settings in ArticleList:', err));
 }
@@ -1344,7 +1357,7 @@ async function reloadArticleOrder(): Promise<void> {
     :aria-busy="store.isLoading || isFilterLoading"
     :class="[
       'article-list flex flex-col w-full border-r border-border bg-bg-primary shrink-0 h-full',
-      { 'card-mode': isCardMode, 'table-mode': isTableMode },
+      { 'card-mode': isCardMode, 'magazine-mode': isMagazineMode, 'table-mode': isTableMode },
     ]"
   >
     <div class="p-2 sm:p-4 border-b border-border bg-bg-primary">
@@ -1794,6 +1807,59 @@ async function reloadArticleOrder(): Promise<void> {
             </div>
           </template>
         </div>
+        <!-- Magazine mode: spacious centered single-column stream (Fluent Reader / Reeder style) -->
+        <div v-else-if="isMagazineMode" class="magazine-list-container">
+          <template v-for="article in windowItems" :key="article.id">
+            <h4
+              v-if="groupStarts.has(article.id)"
+              class="pt-4 pb-2 text-sm font-medium text-text-secondary border-b border-border"
+            >
+              {{ groupLabel(article) }}
+            </h4>
+            <div class="min-w-0">
+              <ArticleMagazineItem
+                :article="article"
+                :is-active="store.currentArticleId === article.id"
+                :selection-mode="selectionMode"
+                :selected="selectedArticleIds.has(article.id)"
+                @click="selectArticle(article)"
+                @contextmenu="(e) => handleArticleContextMenu(e, article)"
+                @observe-element="(element) => observeListArticle(element, article.id)"
+              />
+              <div
+                v-if="isAISearchActive && article.excerpt"
+                class="mb-2 rounded-lg border border-border/50 bg-bg-secondary/70 px-3 py-2 text-xs text-text-secondary"
+              >
+                <div class="mb-1 flex flex-wrap items-center gap-1.5">
+                  <span class="font-medium text-accent">
+                    {{
+                      t('aiSearch.relevanceScore', {
+                        score: Math.round(article.relevance_score || 0),
+                      })
+                    }}
+                  </span>
+                  <span
+                    v-for="field in article.matched_fields || []"
+                    :key="field"
+                    class="rounded bg-accent/10 px-1.5 py-0.5 text-accent"
+                  >
+                    {{ searchFieldLabel(field) }}
+                  </span>
+                </div>
+                <p class="line-clamp-3 leading-5">
+                  <template v-for="(part, index) in searchExcerptParts(article)" :key="index">
+                    <mark
+                      v-if="part.matched"
+                      class="rounded bg-accent/20 px-0.5 text-text-primary"
+                      >{{ part.text }}</mark
+                    >
+                    <span v-else>{{ part.text }}</span>
+                  </template>
+                </p>
+              </div>
+            </div>
+          </template>
+        </div>
         <!-- Normal/Compact mode: list layout -->
         <div v-else class="article-list-container">
           <template v-for="article in windowItems" :key="article.id">
@@ -1971,6 +2037,12 @@ async function reloadArticleOrder(): Promise<void> {
     width: auto !important;
     max-width: none !important;
   }
+}
+
+/* Magazine mode: spacious split-pane reading stream */
+.magazine-list-container {
+  @apply w-full px-3 py-1.5;
+  container-type: inline-size;
 }
 
 /* Card grid layout - narrower cards */

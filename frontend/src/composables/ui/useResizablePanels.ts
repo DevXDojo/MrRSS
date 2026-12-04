@@ -6,21 +6,30 @@ export function useResizablePanels() {
   const isResizingSidebar = ref<boolean>(false);
   const isResizingArticleList = ref<boolean>(false);
   const compactMode = ref<boolean>(false);
+  const listLayoutMode = ref<'normal' | 'compact' | 'magazine'>('normal');
 
   let previousCursor = '';
   let previousSelect = '';
 
-  const storageKey = () => `articleListWidth:${compactMode.value ? 'compact' : 'normal'}`;
+  const storageKey = () => `articleListWidth:${listLayoutMode.value}`;
+
+  function getBounds(): { fallback: number; min: number; max: number } {
+    if (listLayoutMode.value === 'magazine') {
+      return { fallback: 480, min: 320, max: 860 };
+    }
+    if (listLayoutMode.value === 'compact') {
+      return { fallback: 500, min: 300, max: 800 };
+    }
+    return { fallback: 350, min: 280, max: 600 };
+  }
 
   function restoreArticleListWidth(): void {
-    const fallback = compactMode.value ? 500 : 350;
+    const { fallback, min, max } = getBounds();
     try {
       const saved = localStorage.getItem(storageKey());
       const width = saved === null ? fallback : Number(saved);
       articleListWidth.value =
-        Number.isFinite(width) && width > 0
-          ? Math.min(compactMode.value ? 800 : 600, Math.max(compactMode.value ? 300 : 280, width))
-          : fallback;
+        Number.isFinite(width) && width > 0 ? Math.min(max, Math.max(min, width)) : fallback;
     } catch {
       articleListWidth.value = fallback;
     }
@@ -33,6 +42,15 @@ export function useResizablePanels() {
   function setCompactMode(enabled: boolean): void {
     stopResizeArticleList();
     compactMode.value = enabled;
+    listLayoutMode.value = enabled ? 'compact' : 'normal';
+    restoreArticleListWidth();
+  }
+
+  function setListLayoutMode(mode: string): void {
+    stopResizeArticleList();
+    compactMode.value = mode === 'compact';
+    listLayoutMode.value =
+      mode === 'compact' ? 'compact' : mode === 'magazine' ? 'magazine' : 'normal';
     restoreArticleListWidth();
   }
 
@@ -91,9 +109,7 @@ export function useResizablePanels() {
     // Calculate the delta from the initial position and apply to initial width
     const deltaX = currentMouseX - initialMouseX.value;
     const newWidth = initialArticleListWidth.value + deltaX;
-    // In compact mode, allow wider range (300-800), in normal mode (250-600)
-    const minWidth = compactMode.value ? 300 : 280;
-    const maxWidth = compactMode.value ? 800 : 600;
+    const { min: minWidth, max: maxWidth } = getBounds();
     if (newWidth >= minWidth && newWidth <= maxWidth) {
       articleListWidth.value = newWidth;
     }
@@ -129,5 +145,6 @@ export function useResizablePanels() {
     startResizeSidebar,
     startResizeArticleList,
     setCompactMode,
+    setListLayoutMode,
   };
 }

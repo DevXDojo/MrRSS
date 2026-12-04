@@ -144,6 +144,7 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
         { value: 'normal', label: t('setting.typography.layoutModeNormal') },
         { value: 'compact', label: t('setting.typography.layoutModeCompact') },
         { value: 'card', label: t('setting.typography.layoutModeCard') },
+        { value: 'magazine', label: t('setting.typography.layoutModeMagazine') },
         { value: 'table', label: t('setting.typography.layoutModeTable') },
       ]"
       width="md"

@@ -1250,6 +1250,7 @@ const zh: TranslationMessages = {
       layoutModeNormal: '普通',
       layoutModeCompact: '紧凑',
       layoutModeCard: '卡片',
+      layoutModeMagazine: '杂志（宽松分栏）',
       layoutModeTable: '上方表格、下方正文（桌面）',
       contentFontFamily: '正文字体',
       contentFontFamilyDesc: '文章内容的字体系列',

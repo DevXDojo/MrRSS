@@ -973,3 +973,52 @@ func TestFirstChatQuestionNamesOnlyEmptyDefaultSessions(t *testing.T) {
 		t.Fatalf("transaction did not roll back: %+v %v", session, err)
 	}
 }
+
+func TestListArticlesOriginalSummaryFallsBackToArticleContent(t *testing.T) {
+	db := setupDBWithFeed(t)
+	var feedID int64
+	if err := db.QueryRow(`SELECT id FROM feeds LIMIT 1`).Scan(&feedID); err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Now().UTC().Truncate(time.Second)
+	if err := db.SaveArticles(context.Background(), []*models.Article{
+		{
+			FeedID:          feedID,
+			Title:           "With original summary",
+			URL:             "https://example.com/with-summary",
+			PublishedAt:     now,
+			OriginalSummary: "<p>Explicit summary</p>",
+		},
+		{
+			FeedID:      feedID,
+			Title:       "Content fallback only",
+			URL:         "https://example.com/content-only",
+			PublishedAt: now.Add(-time.Minute),
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	var fallbackID int64
+	if err := db.QueryRow(`SELECT id FROM articles WHERE url = ?`, "https://example.com/content-only").Scan(&fallbackID); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.SetArticleContent(fallbackID, "<p>Stored full content body</p>"); err != nil {
+		t.Fatal(err)
+	}
+
+	articles, err := db.ListArticles(context.Background(), "all", []int64{feedID}, "", false, false, true, "newest", "none", 10, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(articles) != 2 {
+		t.Fatalf("expected 2 articles, got %d", len(articles))
+	}
+	if articles[0].OriginalSummary != "<p>Explicit summary</p>" {
+		t.Fatalf("explicit original_summary changed: %q", articles[0].OriginalSummary)
+	}
+	if articles[1].OriginalSummary != "<p>Stored full content body</p>" {
+		t.Fatalf("expected article_contents fallback, got %q", articles[1].OriginalSummary)
+	}
+}

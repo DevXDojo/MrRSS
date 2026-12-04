@@ -396,6 +396,7 @@ export const settingsSearchCatalog: Record<TabName, readonly SettingsSearchEntry
         'setting.typography.layoutModeNormal',
         'setting.typography.layoutModeCompact',
         'setting.typography.layoutModeCard',
+        'setting.typography.layoutModeMagazine',
         'setting.typography.layoutModeTable',
       ],
       setting: 'layout_mode',

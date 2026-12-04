@@ -130,7 +130,7 @@ const {
 
 const { contextMenu, openContextMenu, handleContextMenuAction } = useContextMenu();
 
-const { sidebarWidth, articleListWidth, startResizeArticleList, setCompactMode } =
+const { sidebarWidth, articleListWidth, startResizeArticleList, setListLayoutMode } =
   useResizablePanels();
 
 // Use app updates composable
@@ -199,11 +199,10 @@ onMounted(async () => {
 
     // Set initial article list width based on layout mode setting
     const layoutMode = data.layout_mode || 'normal';
-    const isCompactModeLayout = layoutMode === 'compact';
     isCardMode.value = layoutMode === 'card';
     isTableMode.value = layoutMode === 'table';
     // Restore the user's width for this layout.
-    setCompactMode(isCompactModeLayout);
+    setListLayoutMode(layoutMode);
 
     // Notify all components that settings have been loaded
     window.dispatchEvent(new CustomEvent('settings-loaded'));
@@ -331,14 +330,13 @@ window.addEventListener('show-discover-blogs', (e) => {
   showDiscoverBlogs.value = true;
 });
 
-// Listen for compact mode changes to update article list width
+// Listen for layout mode changes to update article list width
 window.addEventListener('layout-mode-changed', (e) => {
   const customEvent = e as CustomEvent<{ mode: string }>;
   const mode = customEvent.detail.mode;
-  const isCompactModeLayout = mode === 'compact';
   isCardMode.value = mode === 'card';
   isTableMode.value = mode === 'table';
-  setCompactMode(isCompactModeLayout);
+  setListLayoutMode(mode);
 });
 
 // Global Context Menu Event Listener

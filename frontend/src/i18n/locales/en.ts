@@ -1269,6 +1269,7 @@ const en: TranslationMessages = {
       layoutModeNormal: 'Normal',
       layoutModeCompact: 'Compact',
       layoutModeCard: 'Card',
+      layoutModeMagazine: 'Magazine (Spacious)',
       layoutModeTable: 'Table above reader (desktop)',
       contentFontFamily: 'Content Font Family',
       contentFontFamilyDesc: 'Font family for article content',

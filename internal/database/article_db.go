@@ -331,13 +331,15 @@ func (db *DB) ListArticles(ctx context.Context, filter string, feedIDs []int64, 
 
 	// Build the main query
 	originalSummary := "NULL"
+	contentJoin := ""
 	if includeOriginalSummary {
-		originalSummary = "a.original_summary"
+		originalSummary = "COALESCE(NULLIF(a.original_summary, ''), substr(c.content, 1, 1500), '')"
+		contentJoin = "\n\t\tLEFT JOIN article_contents c ON a.id = c.article_id"
 	}
 	baseQuery := `
 		SELECT a.id, a.feed_id, a.title, a.url, a.image_url, a.audio_url, a.video_url, a.published_at, a.is_read, a.is_favorite, a.is_hidden, a.is_read_later, a.translated_title, a.summary, a.freshrss_item_id, f.title, a.author, ` + originalSummary + `
 		FROM articles a
-		JOIN feeds f ON a.feed_id = f.id
+		JOIN feeds f ON a.feed_id = f.id` + contentJoin + `
 	`
 	var args []interface{}
 	whereClauses := []string{}
