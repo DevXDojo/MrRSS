@@ -9,7 +9,6 @@ import {
   PhImages,
   PhPlus,
   PhGear,
-  PhSidebar,
 } from '@phosphor-icons/vue';
 import { ref, onMounted } from 'vue';
 import { useAppStore } from '@/stores/app';
@@ -126,41 +125,47 @@ function handleNavClick(item: NavItem) {
   >
     <!-- Navigation Items -->
     <div
-      class="flex-1 flex flex-col items-center gap-1 w-full overflow-y-auto overflow-x-hidden nav-items-container"
+      class="flex-1 flex flex-col items-center w-full overflow-y-auto overflow-x-hidden nav-items-container"
     >
-      <TransitionGroup name="nav-item">
-        <button
-          v-for="item in navItems"
-          v-show="item.id !== 'imageGallery' || imageGalleryEnabled"
-          :key="item.id"
-          :class="[
-            'relative flex items-center justify-center text-text-secondary flex-shrink-0 transition-all hover:text-accent',
-            store.currentFilter === item.filterType ? 'text-accent' : '',
-          ]"
-          style="width: 44px; height: 44px"
-          :title="item.shortcut ? withShortcut(item.label, item.shortcut) : item.label"
-          @click="handleNavClick(item)"
-        >
-          <!-- Icon -->
-          <component
-            :is="store.currentFilter === item.filterType ? item.activeIcon || item.icon : item.icon"
-            :size="24"
-            :weight="store.currentFilter === item.filterType ? 'fill' : 'regular'"
+      <div
+        class="flex flex-col items-center gap-1 w-full"
+        @mouseenter="emit('hover-feed-drawer')"
+        @mouseleave="emit('leave-feed-drawer-button')"
+      >
+        <TransitionGroup name="nav-item">
+          <button
+            v-for="item in navItems"
+            v-show="item.id !== 'imageGallery' || imageGalleryEnabled"
+            :key="item.id"
             :class="[
+              'relative flex items-center justify-center text-text-secondary flex-shrink-0 transition-all hover:text-accent',
               store.currentFilter === item.filterType ? 'text-accent' : '',
-              'transition-colors',
             ]"
-          />
-
-          <!-- Unread Badge (only for 'all' button) -->
-          <span
-            v-if="settings.show_unread_counts && item.id === 'all' && store.unreadCounts?.total > 0"
-            class="absolute bottom-0.5 right-0.5 min-w-[14px] h-[14px] px-0.5 text-[9px] font-semibold flex items-center justify-center rounded-full bg-accent text-white ring-1 ring-bg-primary"
+            style="width: 44px; height: 44px"
+            :title="item.shortcut ? withShortcut(item.label, item.shortcut) : item.label"
+            @click="handleNavClick(item)"
           >
-            {{ store.unreadCounts?.total > 99 ? '99+' : store.unreadCounts?.total }}
-          </span>
-        </button>
-      </TransitionGroup>
+            <!-- Icon -->
+            <component
+              :is="store.currentFilter === item.filterType ? item.activeIcon || item.icon : item.icon"
+              :size="24"
+              :weight="store.currentFilter === item.filterType ? 'fill' : 'regular'"
+              :class="[
+                store.currentFilter === item.filterType ? 'text-accent' : '',
+                'transition-colors',
+              ]"
+            />
+
+            <!-- Unread Badge (only for 'all' button) -->
+            <span
+              v-if="settings.show_unread_counts && item.id === 'all' && store.unreadCounts?.total > 0"
+              class="absolute bottom-0.5 right-0.5 min-w-[14px] h-[14px] px-0.5 text-[9px] font-semibold flex items-center justify-center rounded-full bg-accent text-white ring-1 ring-bg-primary"
+            >
+              {{ store.unreadCounts?.total > 99 ? '99+' : store.unreadCounts?.total }}
+            </span>
+          </button>
+        </TransitionGroup>
+      </div>
     </div>
 
     <!-- Bottom Actions -->
@@ -172,26 +177,6 @@ function handleNavClick(item: NavItem) {
         @click="emit('add-feed')"
       >
         <PhPlus :size="24" weight="regular" class="transition-all" />
-      </button>
-
-      <!-- Feed List Button -->
-      <button
-        class="relative flex items-center justify-center text-text-secondary flex-shrink-0 transition-all hover:text-accent"
-        style="width: 44px; height: 44px"
-        :title="
-          withShortcut(
-            isFeedListExpanded
-              ? t('sidebar.activity.collapseFeedList')
-              : t('sidebar.activity.expandFeedList'),
-            'toggleFeedList'
-          )
-        "
-        :aria-expanded="isFeedListExpanded"
-        @click="emit('toggle-feed-drawer')"
-        @mouseenter="emit('hover-feed-drawer')"
-        @mouseleave="emit('leave-feed-drawer-button')"
-      >
-        <PhSidebar :size="24" :weight="isFeedListExpanded ? 'fill' : 'regular'" />
       </button>
 
       <button
