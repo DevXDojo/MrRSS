@@ -50,13 +50,23 @@ func (db *DB) SetArticleBatchStatus(ctx context.Context, ids []int64, status Art
 		if value {
 			action = SyncActionStar
 		}
-		_, err := tx.ExecContext(ctx, `
-			INSERT INTO freshrss_sync_queue (article_id, article_url, sync_action, created_at)
-			SELECT a.id, a.url, ?, ? FROM articles a
+		eligible := ` FROM articles a
 			JOIN feeds f ON f.id = a.feed_id
 			JOIN settings s ON s.key = f.sync_provider || '_enabled' AND s.value = 'true'
 			WHERE f.is_freshrss_source = 1 AND f.sync_provider IN ('freshrss', 'miniflux')
-			AND a.is_favorite IS NOT ? AND a.id IN `+selected,
+			AND a.is_favorite IS NOT ? AND a.id IN ` + selected
+		// Reader sync groups queued items by action. Keep only the latest
+		// pending favorite state for each changed article.
+		_, err := tx.ExecContext(ctx, `DELETE FROM freshrss_sync_queue
+			WHERE synced_at IS NULL AND sync_action IN (?, ?)
+			AND article_id IN (SELECT a.id`+eligible+`)`,
+			append([]any{SyncActionStar, SyncActionUnstar}, args...)...)
+		if err != nil {
+			return 0, fmt.Errorf("replace pending article favorites: %w", err)
+		}
+		_, err = tx.ExecContext(ctx, `
+			INSERT INTO freshrss_sync_queue (article_id, article_url, sync_action, created_at)
+			SELECT a.id, a.url, ?, ?`+eligible,
 			append([]any{action, time.Now().Unix()}, args...)...)
 		if err != nil {
 			return 0, fmt.Errorf("queue changed article favorites: %w", err)

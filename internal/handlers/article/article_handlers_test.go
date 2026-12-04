@@ -397,8 +397,13 @@ func TestHandleSetArticlesStatusUpdatesOnlySelectedArticles(t *testing.T) {
 		}
 	}
 	changes, err := h.DB.GetPendingSyncChanges(10, "freshrss")
-	if err != nil || len(changes) != 2 || changes[0].Action != "star" || changes[1].Action != "unstar" {
-		t.Fatalf("expected one star and one unstar sync change: %+v, %v", changes, err)
+	if err != nil || len(changes) != 1 || changes[0].Action != "unstar" {
+		t.Fatalf("expected only the latest unstar sync change: %+v, %v", changes, err)
+	}
+	request(`{"ids":[1],"status":"favorite","value":true}`, http.StatusOK)
+	changes, err = h.DB.GetPendingSyncChanges(10, "freshrss")
+	if err != nil || len(changes) != 1 || changes[0].Action != "star" {
+		t.Fatalf("expected the re-added favorite to replace the unstar change: %+v, %v", changes, err)
 	}
 }
 
