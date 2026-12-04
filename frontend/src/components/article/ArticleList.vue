@@ -19,6 +19,7 @@ import {
 } from '@phosphor-icons/vue';
 import ArticleFilterModal from '../modals/filter/ArticleFilterModal.vue';
 import ArticleListMoreMenu from './ArticleListMoreMenu.vue';
+import BaseSelect from '@/components/common/BaseSelect.vue';
 import TranslationQueueStatus from './parts/TranslationQueueStatus.vue';
 import ReadingReportModal from './ReadingReportModal.vue';
 import {
@@ -64,6 +65,7 @@ const refreshTooltipId = useId();
 const temporarilyKeepArticles = ref<Set<number>>(new Set());
 const selectionMode = ref(false);
 const selectedArticleIds = ref<Set<number>>(new Set());
+let selectionAnchor: number | null = null;
 const isApplyingSelection = ref(false);
 const isMarkingAllRead = ref(false);
 // Flag to control when scroll position should be restored
@@ -342,6 +344,18 @@ const allVisibleArticlesSelected = computed(
     visibleArticles.value.every((article) => selectedArticleIds.value.has(article.id))
 );
 
+const batchActions = [
+  { value: 'read', label: 'markAsRead', status: 'read', enabled: true },
+  { value: 'unread', label: 'markAsUnread', status: 'read', enabled: false },
+  { value: 'favorite', label: 'addToFavorite', status: 'favorite', enabled: true },
+  { value: 'unfavorite', label: 'removeFromFavorites', status: 'favorite', enabled: false },
+  { value: 'later', label: 'addToReadLater', status: 'read_later', enabled: true },
+  { value: 'unlater', label: 'removeFromReadLater', status: 'read_later', enabled: false },
+] as const;
+const batchActionOptions = computed(() =>
+  batchActions.map(({ value, label }) => ({ value, label: t(`article.action.${label}`) }))
+);
+
 function enterSelectionMode(keyboard: boolean): void {
   selectionMode.value = true;
   if (keyboard) void nextTick(() => selectVisibleButton.value?.focus({ preventScroll: true }));
@@ -350,6 +364,7 @@ function enterSelectionMode(keyboard: boolean): void {
 function exitSelectionMode(): void {
   selectionMode.value = false;
   selectedArticleIds.value = new Set();
+  selectionAnchor = null;
 }
 
 function closeSelectionFromToolbar(): void {
@@ -357,10 +372,25 @@ function closeSelectionFromToolbar(): void {
   articleMoreMenu.value?.focusTrigger();
 }
 
-function toggleArticleSelection(articleId: number): void {
+function toggleArticleSelection(articleId: number, withRange: boolean): void {
   const next = new Set(selectedArticleIds.value);
-  if (next.has(articleId)) next.delete(articleId);
-  else next.add(articleId);
+  if (withRange) {
+    const anchorId = selectionAnchor ?? store.currentArticleId;
+    const anchorIndex = visibleArticles.value.findIndex((article) => article.id === anchorId);
+    const targetIndex = visibleArticles.value.findIndex((article) => article.id === articleId);
+    if (anchorIndex >= 0 && targetIndex >= 0) {
+      const first = Math.min(anchorIndex, targetIndex);
+      const last = Math.max(anchorIndex, targetIndex);
+      visibleArticles.value.slice(first, last + 1).forEach((article) => next.add(article.id));
+    } else {
+      next.add(articleId);
+    }
+  } else if (next.has(articleId)) {
+    next.delete(articleId);
+  } else {
+    next.add(articleId);
+  }
+  selectionAnchor = articleId;
   selectedArticleIds.value = next;
 }
 
@@ -369,41 +399,73 @@ function toggleAllVisibleArticles(): void {
   const next = new Set(selectedArticleIds.value);
   if (allVisibleArticlesSelected.value) visibleIds.forEach((id) => next.delete(id));
   else visibleIds.forEach((id) => next.add(id));
+  selectionAnchor = null;
   selectedArticleIds.value = next;
 }
 
-function updateSelectedReadState(ids: Set<number>, read: boolean): void {
+function updateSelectedStatus(
+  ids: Set<number>,
+  status: (typeof batchActions)[number]['status'],
+  value: boolean
+): void {
+  const field = { read: 'is_read', favorite: 'is_favorite', read_later: 'is_read_later' } as const;
   for (const articles of [
     store.articles,
     filteredArticlesFromServer.value,
     aiSearchResults.value,
   ]) {
     articles.forEach((article) => {
-      if (ids.has(article.id)) article.is_read = read;
+      if (ids.has(article.id)) article[field[status]] = value;
     });
   }
 }
 
-async function applySelectedReadState(read: boolean): Promise<void> {
+async function applySelection(action: string | number): Promise<void> {
   if (selectedArticleIds.value.size === 0 || isApplyingSelection.value) return;
+  const selectedAction = batchActions.find(({ value }) => value === action);
+  if (!selectedAction) return;
+  const { status, enabled } = selectedAction;
 
-  const ids = [...selectedArticleIds.value];
+  const selection = selectedArticleIds.value;
+  const ids = [...selection];
+  if (ids.length > 5000) {
+    window.showToast(t('article.action.batchSelectionLimit'), 'error');
+    return;
+  }
   isApplyingSelection.value = true;
   try {
-    const result = await fetch('/api/articles/read-batch', {
+    const endpoint = status === 'read' ? 'read-batch' : 'status-batch';
+    const body = status === 'read' ? { ids, read: enabled } : { ids, status, value: enabled };
+    const result = await fetch(`/api/articles/${endpoint}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids, read }),
+      body: JSON.stringify(body),
     });
     if (!result.ok) throw new Error(`HTTP ${result.status}`);
 
-    updateSelectedReadState(new Set(ids), read);
-    closeSelectionFromToolbar();
-    await Promise.allSettled([store.fetchUnreadCounts(), store.fetchFilterCounts()]);
+    updateSelectedStatus(selection, status, enabled);
+    const updates = [store.fetchUnreadCounts(), store.fetchFilterCounts()];
+    if (selection === selectedArticleIds.value) {
+      closeSelectionFromToolbar();
+      if (status !== 'read' && !isAISearchActive.value) {
+        if (activeFilters.value.length) {
+          updates.push(fetchFilteredArticles(activeFilters.value));
+        } else if (
+          (status === 'favorite' && store.currentFilter === 'favorites') ||
+          (status === 'read_later' && store.currentFilter === 'readLater')
+        ) {
+          updates.push(store.fetchArticles());
+        }
+      }
+    }
+    await Promise.allSettled(updates);
     window.showToast(
-      t(read ? 'article.action.markedSelectedAsRead' : 'article.action.markedSelectedAsUnread', {
-        count: ids.length,
-      }),
+      t(
+        status === 'read'
+          ? enabled ? 'article.action.markedSelectedAsRead' : 'article.action.markedSelectedAsUnread'
+          : 'article.action.batchStatusUpdated',
+        { count: ids.length }
+      ),
       'success'
     );
   } catch (error) {
@@ -903,10 +965,12 @@ function onRefreshTooltipEscape(event: KeyboardEvent) {
 }
 
 // Article selection and interaction
-function selectArticle(article: Article): void {
+function selectArticle(article: Article, event: MouseEvent): void {
   if (showingPrevious.value) return;
-  if (selectionMode.value) {
-    toggleArticleSelection(article.id);
+  if (selectionMode.value || event.shiftKey || event.ctrlKey || event.metaKey) {
+    if (isApplyingSelection.value) return;
+    if (!selectionMode.value) enterSelectionMode(false);
+    toggleArticleSelection(article.id, event.shiftKey);
     return;
   }
   // Check if we should open in browser based on feed or global settings
@@ -1098,7 +1162,7 @@ async function markAllAsRead(): Promise<void> {
           });
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           ids.forEach((id) => temporarilyKeepArticles.value.add(id));
-          updateSelectedReadState(new Set(ids), true);
+          updateSelectedStatus(new Set(ids), 'read', true);
         }
         await store.fetchUnreadCounts();
         await store.fetchFilterCounts();
@@ -1567,6 +1631,7 @@ async function reloadArticleOrder(): Promise<void> {
           class="overlay-button overlay-ghost px-1"
           :aria-pressed="allVisibleArticlesSelected"
           :title="t('article.action.selectAllVisible')"
+          :disabled="isApplyingSelection"
           @click="toggleAllVisibleArticles"
         >
           <PhCheckSquare v-if="allVisibleArticlesSelected" :size="17" weight="fill" aria-hidden="true" />
@@ -1577,20 +1642,13 @@ async function reloadArticleOrder(): Promise<void> {
           {{ t('article.action.selectedArticles', { count: selectedArticleCount }) }}
         </span>
         <div class="ml-auto flex items-center gap-1">
-          <button
-            class="rounded px-2 py-1 text-text-secondary hover:bg-bg-tertiary hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
+          <BaseSelect
+            :model-value="''"
+            :options="batchActionOptions"
+            :placeholder="t('article.action.batchActions')"
             :disabled="selectedArticleCount === 0 || isApplyingSelection"
-            @click="applySelectedReadState(true)"
-          >
-            {{ t('article.action.markAsRead') }}
-          </button>
-          <button
-            class="rounded px-2 py-1 text-text-secondary hover:bg-bg-tertiary hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
-            :disabled="selectedArticleCount === 0 || isApplyingSelection"
-            @click="applySelectedReadState(false)"
-          >
-            {{ t('article.action.markAsUnread') }}
-          </button>
+            @update:model-value="applySelection"
+          />
           <button
             class="rounded p-1 text-text-secondary hover:bg-bg-tertiary hover:text-text-primary"
             :title="t('common.cancel')"
@@ -1711,7 +1769,7 @@ async function reloadArticleOrder(): Promise<void> {
                 :is-active="store.currentArticleId === article.id"
                 :selection-mode="selectionMode"
                 :selected="selectedArticleIds.has(article.id)"
-                @click="selectArticle(article)"
+                @click="selectArticle(article, $event)"
                 @contextmenu="(event) => handleArticleContextMenu(event, article)"
                 @observe-element="(element) => observeListArticle(element, article.id)"
                 @hover-mark-as-read="handleHoverMarkAsRead"
@@ -1756,7 +1814,7 @@ async function reloadArticleOrder(): Promise<void> {
                 "
                 :selection-mode="selectionMode"
                 :selected="selectedArticleIds.has(article.id)"
-                @click="selectArticle(article)"
+                @click="selectArticle(article, $event)"
                 @contextmenu="(e) => handleArticleContextMenu(e, article)"
                 @observe-element="(element) => observeListArticle(element, article.id)"
               />
@@ -1810,7 +1868,7 @@ async function reloadArticleOrder(): Promise<void> {
                 :is-active="store.currentArticleId === article.id"
                 :selection-mode="selectionMode"
                 :selected="selectedArticleIds.has(article.id)"
-                @click="selectArticle(article)"
+                @click="selectArticle(article, $event)"
                 @contextmenu="(e) => handleArticleContextMenu(e, article)"
                 @observe-element="(element) => observeListArticle(element, article.id)"
                 @hover-mark-as-read="handleHoverMarkAsRead"

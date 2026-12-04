@@ -263,6 +263,15 @@ Parameters:
 
 Refresh all feeds
 
+### `POST /articles/status-batch`
+
+Update selected article favorites or read-later state
+
+Parameters:
+  - `request` (body, required): Selected article IDs, status, and target value
+
+Request body: see the Swagger schema for full field details.
+
 ### `POST /articles/toggle-favorite-sync`
 
 Toggle article favorite status with immediate FreshRSS sync

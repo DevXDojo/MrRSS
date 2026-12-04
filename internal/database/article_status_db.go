@@ -1,5 +1,82 @@
 package database
 
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+)
+
+type ArticleBatchStatus string
+
+const (
+	ArticleBatchFavorite  ArticleBatchStatus = "favorite"
+	ArticleBatchReadLater ArticleBatchStatus = "read_later"
+)
+
+// SetArticleBatchStatus applies an explicit target state and atomically queues
+// any changed favorites for the configured reader service.
+func (db *DB) SetArticleBatchStatus(ctx context.Context, ids []int64, status ArticleBatchStatus, value bool) (int64, error) {
+	column := ""
+	switch status {
+	case ArticleBatchFavorite:
+		column = "is_favorite"
+	case ArticleBatchReadLater:
+		column = "is_read_later"
+	default:
+		return 0, fmt.Errorf("unsupported article status")
+	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	select {
+	case <-db.ready:
+	case <-ctx.Done():
+		return 0, ctx.Err()
+	}
+	args := make([]any, 0, len(ids)+1)
+	args = append(args, value)
+	for _, id := range ids {
+		args = append(args, id)
+	}
+	selected := "(" + strings.Repeat("?,", len(ids)-1) + "?)"
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	if status == ArticleBatchFavorite {
+		action := SyncActionUnstar
+		if value {
+			action = SyncActionStar
+		}
+		_, err := tx.ExecContext(ctx, `
+			INSERT INTO freshrss_sync_queue (article_id, article_url, sync_action, created_at)
+			SELECT a.id, a.url, ?, ? FROM articles a
+			JOIN feeds f ON f.id = a.feed_id
+			JOIN settings s ON s.key = f.sync_provider || '_enabled' AND s.value = 'true'
+			WHERE f.is_freshrss_source = 1 AND f.sync_provider IN ('freshrss', 'miniflux')
+			AND a.is_favorite IS NOT ? AND a.id IN `+selected,
+			append([]any{action, time.Now().Unix()}, args...)...)
+		if err != nil {
+			return 0, fmt.Errorf("queue changed article favorites: %w", err)
+		}
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE articles SET `+column+` = ? WHERE id IN `+selected+
+		` AND `+column+` IS NOT ?`, append(args, value)...)
+	if err != nil {
+		return 0, fmt.Errorf("update selected articles: %w", err)
+	}
+	updated, err := result.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("commit selected article changes: %w", err)
+	}
+	return updated, nil
+}
+
 // MarkArticleRead marks an article as read or unread.
 // Reading state and read-later membership are independent.
 func (db *DB) MarkArticleRead(id int64, read bool) error {

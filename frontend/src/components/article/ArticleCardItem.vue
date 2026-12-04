@@ -20,7 +20,7 @@ interface Props {
 const props = defineProps<Props>();
 
 const emit = defineEmits<{
-  click: [];
+  click: [event: MouseEvent];
   contextmenu: [event: MouseEvent];
   observeElement: [element: Element | null];
 }>();
@@ -146,7 +146,7 @@ function handleImageError(event: Event) {
       shouldShowImage ? 'has-thumbnail' : 'no-thumbnail',
       selected ? 'selected' : '',
     ]"
-    @click="emit('click')"
+    @click="emit('click', $event)"
     @contextmenu="emit('contextmenu', $event)"
   >
     <span

@@ -2061,6 +2061,52 @@
                 }
             }
         },
+        "/articles/status-batch": {
+            "post": {
+                "description": "Set the favorite or read-later state of up to 5000 selected articles. Favorite changes are queued for enabled reader services.",
+                "consumes": ["application/json"],
+                "produces": ["application/json"],
+                "tags": ["articles"],
+                "summary": "Update selected article favorites or read-later state",
+                "parameters": [
+                    {
+                        "description": "Selected article IDs, status, and target value",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "object",
+                            "required": ["ids", "status", "value"],
+                            "properties": {
+                                "ids": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 5000,
+                                    "items": { "type": "integer", "format": "int64", "minimum": 1 }
+                                },
+                                "status": { "type": "string", "enum": ["favorite", "read_later"] },
+                                "value": { "type": "boolean" }
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful update and number of articles whose status changed",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "success": { "type": "boolean" },
+                                "updated": { "type": "integer" }
+                            }
+                        }
+                    },
+                    "400": { "description": "Invalid selection, status, or value" },
+                    "405": { "description": "Method not allowed" },
+                    "500": { "description": "Internal server error" }
+                }
+            }
+        },
         "/articles/toggle-favorite-sync": {
             "post": {
                 "description": "Toggle the favorite/starred status of an article and immediately sync to FreshRSS if configured",

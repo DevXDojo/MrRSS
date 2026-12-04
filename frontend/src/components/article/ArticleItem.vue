@@ -23,7 +23,7 @@ interface Props {
 const props = defineProps<Props>();
 
 const emit = defineEmits<{
-  click: [];
+  click: [event: MouseEvent];
   contextmenu: [event: MouseEvent];
   observeElement: [element: Element | null];
   hoverMarkAsRead: [articleId: number];
@@ -190,7 +190,7 @@ function handleImageError(event: Event) {
       compactMode ? 'compact' : '',
       selected ? 'selected' : '',
     ]"
-    @click="emit('click')"
+    @click="emit('click', $event)"
     @contextmenu="emit('contextmenu', $event)"
     @mouseenter="handleMouseEnter"
     @mouseleave="handleMouseLeave"

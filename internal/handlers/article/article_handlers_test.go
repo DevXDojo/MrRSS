@@ -358,6 +358,50 @@ func TestHandleMarkArticlesRead(t *testing.T) {
 	}
 }
 
+func TestHandleSetArticlesStatusUpdatesOnlySelectedArticles(t *testing.T) {
+	h := setupHandler(t)
+	if err := h.DB.SetSetting("freshrss_enabled", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.DB.Exec(`INSERT INTO feeds (id, title, url, is_freshrss_source, sync_provider)
+		VALUES (1, 'Remote', 'https://example.org/feed', 1, 'freshrss')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.DB.Exec(`INSERT INTO articles (id, feed_id, title, url)
+		VALUES (1, 1, 'Selected', 'https://example.org/1'), (2, 1, 'Unselected', 'https://example.org/2')`); err != nil {
+		t.Fatal(err)
+	}
+	request := func(body string, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodPost, "/api/articles/status-batch", strings.NewReader(body))
+		article.HandleSetArticlesStatus(h, w, r)
+		if w.Code != want {
+			t.Fatalf("got HTTP %d, want %d: %s", w.Code, want, w.Body.String())
+		}
+		return w
+	}
+	request(`{"ids":[1],"status":"favorite"}`, http.StatusBadRequest)
+	request(`{"ids":[1],"status":"invalid","value":true}`, http.StatusBadRequest)
+	request(`{"ids":[1,1],"status":"favorite","value":true}`, http.StatusOK)
+	repeat := request(`{"ids":[1],"status":"favorite","value":true}`, http.StatusOK)
+	if !strings.Contains(repeat.Body.String(), `"updated":0`) {
+		t.Fatalf("repeated request should report no changes: %s", repeat.Body.String())
+	}
+	request(`{"ids":[1],"status":"read_later","value":true}`, http.StatusOK)
+	request(`{"ids":[1],"status":"favorite","value":false}`, http.StatusOK)
+	for id, wantLater := range map[int64]bool{1: true, 2: false} {
+		a, err := h.DB.GetArticleByID(id)
+		if err != nil || a.IsRead || a.IsFavorite || a.IsReadLater != wantLater {
+			t.Fatalf("incorrect status for article %d: %+v, %v", id, a, err)
+		}
+	}
+	changes, err := h.DB.GetPendingSyncChanges(10, "freshrss")
+	if err != nil || len(changes) != 2 || changes[0].Action != "star" || changes[1].Action != "unstar" {
+		t.Fatalf("expected one star and one unstar sync change: %+v, %v", changes, err)
+	}
+}
+
 func TestHandleReloadArticleContentClearsOnlyArticleContent(t *testing.T) {
 	h := setupHandler(t)
 	feedID, err := h.DB.AddFeed(&models.Feed{Title: "Reload Feed", URL: "http://example.com/feed"})
