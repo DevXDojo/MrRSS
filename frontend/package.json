@@ -72,5 +72,10 @@
     "ignore": [
       "wailsjs/**"
     ]
+  },
+  "overrides": {
+    "js-beautify": {
+      "glob": "14.0.6"
+    }
   }
 }
