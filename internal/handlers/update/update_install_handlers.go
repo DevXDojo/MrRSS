@@ -159,7 +159,8 @@ func HandleInstallUpdate(h *core.Handler, w http.ResponseWriter, r *http.Request
 				return
 			}
 			cmd = exec.Command("open", cleanPath)
-			scheduleCleanup(cleanPath, 15*time.Second)
+			// Keep the verified disk image available if the user reopens MrRSS
+			// without replacing the installed app.
 		default:
 			response.Error(w, fmt.Errorf("unsupported platform"), http.StatusBadRequest)
 			return

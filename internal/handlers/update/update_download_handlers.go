@@ -76,7 +76,6 @@ func HandleDownloadUpdate(h *core.Handler, w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	// Keep simultaneous downloads and pre-existing temp files isolated.
 	metadataCtx, metadataCancel := context.WithTimeout(r.Context(), 30*time.Second)
 	digest, err := officialAssetDigest(metadataCtx, client, req.DownloadURL, req.AssetName)
 	metadataCancel()
@@ -84,6 +83,27 @@ func HandleDownloadUpdate(h *core.Handler, w http.ResponseWriter, r *http.Reques
 		failDownload(req.RequestID, "download_verification_failed")
 		writeDownloadError(w, req.RequestID, "download_verification_failed")
 		return
+	}
+	if isMacUpdateImage(req.AssetName) {
+		// Serialize disk-image downloads so simultaneous requests can reuse the
+		// first verified copy instead of downloading it again.
+		select {
+		case macUpdateDownload <- struct{}{}:
+			defer func() { <-macUpdateDownload }()
+		case <-r.Context().Done():
+			failDownload(req.RequestID, "download_failed")
+			writeDownloadError(w, req.RequestID, "download_failed")
+			return
+		}
+		if path, size := findCachedMacUpdate(r.Context(), req.AssetName, digest, time.Now()); path != "" {
+			completeUpdateDownload(h, w, req.RequestID, path, digest, size, size)
+			return
+		}
+		if r.Context().Err() != nil {
+			failDownload(req.RequestID, "download_failed")
+			writeDownloadError(w, req.RequestID, "download_failed")
+			return
+		}
 	}
 	restrictUpdateRedirects(client, req.DownloadURL)
 
@@ -112,15 +132,19 @@ func HandleDownloadUpdate(h *core.Handler, w http.ResponseWriter, r *http.Reques
 		writeDownloadError(w, req.RequestID, "download_verification_failed")
 		return
 	}
+	log.Printf("Update downloaded successfully (request %s, %.2f MB)", req.RequestID, float64(written)/(1024*1024))
+	completeUpdateDownload(h, w, req.RequestID, filePath, digest, written, total)
+}
+
+func completeUpdateDownload(h *core.Handler, w http.ResponseWriter, requestID, filePath, digest string, written, total int64) {
 	verifiedUpdates.Store(verifiedUpdateKey{h, filePath}, digest)
 	setDownloadProgress(downloadProgress{
-		RequestID: req.RequestID, State: "completed", BytesWritten: written,
+		RequestID: requestID, State: "completed", BytesWritten: written,
 		TotalBytes: total, Percentage: 100,
 	})
-	log.Printf("Update downloaded successfully (request %s, %.2f MB)", req.RequestID, float64(written)/(1024*1024))
 
 	response.JSON(w, map[string]interface{}{
-		"success": true, "request_id": req.RequestID, "file_path": filePath,
+		"success": true, "request_id": requestID, "file_path": filePath,
 		"total_bytes": total, "bytes_written": written,
 	})
 }
