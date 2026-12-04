@@ -127,13 +127,19 @@ export function useArticleActions(
       });
     }
 
-    // Add remaining menu items
+    menuItems.push({
+      label: t('article.action.goToFeed'),
+      action: 'goToFeed',
+      icon: 'ph-rss-simple',
+    });
+    if (store.feedMap.has(article.feed_id)) {
+      menuItems.push({
+        label: t('modal.feed.editSubscription'),
+        action: 'editFeed',
+        icon: 'ph-pencil',
+      });
+    }
     menuItems.push(
-      {
-        label: t('article.action.goToFeed'),
-        action: 'goToFeed',
-        icon: 'ph-rss-simple',
-      },
       { separator: true },
       {
         label: t('common.contextMenu.copyTitle'),
@@ -215,6 +221,11 @@ export function useArticleActions(
   ): Promise<void> {
     if (action === 'goToFeed') {
       store.selectFeedInArticleList(article.feed_id, article.id);
+      return;
+    }
+    if (action === 'editFeed') {
+      const feed = store.feedMap.get(article.feed_id);
+      if (feed) window.dispatchEvent(new CustomEvent('show-edit-feed', { detail: feed }));
       return;
     }
     if (action === 'toggleRead') {
