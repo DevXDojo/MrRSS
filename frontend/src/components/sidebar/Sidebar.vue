@@ -15,6 +15,7 @@ const emit = defineEmits<{
 
 const isFeedListPinned = ref(localStorage.getItem('FeedListPinned') !== 'false');
 const sidebarRoot = ref<HTMLElement | null>(null);
+const hoveredFilter = ref<string | null>(null);
 let drawerOpener: HTMLElement | null = null;
 let hoverOpenTimer: ReturnType<typeof setTimeout> | null = null;
 let hoverCloseTimer: ReturnType<typeof setTimeout> | null = null;
@@ -30,11 +31,12 @@ function clearHoverTimers() {
   }
 }
 
-function handleHoverFeedDrawer() {
+function handleHoverFeedDrawer(filterType: string) {
   if (hoverCloseTimer) {
     clearTimeout(hoverCloseTimer);
     hoverCloseTimer = null;
   }
+  hoveredFilter.value = filterType;
   if (props.isOpen) return;
   if (hoverOpenTimer) clearTimeout(hoverOpenTimer);
   hoverOpenTimer = setTimeout(() => {
@@ -49,6 +51,9 @@ function handleLeaveFeedDrawerButton() {
   if (hoverOpenTimer) {
     clearTimeout(hoverOpenTimer);
     hoverOpenTimer = null;
+    if (!props.isOpen) {
+      hoveredFilter.value = null;
+    }
   }
 }
 
@@ -64,14 +69,26 @@ function handleSidebarMouseLeave() {
     clearTimeout(hoverOpenTimer);
     hoverOpenTimer = null;
   }
-  if (isFeedListPinned.value || !props.isOpen) return;
+  if (isFeedListPinned.value) {
+    hoveredFilter.value = null;
+    return;
+  }
+  if (!props.isOpen) {
+    hoveredFilter.value = null;
+    return;
+  }
   if (hoverCloseTimer) clearTimeout(hoverCloseTimer);
   hoverCloseTimer = setTimeout(() => {
     hoverCloseTimer = null;
+    hoveredFilter.value = null;
     if (isFeedListPinned.value || !props.isOpen) return;
     if (document.querySelector('.context-menu, [data-modal-open="true"]')) return;
     handleFeedListCollapse();
   }, 250);
+}
+
+function handleSelectFilter() {
+  hoveredFilter.value = null;
 }
 watch(() => props.isOpen, async (open) => {
   if (!open || (isFeedListPinned.value && window.innerWidth >= 768)) return;
@@ -146,6 +163,7 @@ onUnmounted(() => {
     <div class="sidebar-toggle-container">
       <ActivityBar
         :is-feed-list-expanded="isOpen"
+        @select-filter="handleSelectFilter"
         @add-feed="emitShowAddFeed"
         @settings="emitShowSettings"
         @toggle-feed-drawer="emit('toggle')"
@@ -166,6 +184,7 @@ onUnmounted(() => {
         <FeedList
           :is-expanded="isOpen"
           :is-pinned="isFeedListPinned"
+          :preview-filter="hoveredFilter"
           @expand="handleFeedListExpand"
           @collapse="handleFeedListCollapse"
           @pin="handlePinFeedList"

@@ -32,7 +32,7 @@ const emit = defineEmits<{
   'add-feed': [];
   settings: [];
   'toggle-feed-drawer': [];
-  'hover-feed-drawer': [];
+  'hover-feed-drawer': [filterType: string];
   'leave-feed-drawer-button': [];
 }>();
 
@@ -129,7 +129,6 @@ function handleNavClick(item: NavItem) {
     >
       <div
         class="flex flex-col items-center gap-1 w-full"
-        @mouseenter="emit('hover-feed-drawer')"
         @mouseleave="emit('leave-feed-drawer-button')"
       >
         <TransitionGroup name="nav-item">
@@ -144,6 +143,7 @@ function handleNavClick(item: NavItem) {
             style="width: 44px; height: 44px"
             :title="item.shortcut ? withShortcut(item.label, item.shortcut) : item.label"
             @click="handleNavClick(item)"
+            @mouseenter="emit('hover-feed-drawer', item.filterType)"
           >
             <!-- Icon -->
             <component

@@ -31,6 +31,7 @@ import type { FilterCondition, SavedFilter } from '@/types/filter';
 const props = defineProps<{
   isExpanded?: boolean;
   isPinned?: boolean;
+  previewFilter?: string | null;
 }>();
 const extraction = useTemplateRef<InstanceType<typeof FeedContentOptions>>('extraction');
 
@@ -237,7 +238,7 @@ const {
   onFeedContextMenu,
   onCategoryContextMenu,
   openCategories,
-} = useSidebar();
+} = useSidebar(computed(() => props.previewFilter ?? null));
 
 // Track if we should collapse after selection
 let shouldCollapseAfterSelection = false;
@@ -287,11 +288,17 @@ function handleFeedOrCategorySelect() {
 // Wrapper functions for feed/category selection
 function handleSelectFeed(feedId: number) {
   handleFeedOrCategorySelect();
+  if (props.previewFilter && props.previewFilter !== store.currentFilter) {
+    store.currentFilter = props.previewFilter;
+  }
   store.setFeed(feedId);
 }
 
 function handleSelectCategory(category: string) {
   handleFeedOrCategorySelect();
+  if (props.previewFilter && props.previewFilter !== store.currentFilter) {
+    store.currentFilter = props.previewFilter;
+  }
   store.setCategory(category);
 }
 
@@ -419,9 +426,11 @@ watch(draggingFeedId, (newValue, oldValue) => {
   }
 });
 
-// Drawer type based on current filter
+const effectiveFilter = computed(() => props.previewFilter || store.currentFilter);
+
+// Drawer type based on current or hovered filter
 const drawerType = computed(() => {
-  switch (store.currentFilter) {
+  switch (effectiveFilter.value) {
     case 'all':
     case 'unread':
     case 'favorites':
@@ -433,11 +442,11 @@ const drawerType = computed(() => {
   }
 });
 
-// Filter tree based on current filter
+// Filter tree based on current or hovered filter
 const filteredTree = computed(() => {
   if (drawerType.value !== 'feeds' || !tree.value) return { tree: {}, uncategorized: [] };
 
-  const imageModeOnly = store.currentFilter === 'imageGallery';
+  const imageModeOnly = effectiveFilter.value === 'imageGallery';
 
   // Filter feeds in categories
   const filteredTree: Record<string, any> = {};
@@ -487,10 +496,22 @@ const filteredTree = computed(() => {
   };
 });
 
-// Get drawer title
+// Get drawer title based on current or hovered filter
 const drawerTitle = computed(() => {
-  // Always show "Feeds" regardless of filter
-  return t('sidebar.feedList.feeds');
+  switch (effectiveFilter.value) {
+    case 'all':
+      return t('sidebar.activity.allArticles');
+    case 'unread':
+      return t('sidebar.feedList.unread');
+    case 'favorites':
+      return t('sidebar.activity.favorites');
+    case 'readLater':
+      return t('sidebar.activity.readLater');
+    case 'imageGallery':
+      return t('sidebar.activity.imageGallery');
+    default:
+      return t('sidebar.feedList.feeds');
+  }
 });
 
 function handleClose() {

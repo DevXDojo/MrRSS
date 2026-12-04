@@ -18,8 +18,9 @@ interface TreeData {
   categories: Set<string>;
 }
 
-export function useSidebar() {
+export function useSidebar(filterOverride?: Ref<string | null>) {
   const store = useAppStore();
+  const activeFilter = computed(() => filterOverride?.value || store.currentFilter);
   const contentOptionsFeed = ref<Feed | null>(null);
   const { compareFeeds, isPinned, togglePin } = useSidebarSort();
   const { settings } = useSettings();
@@ -43,8 +44,8 @@ export function useSidebar() {
 
     const query = searchQuery.value.toLowerCase().trim();
 
-    // Determine which filter counts to use based on currentFilter
-    const currentFilterType = store.currentFilter;
+    // Determine which filter counts to use based on activeFilter
+    const currentFilterType = activeFilter.value;
     const filterTypeMap: Record<string, string> = {
       unread: 'unread',
       favorites: 'favorites',
@@ -104,9 +105,9 @@ export function useSidebar() {
     const counts: Record<string, number> = {};
     if (!store.feeds || !store.unreadCounts.feedCounts) return counts;
 
-    // Determine which counts to use based on current filter
+    // Determine which counts to use based on activeFilter
     let countsSource: Record<number | string, number>;
-    switch (store.currentFilter) {
+    switch (activeFilter.value) {
       case 'favorites':
         countsSource = store.filterCounts.favorites;
         break;
@@ -151,8 +152,8 @@ export function useSidebar() {
   const feedUnreadCounts = computed<Record<number, number>>(() => {
     if (!store.feeds) return {};
 
-    // Determine which counts to use based on current filter
-    switch (store.currentFilter) {
+    // Determine which counts to use based on activeFilter
+    switch (activeFilter.value) {
       case 'favorites':
         return store.filterCounts.favorites;
       case 'readLater':
