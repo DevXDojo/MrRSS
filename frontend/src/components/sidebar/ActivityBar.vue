@@ -10,7 +10,7 @@ import {
   PhPlus,
   PhGear,
 } from '@phosphor-icons/vue';
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useAppStore } from '@/stores/app';
 import { useI18n } from 'vue-i18n';
 import { useArticleFilter } from '@/composables/article/useArticleFilter';
@@ -83,6 +83,96 @@ const navItems: NavItem[] = [
   },
 ];
 
+const NAV_ORDER_STORAGE_KEY = 'activityBarNavOrder';
+const defaultNavOrder = navItems.map((item) => item.id);
+const navItemMap = new Map(navItems.map((item) => [item.id, item]));
+
+function loadNavOrder(): string[] {
+  try {
+    const raw = localStorage.getItem(NAV_ORDER_STORAGE_KEY);
+    if (!raw) return [...defaultNavOrder];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [...defaultNavOrder];
+    const valid = parsed.filter((id): id is string => typeof id === 'string' && navItemMap.has(id));
+    const unique = [...new Set(valid)];
+    for (const id of defaultNavOrder) {
+      if (!unique.includes(id)) unique.push(id);
+    }
+    return unique;
+  } catch {
+    return [...defaultNavOrder];
+  }
+}
+
+const navOrder = ref<string[]>(loadNavOrder());
+const orderedNavItems = computed(() =>
+  navOrder.value.map((id) => navItemMap.get(id)).filter((item): item is NavItem => Boolean(item))
+);
+
+const draggingId = ref<string | null>(null);
+const dragOverId = ref<string | null>(null);
+const dragPosition = ref<'before' | 'after'>('before');
+
+function saveNavOrder(order: string[]) {
+  try {
+    localStorage.setItem(NAV_ORDER_STORAGE_KEY, JSON.stringify(order));
+  } catch {
+    // Ignore storage errors when unavailable
+  }
+}
+
+function onNavDragStart(event: DragEvent, id: string) {
+  draggingId.value = id;
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', id);
+  }
+}
+
+function onNavDragOver(event: DragEvent, targetId: string) {
+  if (!draggingId.value || draggingId.value === targetId) return;
+  if (event.dataTransfer) {
+    event.dataTransfer.dropEffect = 'move';
+  }
+  const el = event.currentTarget as HTMLElement | null;
+  if (el) {
+    const rect = el.getBoundingClientRect();
+    dragPosition.value = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+  }
+  dragOverId.value = targetId;
+}
+
+function onNavDrop(targetId: string) {
+  const sourceId = draggingId.value;
+  if (!sourceId || sourceId === targetId) {
+    onNavDragEnd();
+    return;
+  }
+  const next = navOrder.value.filter((id) => id !== sourceId);
+  let targetIndex = next.indexOf(targetId);
+  if (targetIndex < 0) {
+    onNavDragEnd();
+    return;
+  }
+  if (dragPosition.value === 'after') {
+    targetIndex += 1;
+  }
+  next.splice(targetIndex, 0, sourceId);
+  navOrder.value = next;
+  saveNavOrder(next);
+  onNavDragEnd();
+}
+
+function onNavDragEnd() {
+  draggingId.value = null;
+  dragOverId.value = null;
+}
+
+function handleNavHover(filterType: string) {
+  if (draggingId.value) return;
+  emit('hover-feed-drawer', filterType);
+}
+
 // Check if image gallery feature is enabled
 const imageGalleryEnabled = ref(false);
 
@@ -133,17 +223,25 @@ function handleNavClick(item: NavItem) {
       >
         <TransitionGroup name="nav-item">
           <button
-            v-for="item in navItems"
+            v-for="item in orderedNavItems"
             v-show="item.id !== 'imageGallery' || imageGalleryEnabled"
             :key="item.id"
+            draggable="true"
             :class="[
-              'relative flex items-center justify-center text-text-secondary flex-shrink-0 transition-all hover:text-accent',
+              'relative flex items-center justify-center text-text-secondary flex-shrink-0 transition-all hover:text-accent cursor-grab active:cursor-grabbing',
               store.currentFilter === item.filterType ? 'text-accent' : '',
+              draggingId === item.id ? 'opacity-40' : '',
+              dragOverId === item.id && dragPosition === 'before' ? 'nav-drop-before' : '',
+              dragOverId === item.id && dragPosition === 'after' ? 'nav-drop-after' : '',
             ]"
             style="width: 44px; height: 44px"
             :title="item.shortcut ? withShortcut(item.label, item.shortcut) : item.label"
             @click="handleNavClick(item)"
-            @mouseenter="emit('hover-feed-drawer', item.filterType)"
+            @mouseenter="handleNavHover(item.filterType)"
+            @dragstart="onNavDragStart($event, item.id)"
+            @dragover.prevent="onNavDragOver($event, item.id)"
+            @drop.prevent="onNavDrop(item.id)"
+            @dragend="onNavDragEnd"
           >
             <!-- Icon -->
             <component
@@ -238,6 +336,26 @@ function handleNavClick(item: NavItem) {
 .nav-item-move {
   transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   will-change: transform;
+}
+
+.nav-drop-before::before,
+.nav-drop-after::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  border-radius: 9999px;
+  background-color: var(--accent-color);
+  pointer-events: none;
+}
+
+.nav-drop-before::before {
+  top: -2px;
+}
+
+.nav-drop-after::after {
+  bottom: -2px;
 }
 
 /* Ensure smooth transitions for icon scale changes */
