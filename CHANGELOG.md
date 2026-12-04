@@ -7,7 +7,22 @@ All notable changes to MrRSS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.4.2] - 2026-12-04
+
+### Added
+
+- Select a range of articles with Shift-click and toggle individual selections with Ctrl-click or Command-click. Use Batch actions to mark the selection as read or unread, add or remove favorites, or manage Read Later. (#1323)
+- Edit an article's source subscription directly from the article list context menu. (#1325)
+
+### Fixed
+
+- Show Microsoft Edge translation help alongside the translation provider setting. (#1319)
+- Reuse a previously downloaded macOS installer after checking it against the official release checksum. Expired installers are cleaned up the next time an update is downloaded. (#1320)
+- Keep the feed's article when automatic full-text fetching returns a shorter page or loses embedded media or tables. (#1321)
+
+### Security
+
+- Update the transitive `glob` development dependency to address [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c).
 
 ## [1.4.1] - 2026-11-30
 
