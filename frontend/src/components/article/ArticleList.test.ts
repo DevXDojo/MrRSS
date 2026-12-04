@@ -56,7 +56,6 @@ async function setup() {
 describe('article list bulk read and navigation', () => {
   it('selects a range in display order and applies a status without opening articles', async () => {
     const { store, wrapper, fetch } = await setup();
-    vi.stubGlobal('showToast', vi.fn());
     store.articles = [1, 2, 3, 4].map((id) => ({
       id, feed_id: 7, is_read: false, is_favorite: false, published_at: `2026-09-0${id}`,
     }) as Article);

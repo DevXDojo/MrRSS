@@ -403,11 +403,16 @@ describe('Selected source titles', () => {
 describe('Article context menu read status', () => {
   it('opens the editor for the article’s own subscription from a combined list', () => {
     const i18n = createI18n({ legacy: false, locale: 'en', messages: { en } });
-    const pinia = createPinia();
-    const store = useAppStore(pinia);
-    const feed = { id: 7, title: 'Source subscription' } as (typeof store.feeds)[number];
-    store.feeds = [feed];
+    const feed = { id: 7, title: 'Source subscription' } as ReturnType<typeof useAppStore>['feeds'][number];
     const article = { id: 11, feed_id: feed.id, title: 'Article' } as Article;
+    let actions!: ReturnType<typeof useArticleActions>;
+    const wrapper = mount({
+      setup() {
+        useAppStore().feeds = [feed];
+        actions = useArticleActions(i18n.global.t, { value: 'rendered' });
+        return () => null;
+      },
+    }, { global: { plugins: [createPinia(), i18n] } });
     const openEditor = vi.fn();
     const openMenu = vi.fn((event: Event) => {
       const { items, callback } = (event as CustomEvent).detail;
@@ -417,15 +422,13 @@ describe('Article context menu read status', () => {
     window.addEventListener('open-context-menu', openMenu);
     window.addEventListener('show-edit-feed', openEditor);
     try {
-      useArticleActions(i18n.global.t, { value: 'rendered' }).showArticleContextMenu(
-        new MouseEvent('contextmenu'),
-        article
-      );
+      actions.showArticleContextMenu(new MouseEvent('contextmenu'), article);
       expect(openMenu).toHaveBeenCalledOnce();
       expect((openEditor.mock.calls[0][0] as CustomEvent).detail).toEqual(feed);
     } finally {
       window.removeEventListener('open-context-menu', openMenu);
       window.removeEventListener('show-edit-feed', openEditor);
+      wrapper.unmount();
     }
   });
 
