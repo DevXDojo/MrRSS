@@ -76,6 +76,9 @@
   "overrides": {
     "js-beautify": {
       "glob": "14.0.6"
+    },
+    "editorconfig": {
+      "minimatch": "11.0.10"
     }
   }
 }

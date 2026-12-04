@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - Update the transitive `glob` development dependency to address [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c).
+- Update `cross-spawn` in the app and website toolchains, and `ws` and `minimatch` in the app's test tooling. [cross-spawn advisories](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) · [Windows argument handling](https://github.com/advisories/GHSA-m6qr-m48x-3xhh) · [ws advisory](https://github.com/advisories/GHSA-37g9-w4hg-h9qr) · [minimatch advisory](https://github.com/advisories/GHSA-c859-jr93-m5j4)
 
 ## [1.4.1] - 2026-11-30
 

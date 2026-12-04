@@ -20,6 +20,7 @@
 ### 安全
 
 - 升级前端开发依赖间接引入的 `glob`，修复 [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c)。
+- 更新应用和网站工具链的 `cross-spawn`，并更新应用测试工具链中的 `ws` 和 `minimatch`。[cross-spawn 公告](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) · [Windows 参数处理](https://github.com/advisories/GHSA-m6qr-m48x-3xhh) · [ws 公告](https://github.com/advisories/GHSA-37g9-w4hg-h9qr) · [minimatch 公告](https://github.com/advisories/GHSA-c859-jr93-m5j4)
 
 ## [1.4.1] - 2026-11-30
 
