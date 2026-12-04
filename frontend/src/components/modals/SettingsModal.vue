@@ -500,6 +500,7 @@ function handleDiscoverAll() {
     :style="{ zIndex: modalZIndex }"
     data-modal-open="true"
     data-settings-modal="true"
+    @click.self="requestClose"
     @keydown="onSettingsKeydown"
   >
     <div

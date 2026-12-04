@@ -16,6 +16,63 @@ const emit = defineEmits<{
 const isFeedListPinned = ref(localStorage.getItem('FeedListPinned') !== 'false');
 const sidebarRoot = ref<HTMLElement | null>(null);
 let drawerOpener: HTMLElement | null = null;
+let hoverOpenTimer: ReturnType<typeof setTimeout> | null = null;
+let hoverCloseTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearHoverTimers() {
+  if (hoverOpenTimer) {
+    clearTimeout(hoverOpenTimer);
+    hoverOpenTimer = null;
+  }
+  if (hoverCloseTimer) {
+    clearTimeout(hoverCloseTimer);
+    hoverCloseTimer = null;
+  }
+}
+
+function handleHoverFeedDrawer() {
+  if (hoverCloseTimer) {
+    clearTimeout(hoverCloseTimer);
+    hoverCloseTimer = null;
+  }
+  if (props.isOpen) return;
+  if (hoverOpenTimer) clearTimeout(hoverOpenTimer);
+  hoverOpenTimer = setTimeout(() => {
+    hoverOpenTimer = null;
+    if (!props.isOpen) {
+      handleFeedListExpand();
+    }
+  }, 80);
+}
+
+function handleLeaveFeedDrawerButton() {
+  if (hoverOpenTimer) {
+    clearTimeout(hoverOpenTimer);
+    hoverOpenTimer = null;
+  }
+}
+
+function handleSidebarMouseEnter() {
+  if (hoverCloseTimer) {
+    clearTimeout(hoverCloseTimer);
+    hoverCloseTimer = null;
+  }
+}
+
+function handleSidebarMouseLeave() {
+  if (hoverOpenTimer) {
+    clearTimeout(hoverOpenTimer);
+    hoverOpenTimer = null;
+  }
+  if (isFeedListPinned.value || !props.isOpen) return;
+  if (hoverCloseTimer) clearTimeout(hoverCloseTimer);
+  hoverCloseTimer = setTimeout(() => {
+    hoverCloseTimer = null;
+    if (isFeedListPinned.value || !props.isOpen) return;
+    if (document.querySelector('.context-menu, [data-modal-open="true"]')) return;
+    handleFeedListCollapse();
+  }, 250);
+}
 watch(() => props.isOpen, async (open) => {
   if (!open || (isFeedListPinned.value && window.innerWidth >= 768)) return;
   drawerOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -71,6 +128,7 @@ onMounted(() => {
   window.addEventListener('blur', collapseFloatingFeedList);
 });
 onUnmounted(() => {
+  clearHoverTimers();
   window.removeEventListener('toggle-feed-list', toggleFeedList);
   document.removeEventListener('pointerdown', collapseFloatingFeedList, true);
   document.removeEventListener('focusin', collapseFloatingFeedList);
@@ -79,13 +137,20 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div ref="sidebarRoot" class="compact-sidebar-wrapper flex h-full relative">
+  <div
+    ref="sidebarRoot"
+    class="compact-sidebar-wrapper flex h-full relative"
+    @mouseenter="handleSidebarMouseEnter"
+    @mouseleave="handleSidebarMouseLeave"
+  >
     <div class="sidebar-toggle-container">
       <ActivityBar
         :is-feed-list-expanded="isOpen"
         @add-feed="emitShowAddFeed"
         @settings="emitShowSettings"
         @toggle-feed-drawer="emit('toggle')"
+        @hover-feed-drawer="handleHoverFeedDrawer"
+        @leave-feed-drawer-button="handleLeaveFeedDrawerButton"
       />
     </div>
 

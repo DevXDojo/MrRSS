@@ -51,7 +51,7 @@ const props = withDefaults(defineProps<Props>(), {
   maxHeight: '90vh',
   zIndex: 50,
   closable: true,
-  closeOnClickOutside: false,
+  closeOnClickOutside: true,
   showFooter: false,
   containerClass: '',
   headerClass: '',
@@ -165,8 +165,7 @@ async function handleClose() {
 
 // Handle click outside
 function handleBackdropClick() {
-  // Only close if explicitly enabled via closeOnClickOutside prop
-  if (props.closeOnClickOutside && !props.loading) {
+  if (props.closeOnClickOutside && props.closable && !props.loading) {
     handleClose();
   }
 }

@@ -33,6 +33,8 @@ const emit = defineEmits<{
   'add-feed': [];
   settings: [];
   'toggle-feed-drawer': [];
+  'hover-feed-drawer': [];
+  'leave-feed-drawer-button': [];
 }>();
 
 interface NavItem {
@@ -186,6 +188,8 @@ function handleNavClick(item: NavItem) {
         "
         :aria-expanded="isFeedListExpanded"
         @click="emit('toggle-feed-drawer')"
+        @mouseenter="emit('hover-feed-drawer')"
+        @mouseleave="emit('leave-feed-drawer-button')"
       >
         <PhSidebar :size="24" :weight="isFeedListExpanded ? 'fill' : 'regular'" />
       </button>
