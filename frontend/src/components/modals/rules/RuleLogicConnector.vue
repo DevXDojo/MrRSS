@@ -40,6 +40,8 @@ const logicOptions: Array<{ value: 'and' | 'or'; labelKey: string }> = [
 @reference "../../../style.css";
 .logic-branch {
   @apply flex items-center gap-2;
+  padding-block: 0.125rem;
+  border-inline-start: 2px solid var(--overlay-line);
 }
 
 .logic-branch::before {
@@ -49,11 +51,13 @@ const logicOptions: Array<{ value: 'and' | 'or'; labelKey: string }> = [
 }
 
 .logic-connector {
-  @apply flex items-center gap-1 py-1;
+  @apply flex items-center gap-0.5 p-0.5;
+  border: 1px solid var(--overlay-line);
+  border-radius: var(--ui-radius-control);
 }
 
 .logic-btn {
-  @apply cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors;
+  @apply cursor-pointer px-2 py-1 text-xs font-semibold transition-colors;
   color: var(--text-secondary);
 }
 

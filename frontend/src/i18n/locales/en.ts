@@ -170,6 +170,7 @@ const en: TranslationMessages = {
       loadingContent: 'Loading content',
       noArticles: 'No articles found.',
       readingProgress: 'Reading progress',
+      outline: 'Contents',
       noContentAvailable: 'No content available',
       renderContent: 'Render Content',
       selectArticle: 'Select an article to start reading',
@@ -427,6 +428,7 @@ const en: TranslationMessages = {
       title: 'Title',
     },
     imageViewer: {
+      thumbnails: 'Thumbnails',
       title: 'Image viewer',
       previousImage: 'Previous image',
       nextImage: 'Next image',
@@ -835,7 +837,8 @@ const en: TranslationMessages = {
       feedLastUpdateStatus: 'Feed Update Status',
       updateSuccess: 'Success',
       updateFailed: 'Failed',
-      logicPrecedence: 'NOT is evaluated first, then AND, then OR.',
+      anyGroup: 'An article matches when any group is satisfied.',
+      allInGroup: 'All of these conditions must match',
     },
     rule: {
       actions: 'Actions',
@@ -1619,8 +1622,8 @@ const en: TranslationMessages = {
       showAdvancedSettings: 'Show Advanced Settings',
       showArticlePreviewImages: 'Show Preview Images',
       showArticlePreviewImagesDesc: 'Display preview images in the article list',
-      showFloatingToc: 'Show Floating TOC',
-      showFloatingTocDesc: 'Show a desktop floating table of contents in article reading view',
+      showFloatingToc: 'Keep the contents visible',
+      showFloatingTocDesc: 'Dock the article contents beside the text when the reading pane is wide enough.',
       showUnreadCounts: 'Show Unread Counts',
       showUnreadCountsDesc:
         'Display unread article counts in the activity bar, categories, and feeds',

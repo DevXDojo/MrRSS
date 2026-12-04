@@ -375,6 +375,7 @@ export const useAppStore = defineStore('app', () => {
     let url = `/api/articles?page=${page.value}&limit=${limit}`;
     url += `&sort_order=${articleSortOrder.value}`;
     url += `&group_by=${articleGroupBy.value}`;
+    if (settingsRef.value.layout_mode === 'card') url += '&include_original_summary=true';
     if (currentFilter.value) url += `&filter=${currentFilter.value}`;
     if (
       showOnlyUnread.value &&

@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Select a range of articles with Shift-click and toggle individual selections with Ctrl-click or Command-click. Use Batch actions to mark the selection as read or unread, add or remove favorites, or manage Read Later. (#1323)
 - Edit an article's source subscription directly from the article list context menu. (#1325)
+- Show excerpts from feed descriptions in the article card layout when available.
+
+### Changed
+
+- Open the article contents from the reading pane and jump to headings, including translated headings. Enable **Keep the contents visible** to dock it beside the text when the pane is wide enough.
+- Refresh the article header, summary controls, related articles, media players, and image viewer. The full-text action shows the source site, and audio articles can display their cover art.
+- Group AND conditions together in article filters and rules so you can see which groups are joined by OR.
+- Improve subscription previews and discovery progress, adapt subscription management to narrow panes, and put reading totals above the trend chart.
 
 ### Fixed
 

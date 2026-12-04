@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref, computed, watch, useId, nextTick, useTemplateRef, type Ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhPlus, PhInfo } from '@phosphor-icons/vue';
-import RuleLogicConnector from './RuleLogicConnector.vue';
+import { PhPlus } from '@phosphor-icons/vue';
+import ConditionGroups from './ConditionGroups.vue';
 import RuleAction from './RuleAction.vue';
 import RuleConditionItem from './RuleConditionItem.vue';
 import { useRuleOptions, type Condition } from '@/composables/rules/useRuleOptions';
@@ -231,11 +231,6 @@ function handleSave(): void {
         role="tabpanel"
         class="space-y-2"
       >
-        <!-- Logic Precedence Tip -->
-        <p v-if="conditions.length > 1" class="flex items-start gap-2 text-xs text-text-secondary">
-          <PhInfo :size="15" class="shrink-0" aria-hidden="true" />
-          {{ t('modal.filter.logicPrecedence') }}
-        </p>
 
         <!-- Empty state -->
         <div v-if="conditions.length === 0" class="py-1 text-text-secondary">
@@ -243,16 +238,12 @@ function handleSave(): void {
         </div>
 
         <!-- Condition list -->
-        <div v-else>
-          <div v-for="(condition, index) in conditions" :key="condition.id">
-            <!-- Logic connector -->
-            <RuleLogicConnector
-              v-if="index > 0"
-              :logic="condition.logic || 'and'"
-              @update="(logic) => (condition.logic = logic)"
-            />
-
-            <!-- Condition card -->
+        <ConditionGroups
+          v-else
+          :conditions="conditions"
+          @update:logic="(index, logic) => (conditions[index].logic = logic)"
+        >
+          <template #default="{ condition, index }">
             <RuleConditionItem
               :condition="condition"
               :index="index"
@@ -269,8 +260,8 @@ function handleSave(): void {
               @update:negate="handleToggleNegate(index)"
               @remove="removeCondition(index)"
             />
-          </div>
-        </div>
+          </template>
+        </ConditionGroups>
 
         <!-- Add condition button -->
         <button type="button" class="overlay-button overlay-ghost" @click="addCondition">

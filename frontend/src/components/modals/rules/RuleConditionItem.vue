@@ -106,7 +106,7 @@ function handleMultiSelectUpdate(values: (string | number)[]): void {
 </script>
 
 <template>
-  <div class="condition-row" :data-condition-index="index">
+  <div class="condition-row" :data-condition-index="index" :class="{ 'condition-incomplete': incomplete }">
     <div class="condition-fields">
       <!-- Field selector -->
       <div class="condition-field">
@@ -259,16 +259,25 @@ function handleMultiSelectUpdate(values: (string | number)[]): void {
 <style scoped>
 @reference "../../../style.css";
 .condition-fields {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto;
   align-items: end;
-  gap: 0.5rem;
+  gap: 0.625rem;
+}
+
+.condition-fields:has(.condition-operator) {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.875fr) minmax(0, 1.4fr) auto;
 }
 
 .condition-row {
   container-type: inline-size;
   border-inline-start: 2px solid var(--overlay-line);
-  padding: 0.375rem 0 0.5rem 0.75rem;
+  padding: 0.75rem;
+  background: var(--overlay-inset);
+}
+
+.condition-incomplete {
+  border-inline-start-color: var(--overlay-danger);
 }
 
 .condition-label {
@@ -278,18 +287,9 @@ function handleMultiSelectUpdate(values: (string | number)[]): void {
   font-size: 0.75rem;
 }
 
-.condition-field {
-  flex: 1 1 9rem;
-  min-width: 0;
-}
-
-.condition-operator {
-  flex: 0 1 7rem;
-  min-width: 0;
-}
-
+.condition-field,
+.condition-operator,
 .condition-value {
-  flex: 2 1 10rem;
   min-width: 0;
 }
 
@@ -316,34 +316,37 @@ function handleMultiSelectUpdate(values: (string | number)[]): void {
 }
 
 .input-field {
-  @apply rounded-md px-2 py-1.5 text-text-primary;
+  @apply px-2 py-1.5 text-text-primary;
+  border-radius: var(--ui-radius-control);
   min-height: var(--ui-control-height);
   border: 1px solid var(--overlay-line);
-  background-color: var(--overlay-inset);
+  background-color: var(--overlay-paper);
 }
 
 .input-field[aria-invalid='true'] {
   border-color: var(--overlay-danger);
 }
 
-@container (max-width: 31rem) {
+@container (max-width: 32rem) {
+  .condition-fields,
+  .condition-fields:has(.condition-operator) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
   .condition-value {
-    flex-basis: 55%;
+    grid-column: 1 / -1;
+  }
+
+  .condition-controls {
+    grid-column: 1 / -1;
   }
 }
 
 @container (max-width: 18rem) {
-  .condition-field {
-    flex-basis: 53%;
-  }
-  .condition-operator {
-    flex: 1 1 5rem;
-  }
-}
-
-@container (max-width: 14rem) {
-  .condition-value {
-    flex-basis: 100%;
+  .condition-fields,
+  .condition-fields:has(.condition-operator) {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onBeforeUnmount, computed, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhSpinnerGap, PhArticleNyTimes, PhArrowUp } from '@phosphor-icons/vue';
+import { PhSpinnerGap, PhArrowUp, PhArrowElbowDownRight } from '@phosphor-icons/vue';
 import type { Article } from '@/types/models';
 import ArticleTitle from './parts/ArticleTitle.vue';
 import ArticleSummary from './parts/ArticleSummary.vue';
@@ -26,6 +26,7 @@ import { useSettings } from '@/composables/core/useSettings';
 import { useAppStore } from '@/stores/app';
 import { openInBrowser } from '@/utils/browser';
 import { withLazyImages } from '@/utils/lazyImages';
+import { getProxiedMediaUrl } from '@/utils/mediaProxy';
 import { wrapOrphanedTextNodes } from '@/utils/translationParagraphs';
 import { useArticleSelectionMenu } from '@/composables/article/useArticleSelectionMenu';
 import { useFullArticle } from '@/composables/article/useFullArticle';
@@ -188,6 +189,31 @@ const showFullTextButton = computed(() => {
     props.showContent &&
     !fullArticleContent.value // Don't show if we already have full content
   );
+});
+
+const fullTextHost = computed(() => {
+  if (!props.article.url) return '';
+  try {
+    const url = new URL(props.article.url);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.hostname : '';
+  } catch {
+    return '';
+  }
+});
+
+const audioCoverUrl = computed(() => {
+  const { audio_url, image_url, url } = props.article;
+  if (!audio_url || !image_url) return '';
+  try {
+    const source = url ? new URL(url) : undefined;
+    const cover = new URL(image_url, source);
+    if (!['http:', 'https:'].includes(cover.protocol) || cover.username || cover.password) return '';
+    return appSettings.value.media_cache_enabled
+      ? getProxiedMediaUrl(cover.href, source && !source.username && !source.password ? source.href : undefined)
+      : cover.href;
+  } catch {
+    return '';
+  }
 });
 
 // Computed for the content to display (full article if available, otherwise RSS content)
@@ -1385,157 +1411,194 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="relative flex-1 overflow-hidden bg-bg-primary">
-    <div
-      class="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 bg-border/40"
-      role="progressbar"
-      :aria-label="t('article.content.readingProgress')"
-      aria-valuemin="0"
-      aria-valuemax="100"
-      :aria-valuenow="Math.round(readingProgress)"
-    >
-      <div
-        class="h-full bg-accent transition-[width] duration-100 ease-out"
-        :style="{ width: `${readingProgress}%` }"
-      ></div>
-    </div>
-    <div
-      ref="articleScrollContainer"
-      data-article-content
-      class="h-full overflow-y-scroll p-3 sm:p-6 scroll-smooth"
-      @click="handleContainerClick"
-      @contextmenu="onTextContextMenu"
-      @scroll="handleArticleScroll"
-      @touchstart.passive="swipe.touchstart"
-      @touchmove="swipe.touchmove"
-      @touchend="swipe.touchend"
-      @touchcancel="swipe.touchcancel"
-      @wheel="swipe.wheel"
-    >
-      <div
-        class="max-w-3xl mx-auto bg-bg-primary [container-type:inline-size]"
-        :class="{
-          'hide-translations': !showTranslations,
-          'translation-only-mode': translationOnlyMode,
-        }"
-      >
-        <ArticleTitle
-          :article="article"
-          :translated-title="showTranslations && titleTranslationEnabled ? translatedTitle : ''"
-          :is-translating-title="showTranslations && isTranslatingTitle"
-          :translation-enabled="translationEnabled"
-          :translation-only-mode="translationOnlyMode"
-          :translate-title-enabled="titleTranslationEnabled"
-          :manual-translation="manualTranslation"
-          :translation-skipped="translationSkipped"
-          :is-translating-content="isTranslatingContent"
-          @translate-title="translateTitle(article, { force: true })"
-          @force-translate="forceTranslateContent"
-        />
-
-        <TranslationQueueStatus
-          v-if="
-            translationEnabled &&
-            (isTranslatingTitle || isTranslatingContent || isTranslatingSummary)
-          "
-          class="mb-4"
-        />
-
-        <p v-if="translationEnabled && manualTranslation" class="text-xs text-text-secondary mb-4">
-          {{ t('article.translation.manualHint') }}
-        </p>
-
-        <!-- Audio Player (if article has audio) -->
-        <AudioPlayer
-          v-if="article.audio_url"
-          :audio-url="article.audio_url"
-          :article-title="article.title"
-        />
-
-        <!-- Video Player (if article has video) -->
-        <VideoPlayer
-          v-if="article.video_url"
-          :key="article.id"
-          :video-url="article.video_url"
-          :article-title="article.title"
-        />
-
-        <ArticleSummary
-          v-if="summaryEnabled"
-          :summary-result="summaryResult"
-          :is-loading-summary="isLoadingSummary"
-          :translated-summary="translatedSummary"
-          :is-translating-summary="isTranslatingSummary"
-          :translation-enabled="translationEnabled && showTranslations"
-          :translation-only-mode="translationOnlyMode"
-          :summary-provider="summaryProvider"
-          :summary-trigger-mode="summaryTriggerMode"
-          :is-loading-content="props.isLoadingContent"
-          @generate-summary="generateSummary(props.article, true)"
-        />
-
-        <ArticleBody
-          :article-content="displayContent"
-          :is-translating-content="isTranslatingContent"
-          :has-media-content="!!(article.audio_url || article.video_url)"
-          :is-loading-content="isLoadingContent"
-          @retry-load="handleRetryLoad"
-        />
-
-        <!-- Full-text fetch button -->
-        <div v-if="showFullTextButton" class="flex justify-center mt-4 mb-4">
-          <button
-            :disabled="isFetchingFullArticle"
-            class="btn-secondary-compact flex items-center gap-2"
-            @click="() => fetchFullArticle()"
-          >
-            <PhSpinnerGap v-if="isFetchingFullArticle" :size="14" class="animate-spin" />
-            <PhArticleNyTimes v-else :size="14" />
-            <span>{{
-              isFetchingFullArticle
-                ? t('article.action.fetchingFullArticle')
-                : t('article.action.fetchFullArticle')
-            }}</span>
-          </button>
+  <div class="article-reader relative min-h-0 flex-1 overflow-hidden bg-bg-primary">
+    <div class="reader-stage">
+      <FloatingToc
+        :auto-dock="showFloatingToc"
+        :article-id="article.id"
+        :scroll-container="articleScrollContainer"
+        :show-translations="showTranslations"
+        :translation-only="translationOnlyMode"
+      />
+      <div class="reader-column">
+        <div
+          class="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 bg-border/40"
+          role="progressbar"
+          :aria-label="t('article.content.readingProgress')"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          :aria-valuenow="Math.round(readingProgress)"
+        >
+          <div
+            class="h-full bg-accent transition-[width] duration-100 ease-out"
+            :style="{ width: `${readingProgress}%` }"
+          ></div>
         </div>
-        <RelatedArticles
-          v-if="!isLoadingContent"
-          :key="article.id"
-          :article-id="article.id"
-          :title-translation="relatedTitleTranslation"
-          @open="emit('related', $event)"
-        />
+        <div
+          ref="articleScrollContainer"
+          data-article-content
+          class="h-full overflow-y-auto p-3 sm:p-6 scroll-smooth motion-reduce:scroll-auto"
+          @click="handleContainerClick"
+          @contextmenu="onTextContextMenu"
+          @scroll="handleArticleScroll"
+          @touchstart.passive="swipe.touchstart"
+          @touchmove="swipe.touchmove"
+          @touchend="swipe.touchend"
+          @touchcancel="swipe.touchcancel"
+          @wheel="swipe.wheel"
+        >
+          <article
+            class="max-w-3xl mx-auto [container-type:inline-size]"
+            :class="{
+              'hide-translations': !showTranslations,
+              'translation-only-mode': translationOnlyMode,
+            }"
+          >
+            <ArticleTitle
+              :article="article"
+              :translated-title="showTranslations && titleTranslationEnabled ? translatedTitle : ''"
+              :is-translating-title="showTranslations && isTranslatingTitle"
+              :translation-enabled="translationEnabled"
+              :translation-only-mode="translationOnlyMode"
+              :translate-title-enabled="titleTranslationEnabled"
+              :manual-translation="manualTranslation"
+              :translation-skipped="translationSkipped"
+              :is-translating-content="isTranslatingContent"
+              @translate-title="translateTitle(article, { force: true })"
+              @force-translate="forceTranslateContent"
+            />
+
+            <TranslationQueueStatus
+              v-if="
+                translationEnabled &&
+                (isTranslatingTitle || isTranslatingContent || isTranslatingSummary)
+              "
+              class="mb-4"
+            />
+
+            <p v-if="translationEnabled && manualTranslation" class="text-xs text-text-secondary mb-4">
+              {{ t('article.translation.manualHint') }}
+            </p>
+
+            <div v-if="article.audio_url || article.video_url" class="mb-4 space-y-3">
+              <AudioPlayer
+                v-if="article.audio_url"
+                :audio-url="article.audio_url"
+                :article-title="article.title"
+                :cover-url="audioCoverUrl"
+                :source-title="article.feed_title || store.feedMap.get(article.feed_id)?.title"
+              />
+              <VideoPlayer
+                v-if="article.video_url"
+                :key="article.id"
+                :video-url="article.video_url"
+                :article-title="article.title"
+              />
+            </div>
+
+            <ArticleSummary
+              v-if="summaryEnabled"
+              :summary-result="summaryResult"
+              :is-loading-summary="isLoadingSummary"
+              :translated-summary="translatedSummary"
+              :is-translating-summary="isTranslatingSummary"
+              :translation-enabled="translationEnabled && showTranslations"
+              :translation-only-mode="translationOnlyMode"
+              :summary-provider="summaryProvider"
+              :summary-trigger-mode="summaryTriggerMode"
+              :is-loading-content="props.isLoadingContent"
+              @generate-summary="generateSummary(props.article, true)"
+            />
+
+            <ArticleBody
+              :article-content="displayContent"
+              :is-translating-content="isTranslatingContent"
+              :has-media-content="!!(article.audio_url || article.video_url)"
+              :is-loading-content="isLoadingContent"
+              @retry-load="handleRetryLoad"
+            />
+
+            <footer
+              v-if="showFullTextButton || !isLoadingContent"
+              class="article-ending"
+              @keydown.enter.stop
+              @keydown.space.stop
+            >
+              <div
+                v-if="showFullTextButton"
+                class="full-text-action mt-5 flex items-center gap-2"
+              >
+                <span
+                  class="grid size-7 shrink-0 place-items-center rounded-es-md border-s border-b border-border text-accent"
+                  aria-hidden="true"
+                >
+                  <PhArrowElbowDownRight :size="14" />
+                </span>
+                <div class="flex min-w-0 items-baseline gap-2">
+                  <button
+                    type="button"
+                    :disabled="isFetchingFullArticle"
+                    :aria-busy="isFetchingFullArticle"
+                    class="inline-flex min-h-8 min-w-0 shrink-0 items-center gap-1 rounded-sm text-sm font-medium text-accent enabled:hover:underline disabled:cursor-wait disabled:text-text-secondary"
+                    @click="fetchFullArticle()"
+                  >
+                    {{
+                      isFetchingFullArticle
+                        ? t('article.action.fetchingFullArticle')
+                        : t('article.action.fetchFullArticle')
+                    }}
+                    <PhSpinnerGap
+                      v-if="isFetchingFullArticle"
+                      :size="14"
+                      class="shrink-0 motion-safe:animate-spin"
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <bdi
+                    v-if="fullTextHost"
+                    class="truncate text-xs text-text-secondary"
+                    :title="fullTextHost"
+                  >
+                    {{ fullTextHost }}
+                  </bdi>
+                </div>
+                <span class="hidden h-px min-w-5 flex-1 bg-border @sm:block" aria-hidden="true"></span>
+              </div>
+              <RelatedArticles
+                v-if="!isLoadingContent"
+                :key="article.id"
+                :article-id="article.id"
+                :title-translation="relatedTitleTranslation"
+                @open="emit('related', $event)"
+              />
+            </footer>
+          </article>
+        </div>
+
+        <Transition
+          enter-active-class="transition duration-200 ease-out"
+          enter-from-class="translate-y-2 opacity-0"
+          enter-to-class="translate-y-0 opacity-100"
+          leave-active-class="transition duration-150 ease-in"
+          leave-from-class="translate-y-0 opacity-100"
+          leave-to-class="translate-y-2 opacity-0"
+        >
+          <button
+            v-if="showBackToTop"
+            class="absolute bottom-6 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-bg-secondary/95 text-text-secondary shadow-lg backdrop-blur-sm transition-colors hover:bg-bg-tertiary hover:text-text-primary"
+            :class="showChatButton && !isChatPanelOpen ? 'right-24' : 'right-6'"
+            :title="t('article.action.backToTop')"
+            :aria-label="t('article.action.backToTop')"
+            @click="scrollToArticleTop"
+          >
+            <PhArrowUp :size="20" />
+          </button>
+        </Transition>
+
+        <!-- Chat Button (shown when content is loaded and chat is enabled) -->
+        <ArticleChatButton v-if="showChatButton && !isChatPanelOpen" @click="isChatPanelOpen = true" />
       </div>
     </div>
-
-    <FloatingToc
-      :enabled="showFloatingToc"
-      :article-id="article.id"
-      :scroll-container="articleScrollContainer"
-    />
-
-    <Transition
-      enter-active-class="transition duration-200 ease-out"
-      enter-from-class="translate-y-2 opacity-0"
-      enter-to-class="translate-y-0 opacity-100"
-      leave-active-class="transition duration-150 ease-in"
-      leave-from-class="translate-y-0 opacity-100"
-      leave-to-class="translate-y-2 opacity-0"
-    >
-      <button
-        v-if="showBackToTop"
-        class="absolute bottom-6 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-bg-secondary/95 text-text-secondary shadow-lg backdrop-blur-sm transition-colors hover:bg-bg-tertiary hover:text-text-primary"
-        :class="showChatButton && !isChatPanelOpen ? 'right-24' : 'right-6'"
-        :title="t('article.action.backToTop')"
-        :aria-label="t('article.action.backToTop')"
-        @click="scrollToArticleTop"
-      >
-        <PhArrowUp :size="20" />
-      </button>
-    </Transition>
-
-    <!-- Chat Button (shown when content is loaded and chat is enabled) -->
-    <ArticleChatButton v-if="showChatButton && !isChatPanelOpen" @click="isChatPanelOpen = true" />
 
     <!-- Chat Panel -->
     <ArticleChatPanel
@@ -1554,20 +1617,34 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-@reference "../../style.css";
-.btn-secondary {
-  @apply bg-bg-tertiary border border-border text-text-primary px-3 sm:px-4 py-1.5 sm:py-2 rounded-md cursor-pointer flex items-center gap-1.5 sm:gap-2 font-medium hover:bg-bg-secondary transition-colors;
+.article-reader {
+  container: reader / inline-size;
 }
 
-.btn-secondary-compact {
-  @apply border border-border px-3 py-1.5 rounded-md cursor-pointer flex items-center gap-2 text-sm font-normal transition-all duration-200;
-  background-color: var(--bg-tertiary);
-  color: var(--text-secondary);
-  opacity: 0.6;
+.reader-stage {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  height: 100%;
 }
 
-.btn-secondary-compact:hover {
-  opacity: 1;
-  color: var(--text-primary);
+.reader-column {
+  grid-area: 2 / 1;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.article-ending:has(> .full-text-action, > section) {
+  padding-block-end: 3.25rem;
+}
+
+@container reader (min-width: 46rem) {
+  .reader-stage:has(> .article-outline.auto-dock) {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto;
+  }
+
+  .reader-stage:has(> .article-outline.auto-dock) .reader-column {
+    grid-area: 1 / 1;
+  }
 }
 </style>

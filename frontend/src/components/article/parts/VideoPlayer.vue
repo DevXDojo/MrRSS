@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
-import { PhYoutubeLogo, PhPlayCircle } from '@phosphor-icons/vue';
+import { PhYoutubeLogo, PhArrowUpRight, PhPlay, PhPlayCircle } from '@phosphor-icons/vue';
 import { useI18n } from 'vue-i18n';
 import { isYouTubeUrl } from '@/utils/youtube';
 import { getBilibiliEmbedUrl, isBilibiliUrl } from '@/utils/bilibili';
@@ -31,7 +31,7 @@ watch(videoSource, () => {
 const videoPlatform = computed(() => {
   if (isYouTube.value) return 'YouTube';
   if (isBilibili.value) return 'Bilibili';
-  return t('article.videoPlayer.genericPlatform');
+  return '';
 });
 
 // Get video platform icon color
@@ -73,35 +73,18 @@ function openInNewTab() {
 </script>
 
 <template>
-  <div class="bg-bg-secondary border border-border rounded-lg overflow-hidden mb-4 sm:mb-6">
-    <!-- Header -->
-    <div class="flex items-center justify-between p-3 border-b border-border">
-      <div class="flex items-center gap-2">
-        <PhYoutubeLogo v-if="isYouTube" :size="20" :class="iconColor + ' flex-shrink-0'" />
-        <PhPlayCircle v-else-if="isBilibili" :size="20" :class="iconColor + ' flex-shrink-0'" />
-        <span class="text-sm font-medium text-text-primary">{{
-          t('article.videoPlayer.videoPlayer', { platform: videoPlatform })
-        }}</span>
-      </div>
-      <button
-        class="text-xs text-accent hover:underline"
-        :title="t('article.videoPlayer.openInPlatform', { platform: videoPlatform })"
-        @click="openInNewTab"
-      >
-        {{ t('article.videoPlayer.openInPlatform', { platform: videoPlatform }) }}
-      </button>
-    </div>
-
-    <!-- Video Player -->
-    <div class="relative w-full" style="padding-bottom: 56.25%">
-      <!-- 16:9 Aspect Ratio -->
+  <div class="overflow-hidden rounded-lg border border-border bg-bg-secondary" @keydown.enter.stop @keydown.space.stop>
+    <div class="relative aspect-video w-full bg-bg-tertiary">
       <button
         v-if="videoSource && isBilibili && !videoRequested"
         type="button"
-        class="absolute inset-0 flex w-full cursor-pointer items-center justify-center gap-2 bg-bg-tertiary text-sm text-accent"
+        class="group absolute inset-0 flex w-full cursor-pointer flex-col items-center justify-center gap-2.5 text-sm font-medium text-text-primary focus-visible:-outline-offset-4"
         @click="videoRequested = true"
       >
-        <PhPlayCircle :size="24" /> {{ t('article.videoPlayer.loadVideo') }}
+        <span class="grid size-11 place-items-center rounded-full border border-border bg-bg-primary text-accent transition-colors group-hover:border-accent">
+          <PhPlay :size="19" weight="fill" class="ms-0.5" aria-hidden="true" />
+        </span>
+        {{ t('article.videoPlayer.loadVideo') }}
       </button>
       <iframe
         v-else-if="videoSource && (isYouTube || isBilibili)"
@@ -126,7 +109,7 @@ function openInNewTab() {
         :key="videoSource"
         :src="videoSource"
         :aria-label="articleTitle"
-        class="absolute inset-0 w-full h-full"
+        class="absolute inset-0 h-full w-full bg-black"
         controls
         playsinline
         preload="metadata"
@@ -143,6 +126,30 @@ function openInNewTab() {
           class="animate-spin rounded-full h-12 w-12 border-4 border-accent border-t-transparent"
         ></div>
       </div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border px-3 py-1.5 @lg:px-4">
+      <div class="flex items-center gap-2 text-sm font-medium text-text-primary">
+        <PhYoutubeLogo v-if="isYouTube" :size="17" class="shrink-0" :class="iconColor" aria-hidden="true" />
+        <PhPlayCircle v-else :size="17" class="shrink-0" :class="iconColor" aria-hidden="true" />
+        {{
+          videoPlatform
+            ? t('article.videoPlayer.videoPlayer', { platform: videoPlatform })
+            : t('article.videoPlayer.genericPlatform')
+        }}
+      </div>
+      <button
+        type="button"
+        class="inline-flex min-h-7 items-center gap-1.5 rounded-sm text-xs text-accent hover:underline"
+        @click="openInNewTab"
+      >
+        {{
+          videoPlatform
+            ? t('article.videoPlayer.openInPlatform', { platform: videoPlatform })
+            : t('article.action.openInBrowser')
+        }}
+        <PhArrowUpRight :size="14" class="shrink-0" aria-hidden="true" />
+      </button>
     </div>
   </div>
 </template>

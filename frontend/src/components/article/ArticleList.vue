@@ -925,6 +925,9 @@ function onLayoutModeChanged(): void {
     .then((res) => res.json())
     .then((data) => {
       settings.value = parseSettingsData(data);
+      if (isCardMode.value && !isAISearchActive.value && !activeFilters.value.length) {
+        void store.fetchArticles(false, 'navigation');
+      }
     })
     .catch((err) => console.error('Error refreshing settings after layout mode change:', err));
 }
@@ -1411,8 +1414,8 @@ async function reloadArticleOrder(): Promise<void> {
       { 'card-mode': isCardMode, 'table-mode': isTableMode },
     ]"
   >
-    <div class="p-2 sm:p-4 border-b border-border bg-bg-primary">
-      <div class="flex items-center justify-between">
+    <div class="border-b border-border bg-bg-primary px-2 sm:px-4">
+      <div class="flex min-h-10 items-center justify-between gap-2 py-1.5 sm:py-2">
         <h3
           class="m-0 text-base sm:text-lg font-semibold truncate flex-1"
           :title="articleListTitle"
@@ -1621,7 +1624,7 @@ async function reloadArticleOrder(): Promise<void> {
       </div>
       <div
         v-if="selectionMode"
-        class="overlay-divider mt-2 flex flex-wrap items-center gap-x-2 border-t pt-2"
+        class="overlay-divider flex flex-wrap items-center gap-x-2 border-t py-2"
         @keydown.enter.stop
         @keydown.space.stop
       >
@@ -1806,9 +1809,10 @@ async function reloadArticleOrder(): Promise<void> {
             >
               {{ groupLabel(article) }}
             </h4>
-            <div class="min-w-0 overflow-hidden rounded-lg">
+            <div class="article-card-tile flex min-w-0 flex-col">
               <ArticleCardItem
                 :article="article"
+                :show-excerpt="!isAISearchActive"
                 :is-active="
                   cardModalArticle?.id === article.id || recentlyClosedCardId === article.id
                 "
@@ -2031,29 +2035,13 @@ async function reloadArticleOrder(): Promise<void> {
   }
 }
 
-/* Card grid layout - narrower cards */
 .card-grid-container {
-  @apply grid gap-3 p-3;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  @apply grid items-start gap-3 p-3;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
 }
 
-/* Responsive adjustments for card grid */
-@media (min-width: 640px) {
-  .card-grid-container {
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  }
-}
-
-@media (min-width: 1024px) {
-  .card-grid-container {
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  }
-}
-
-@media (min-width: 1400px) {
-  .card-grid-container {
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  }
+.article-card-tile {
+  container: article-tile / inline-size;
 }
 
 .filter-active {
