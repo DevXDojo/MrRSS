@@ -534,11 +534,16 @@ async function translateEntireArticle() {
 
 const { fullArticleContent, isFetchingFullArticle, fetchFullArticle } = useFullArticle({
   article: () => props.article,
+  rssContent: () => props.articleContent,
   enabled: () => appSettings.value.full_text_fetch_enabled,
   automatic: () => shouldAutoExpandContent.value,
   loading: () => props.isLoadingContent,
   onSuccess: () => window.showToast(t('article.action.fullArticleFetched'), 'success'),
   onError: () => window.showToast(t('common.errors.fetchingFullArticle'), 'error'),
+  onAutomaticFallback: () => {
+    if (shouldWaitForFullContentBeforeSummary.value && props.articleContent)
+      void generateSummary(props.article);
+  },
   onContent: async (content) => {
     const article = props.article;
     if (shouldWaitForFullContentBeforeSummary.value) void generateSummary(article);
@@ -617,7 +622,7 @@ const shouldWaitForFullContentBeforeSummary = computed(() => {
   if (!shouldAutoGen) return false;
 
   // If summary is auto-generated and auto-expand content is enabled, wait for full content
-  return shouldAutoExpandContent.value;
+  return appSettings.value.full_text_fetch_enabled && shouldAutoExpandContent.value;
 });
 
 // Translate title
