@@ -4,6 +4,7 @@ import { PhSpinnerGap, PhTranslate, PhArrowsClockwise, PhRss } from '@phosphor-i
 import FeedIcon from '@/components/common/FeedIcon.vue';
 import type { Article } from '@/types/models';
 import { useArticleDateFormat } from '@/composables/article/useArticleDateFormat';
+import { openInBrowser } from '@/utils/browser';
 import { useI18n } from 'vue-i18n';
 import { useAppStore } from '@/stores/app';
 
@@ -60,6 +61,12 @@ const translationStatusText = computed(() => {
 function selectArticleFeed() {
   store.selectFeedInArticleList(props.article.feed_id, props.article.id);
 }
+
+function openTitleInBrowser() {
+  if (!props.article?.url) return;
+  if (typeof window !== 'undefined' && window.getSelection()?.toString().trim()) return;
+  void openInBrowser(props.article.url);
+}
 </script>
 
 <template>
@@ -69,6 +76,9 @@ function selectArticleFeed() {
     <h1
       v-if="!translationOnlyMode || !showBilingualTitle"
       class="text-xl sm:text-3xl font-bold leading-tight text-text-primary select-text"
+      :class="article.url ? 'cursor-pointer hover:text-accent transition-colors' : ''"
+      :title="article.url ? t('article.action.openInBrowser') : undefined"
+      @click="openTitleInBrowser"
     >
       {{ article.title }}
     </h1>
@@ -87,11 +97,14 @@ function selectArticleFeed() {
       :is="translationOnlyMode ? 'h1' : 'h2'"
       v-if="showBilingualTitle"
       class="leading-tight select-text"
-      :class="
+      :class="[
         translationOnlyMode
           ? 'text-xl sm:text-3xl font-bold text-text-primary'
-          : 'text-base sm:text-xl font-medium mt-2 text-text-secondary'
-      "
+          : 'text-base sm:text-xl font-medium mt-2 text-text-secondary',
+        article.url ? 'cursor-pointer hover:text-accent transition-colors' : '',
+      ]"
+      :title="article.url ? t('article.action.openInBrowser') : undefined"
+      @click="openTitleInBrowser"
     >
       {{ translatedTitle }}
     </component>
