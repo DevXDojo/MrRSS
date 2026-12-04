@@ -9,8 +9,6 @@
   "ai_custom_headers": "",
   "ai_endpoint": "https://api.openai.com/v1/chat/completions",
   "ai_model": "gpt-4o-mini",
-  "ai_search_enabled": false,
-  "ai_search_profile_id": "",
   "ai_summary_profile_id": "",
   "ai_summary_prompt": "You are a summarizer. Generate a concise summary of the given text. Output ONLY the summary, nothing else.",
   "ai_translation_profile_id": "",

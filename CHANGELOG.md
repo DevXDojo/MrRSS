@@ -21,12 +21,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Refresh the article header, summary controls, related articles, media players, and image viewer. The full-text action shows the source site, and audio articles can display their cover art.
 - Group AND conditions together in article filters and rules so you can see which groups are joined by OR.
 - Improve subscription previews and discovery progress, adapt subscription management to narrow panes, and put reading totals above the trend chart.
+- Search saved articles as you type, entirely on your device. Locally ranked matches appear first, followed by additional literal text matches with duplicates removed.
 
 ### Fixed
 
 - Show Microsoft Edge translation help alongside the translation provider setting. (#1319)
 - Reuse a previously downloaded macOS installer after checking it against the official release checksum. Expired installers are cleaned up the next time an update is downloaded. (#1320)
 - Keep the feed's article when automatic full-text fetching returns a shorter page or loses embedded media or tables. (#1321)
+
+### Removed
+
+- Remove AI-assisted article search and its settings. API clients can search saved articles with `GET /api/articles/search?q=…` in place of `POST /api/ai/search`.
 
 ### Security
 

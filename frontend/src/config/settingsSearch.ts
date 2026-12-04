@@ -811,19 +811,6 @@ export const settingsSearchCatalog: Record<TabName, readonly SettingsSearchEntry
   ai: [
     { label: 'setting.ai.aiFeatures', groupOnly: true },
     {
-      label: 'setting.ai.aiSearchEnabled',
-      parent: 'setting.ai.aiFeatures',
-      description: 'setting.ai.aiSearchEnabledDesc',
-      setting: 'ai_search_enabled',
-    },
-    {
-      id: 'aiSearchProfile',
-      label: 'setting.ai.selectProfile',
-      parent: 'setting.ai.aiSearchEnabled',
-      description: 'setting.ai.selectProfileForSearch',
-      setting: 'ai_search_profile_id',
-    },
-    {
       label: 'setting.ai.aiChatEnabled',
       parent: 'setting.ai.aiFeatures',
       description: 'setting.ai.aiChatEnabledDesc',

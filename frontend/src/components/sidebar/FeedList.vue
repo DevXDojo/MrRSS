@@ -24,6 +24,7 @@ import {
   PhFloppyDisk,
   PhSortAscending,
   PhCaretDown,
+  PhMagnifyingGlass,
 } from '@phosphor-icons/vue';
 import type { Feed } from '@/types/models';
 import type { FilterCondition, SavedFilter } from '@/types/filter';
@@ -749,18 +750,21 @@ function handleFilterDragEnd() {
                   type="text"
                   :aria-label="t('common.search.searchFeeds')"
                   :placeholder="t('common.search.searchFeeds')"
-                  class="list-search-input"
+                  class="list-search-input list-search-input--with-icon"
                 />
                 <button
                   v-if="searchQuery"
                   type="button"
                   :aria-label="t('common.clear')"
                   :title="t('common.clear')"
-                  class="list-search-clear"
+                  class="list-search-clear list-search-clear--with-icon"
                   @click="searchQuery = ''"
                 >
                   <PhX :size="12" />
                 </button>
+                <span class="list-search-icon" aria-hidden="true">
+                  <PhMagnifyingGlass :size="16" />
+                </span>
               </div>
               <!-- Edit Toggle Button -->
               <button

@@ -10,7 +10,6 @@ const knownCodes = new Set([
   'report_no_content',
   'configuration_invalid',
   'saved_key_endpoint_changed',
-  'search_disabled',
   'usage_limit_reached',
   'rate_limited',
   'authentication_failed',

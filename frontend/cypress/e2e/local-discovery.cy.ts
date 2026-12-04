@@ -14,6 +14,7 @@ describe('Local article discovery', () => {
     title: 'Diagnosing main-thread bottlenecks',
     published_at: '2026-01-04T00:00:00Z',
     is_read: true,
+    excerpt: 'A result excerpt returned by the search API',
   };
   const newer = {
     ...article,
@@ -33,7 +34,6 @@ describe('Local article discovery', () => {
       body: {
         language: 'en-US',
         default_view_mode: 'rendered',
-        ai_search_enabled: 'false',
         translation_enabled: 'false',
       },
     });
@@ -58,9 +58,14 @@ describe('Local article discovery', () => {
     cy.intercept('POST', '/api/ai/search', () => {
       throw new Error('Local search must not send a query to a configured provider');
     });
-    cy.get('[data-search-input]').type('浏览器卡顿{enter}');
+    cy.get('[data-search-input]').parent().within(() => {
+      cy.get('span[aria-hidden="true"] svg').should('be.visible');
+      cy.get('button').should('not.exist');
+    });
+    cy.get('[data-search-input]').type('浏览器卡顿');
     cy.wait('@localSearch').its('request.query.q').should('eq', '浏览器卡顿');
     cy.contains('[role="status"]', 'Local search results').should('be.visible');
+    cy.contains('.article-list-scroll', article.excerpt).should('not.exist');
     cy.get('.article-list-scroll [data-article-id]')
       .first()
       .should('have.attr', 'data-article-id', String(article.id))
@@ -72,6 +77,17 @@ describe('Local article discovery', () => {
       .should('have.attr', 'src', feed.image_url);
     cy.contains('button', related.title).click();
     cy.contains('h1', related.title).should('be.visible');
+  });
+
+  it('clears local results when the query is erased', () => {
+    cy.intercept('GET', /\/api\/articles\/search\?/, { body: [] }).as('localSearch');
+    cy.get('[data-search-input]').type('no matches');
+    cy.wait('@localSearch');
+    cy.contains('.article-list-scroll', 'No articles found matching your search').should('be.visible');
+    cy.get('[data-search-input]').clear();
+    cy.contains('[role="status"]', 'Local search results').should('not.exist');
+    cy.contains('.article-list-scroll', 'No articles found matching your search').should('not.exist');
+    cy.get('@localSearch.all').should('have.length', 1);
   });
 
   it('shows the existing category as a suggestion and submits it only after acceptance', () => {

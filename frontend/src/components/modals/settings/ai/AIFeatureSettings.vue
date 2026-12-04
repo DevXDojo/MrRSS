@@ -1,12 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import {
-  PhRobot,
-  PhChatCircleText,
-  PhBroom,
-  PhMagnifyingGlass,
-} from '@phosphor-icons/vue';
+import { PhRobot, PhChatCircleText, PhBroom } from '@phosphor-icons/vue';
 import {
   SettingGroup,
   SettingWithToggle,
@@ -86,28 +81,6 @@ async function clearAllChatSessions() {
 
 <template>
   <SettingGroup data-setting-id="setting.ai.aiFeatures" :icon="PhRobot" :title="t('setting.ai.aiFeatures')">
-    <!-- AI Search -->
-    <SettingWithToggle
-      data-setting-id="setting.ai.aiSearchEnabled"
-      :icon="PhMagnifyingGlass"
-      :title="t('setting.ai.aiSearchEnabled')"
-      :description="t('setting.ai.aiSearchEnabledDesc')"
-      :model-value="props.settings.ai_search_enabled"
-      @update:model-value="updateSetting('ai_search_enabled', $event)"
-    />
-
-    <NestedSettingsContainer v-if="props.settings.ai_search_enabled">
-      <SubSettingItem
-        data-setting-id="aiSearchProfile"
-        :title="t('setting.ai.selectProfile')"
-      >
-        <AIProfileSelector
-          :model-value="props.settings.ai_search_profile_id"
-          @update:model-value="updateSetting('ai_search_profile_id', $event)"
-        />
-      </SubSettingItem>
-    </NestedSettingsContainer>
-
     <!-- AI Chat -->
     <SettingWithToggle
       data-setting-id="setting.ai.aiChatEnabled"

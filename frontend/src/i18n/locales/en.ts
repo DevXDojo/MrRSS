@@ -7,6 +7,7 @@ const en: TranslationMessages = {
       description:
         'Choose articles from this list and preview the passages before generating a briefing with verified quotations.',
       selection: 'Select articles ({count}/{max})',
+      noMatchingArticles: 'No articles found matching your search',
       filterArticles: 'Filter titles or feeds',
       selectedOnly: 'Selected only',
       showMore: 'Show more articles',
@@ -282,8 +283,9 @@ const en: TranslationMessages = {
     },
   },
   localSearch: {
-    placeholder: 'Search articles',
-    button: 'Search on this device',
+    noResults: 'No articles found matching your search',
+    label: 'Search articles',
+    placeholder: 'Search articles...',
     showingResults: 'Local search results',
     failed: 'Article search failed. Try again.',
     related: 'Related articles',
@@ -291,30 +293,12 @@ const en: TranslationMessages = {
     loadingRelated: 'Finding related articles…',
     retryRelated: 'Retry loading related articles',
   },
-  aiSearch: {
-    button: 'AI Search',
-    buttonTitle: 'Use AI to search articles with natural language',
-    clearResults: 'Clear',
-    foundResults: 'Found {count} articles',
-    noResults: 'No articles found matching your search',
-    placeholder: 'Describe what you want to find...',
-    relevanceScore: 'Relevance {score}',
-    matchFields: {
-      title: 'Title match',
-      summary: 'Summary match',
-      content: 'Content match',
-    },
-    searchFailed: 'AI search failed. Please check your AI settings.',
-    showingResults: 'Showing AI search results',
-    localFallback: 'Showing local search results. {reason}',
-  },
   aiErrors: {
     report_no_content:
       'These articles have no local content. Open them to load the text, then try again.',
     configuration_invalid:
       'The AI configuration is incomplete or invalid. Check the endpoint and model.',
     saved_key_endpoint_changed: 'Enter the API key to test an endpoint on a different origin.',
-    search_disabled: 'AI search is disabled. Enable it in AI settings.',
     usage_limit_reached:
       'The AI usage limit configured in MrRSS has been reached. Adjust it and try again.',
     rate_limited: 'The AI service is receiving too many requests. Please try again later.',
@@ -1045,8 +1029,6 @@ const en: TranslationMessages = {
       aiCustomHeadersRemove: 'Remove',
       aiCustomHeadersValue: 'Header Value',
       aiEndpoint: 'API Endpoint',
-      aiSearchEnabled: 'AI Search',
-      aiSearchEnabledDesc: 'Use AI to intelligently search articles with keyword expansion',
       endpoint: 'Endpoint',
       aiEndpointDesc:
         'Use the full API URL, including /chat/completions, Claude /v1/messages, or Gemini /v1beta.',
@@ -1084,7 +1066,6 @@ const en: TranslationMessages = {
       selectProfileForTranslation: 'Select which AI profile to use for translation',
       selectProfileForSummary: 'Select which AI profile to use for summary generation',
       selectProfileForChat: 'Select which AI profile to use for AI chat',
-      selectProfileForSearch: 'Select which AI profile to use for AI search',
       model: 'Model',
       aiTestFailed: 'AI configuration test failed',
       aiUsage: 'AI Usage',

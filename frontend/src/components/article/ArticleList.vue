@@ -34,7 +34,7 @@ import ArticleTableRow from './ArticleTableRow.vue';
 import { parseArticleTableColumns } from '@/utils/articleTable';
 import { loadArticleContent, invalidateArticleContent } from '@/utils/articleContentCache';
 import ArticleDetailModal from './ArticleDetailModal.vue';
-import AISearchBar from './AISearchBar.vue';
+import ArticleSearchBar from './ArticleSearchBar.vue';
 import { useArticleTranslation } from '@/composables/article/useArticleTranslation';
 import { useArticleFilter } from '@/composables/article/useArticleFilter';
 import { useArticleActions } from '@/composables/article/useArticleActions';
@@ -147,14 +147,9 @@ watch(
 const { activeFilters, resetFilterState, fetchFilteredArticles, loadMoreFilteredArticles } =
   useArticleFilter();
 
-// AI Search state
-const aiSearchResults = ref<Article[]>([]);
-const isAISearchActive = ref(false);
-const isLocalSearch = ref(false);
-const resultGroupBy = computed(() => (isLocalSearch.value ? 'none' : store.articleGroupBy));
-
-// AI Search enabled from settings
-const isAISearchEnabled = computed(() => settings.value.ai_search_enabled);
+const searchResults = ref<Article[] | null>(null);
+const isSearchActive = computed(() => searchResults.value !== null);
+const resultGroupBy = computed(() => (isSearchActive.value ? 'none' : store.articleGroupBy));
 
 // Use store's filtered articles and loading state directly
 const filteredArticlesFromServer = computed(() => store.filteredArticlesFromServer);
@@ -166,19 +161,8 @@ const applyUnreadFilter = computed(
 
 // Computed filtered articles - optimized to avoid excessive recomputation
 const filteredArticles = computed(() => {
-  const usesClientSideUnreadFilter = activeFilters.value.length > 0 || isAISearchActive.value;
-
-  // If AI search is active, use AI search results
-  if (isAISearchActive.value) {
-    let articles = [...aiSearchResults.value];
-    if (!isLocalSearch.value) {
-      articles.sort((left, right) => {
-        const delta = new Date(left.published_at).getTime() - new Date(right.published_at).getTime();
-        return store.articleSortOrder === 'oldest'
-          ? delta || left.id - right.id
-          : -delta || right.id - left.id;
-      });
-    }
+  if (searchResults.value) {
+    let articles = searchResults.value;
     if (applyUnreadFilter.value) {
       articles = articles.filter(
         (article) =>
@@ -196,14 +180,14 @@ const filteredArticles = computed(() => {
   // not return a page of read articles that then disappears client-side.
   // Using a simpler filter that avoids Set.has() calls when possible
   if (
-    usesClientSideUnreadFilter &&
+    activeFilters.value.length > 0 &&
     applyUnreadFilter.value &&
     temporarilyKeepArticles.value.size > 0
   ) {
     articles = articles.filter(
       (article) => !article.is_read || temporarilyKeepArticles.value.has(article.id)
     );
-  } else if (usesClientSideUnreadFilter && applyUnreadFilter.value) {
+  } else if (activeFilters.value.length > 0 && applyUnreadFilter.value) {
     // Fast path when no temporarily kept articles
     articles = articles.filter((article) => !article.is_read);
   }
@@ -211,20 +195,17 @@ const filteredArticles = computed(() => {
   return articles;
 });
 
-// AI Search handlers
-function handleAISearchResults(articles: Article[], local = false) {
+function handleSearchResults(articles: Article[], query: string) {
   temporarilyKeepArticles.value.clear();
-  aiSearchResults.value = articles;
-  isLocalSearch.value = local;
-  isAISearchActive.value = true;
+  searchResults.value = articles;
+  store.searchQuery = query;
   store.setArticleNavigationContext(articles);
 }
 
-function handleAISearchClear() {
+function handleSearchClear() {
   temporarilyKeepArticles.value.clear();
-  aiSearchResults.value = [];
-  isAISearchActive.value = false;
-  isLocalSearch.value = false;
+  searchResults.value = null;
+  store.searchQuery = '';
   store.setArticleNavigationContext(null);
   if (
     store.currentArticleId !== null &&
@@ -232,49 +213,6 @@ function handleAISearchClear() {
   ) {
     store.currentArticleId = null;
   }
-}
-
-interface SearchExcerptPart {
-  text: string;
-  matched: boolean;
-}
-
-function searchExcerptParts(article: Article): SearchExcerptPart[] {
-  const excerpt = article.excerpt || '';
-  const terms = (article.matched_terms || [])
-    .map((term) => term.replaceAll('%', ' ').replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
-    .sort((a, b) => b.length - a.length);
-  if (!excerpt || terms.length === 0) return excerpt ? [{ text: excerpt, matched: false }] : [];
-
-  const result: SearchExcerptPart[] = [];
-  const lowerExcerpt = excerpt.toLocaleLowerCase();
-  let position = 0;
-  while (position < excerpt.length) {
-    let nextIndex = -1;
-    let nextTerm = '';
-    for (const term of terms) {
-      const index = lowerExcerpt.indexOf(term.toLocaleLowerCase(), position);
-      if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
-        nextIndex = index;
-        nextTerm = term;
-      }
-    }
-    if (nextIndex < 0) {
-      result.push({ text: excerpt.slice(position), matched: false });
-      break;
-    }
-    if (nextIndex > position) {
-      result.push({ text: excerpt.slice(position, nextIndex), matched: false });
-    }
-    result.push({ text: excerpt.slice(nextIndex, nextIndex + nextTerm.length), matched: true });
-    position = nextIndex + nextTerm.length;
-  }
-  return result;
-}
-
-function searchFieldLabel(field: 'title' | 'summary' | 'content'): string {
-  return t(`aiSearch.matchFields.${field}`);
 }
 
 const { showArticleContextMenu } = useArticleActions(
@@ -331,7 +269,7 @@ async function preserveRelativeReadPosition(
 }
 
 const visibleArticles = computed(() =>
-  isLocalSearch.value
+  isSearchActive.value
     ? filteredArticles.value
     : orderGroupedArticles(filteredArticles.value, store.articleGroupBy, store.articleSortOrder)
 );
@@ -409,11 +347,7 @@ function updateSelectedStatus(
   value: boolean
 ): void {
   const field = { read: 'is_read', favorite: 'is_favorite', read_later: 'is_read_later' } as const;
-  for (const articles of [
-    store.articles,
-    filteredArticlesFromServer.value,
-    aiSearchResults.value,
-  ]) {
+  for (const articles of [store.articles, filteredArticlesFromServer.value, searchResults.value ?? []]) {
     articles.forEach((article) => {
       if (ids.has(article.id)) article[field[status]] = value;
     });
@@ -447,7 +381,7 @@ async function applySelection(action: string | number): Promise<void> {
     const updates = [store.fetchUnreadCounts(), store.fetchFilterCounts()];
     if (selection === selectedArticleIds.value) {
       closeSelectionFromToolbar();
-      if (status !== 'read' && !isAISearchActive.value) {
+      if (status !== 'read' && !isSearchActive.value) {
         if (activeFilters.value.length) {
           updates.push(fetchFilteredArticles(activeFilters.value));
         } else if (
@@ -509,7 +443,6 @@ const resettingListScroll = useArticleListScrollReset(
       store.searchQuery,
       store.showOnlyUnread,
       activeFilters.value,
-      isAISearchActive.value,
     ])
   ),
   computed(() => store.isLoading || isFilterLoading.value),
@@ -794,10 +727,10 @@ watch(
 
 // Keep detail navigation in the same order as grouped lists and search results.
 watch(
-  () => [isAISearchActive.value, store.articleGroupBy, visibleArticles.value],
+  () => [isSearchActive.value, store.articleGroupBy, visibleArticles.value],
   () => {
     store.setArticleNavigationContext(
-      isAISearchActive.value || store.articleGroupBy !== 'none' ? [...visibleArticles.value] : null
+      isSearchActive.value || store.articleGroupBy !== 'none' ? [...visibleArticles.value] : null
     );
   },
   { immediate: true }
@@ -809,15 +742,14 @@ watch(
 watch(
   () => store.currentArticleId,
   (articleId) => {
-    if (!isAISearchActive.value) return;
-    if (articleId !== null && aiSearchResults.value.some((article) => article.id === articleId)) {
+    if (articleId !== null && searchResults.value?.some((article) => article.id === articleId)) {
       temporarilyKeepArticles.value.add(articleId);
     }
   }
 );
 
 watch(
-  () => [store.currentFeedId, store.currentCategory, store.currentFilter, isAISearchActive.value],
+  () => [store.currentFeedId, store.currentCategory, store.currentFilter, isSearchActive.value],
   () => exitSelectionMode()
 );
 
@@ -925,7 +857,7 @@ function onLayoutModeChanged(): void {
     .then((res) => res.json())
     .then((data) => {
       settings.value = parseSettingsData(data);
-      if (isCardMode.value && !isAISearchActive.value && !activeFilters.value.length) {
+      if (isCardMode.value && !isSearchActive.value && !activeFilters.value.length) {
         void store.fetchArticles(false, 'navigation');
       }
     })
@@ -1016,7 +948,7 @@ function selectArticle(article: Article, event: MouseEvent): void {
 
   // Normal article selection - show in app
   // If switching from one article to another, remove the previous one from temp list
-  if (store.currentArticleId && !isAISearchActive.value) {
+  if (store.currentArticleId && !isSearchActive.value) {
     temporarilyKeepArticles.value.delete(store.currentArticleId);
   }
 
@@ -1122,7 +1054,7 @@ async function markAllAsRead(): Promise<void> {
   const category = store.currentCategory ?? undefined;
   const scopedIds =
     activeFilters.value.length > 0 ||
-    isAISearchActive.value ||
+    isSearchActive.value ||
     store.currentFilter === 'favorites' ||
     store.currentFilter === 'readLater'
       ? filteredArticles.value.map((article) => article.id)
@@ -1396,7 +1328,7 @@ async function changeArticleGrouping(value: string | number): Promise<void> {
 async function reloadArticleOrder(): Promise<void> {
   if (activeFilters.value.length > 0) {
     await fetchFilteredArticles(activeFilters.value);
-  } else if (!isAISearchActive.value) {
+  } else if (!isSearchActive.value) {
     await store.fetchArticles();
   }
   if (listRef.value) {
@@ -1664,14 +1596,9 @@ async function reloadArticleOrder(): Promise<void> {
       </div>
     </div>
 
-    <!-- AI Search Bar -->
     <TranslationQueueStatus v-if="translationSettings.enabled" class="px-3 py-2" />
 
-    <AISearchBar
-      :cloud-enabled="isAISearchEnabled"
-      @search="handleAISearchResults"
-      @clear="handleAISearchClear"
-    />
+    <ArticleSearchBar @search="handleSearchResults" @clear="handleSearchClear" />
 
     <div class="relative flex-1 min-h-0 min-w-0" :class="{ 'cursor-wait': showingPrevious }">
       <div
@@ -1694,7 +1621,7 @@ async function reloadArticleOrder(): Promise<void> {
             filteredArticles.length === 0 &&
             !store.isLoading &&
             !isFilterLoading &&
-            !isAISearchActive
+            !isSearchActive
           "
           class="flex min-h-full flex-col items-center justify-center p-6 sm:p-8 text-center text-text-secondary"
           data-testid="article-list-empty"
@@ -1718,12 +1645,11 @@ async function reloadArticleOrder(): Promise<void> {
           </template>
         </div>
 
-        <!-- AI Search no results message -->
         <div
-          v-if="isAISearchActive && filteredArticles.length === 0 && !store.isLoading"
+          v-if="isSearchActive && filteredArticles.length === 0 && !store.isLoading"
           class="p-4 sm:p-5 text-center text-text-secondary text-sm sm:text-base"
         >
-          {{ t('aiSearch.noResults') }}
+          {{ t('localSearch.noResults') }}
         </div>
 
         <!-- Virtualised list: the rows outside the window are collapsed into spacers -->
@@ -1777,24 +1703,6 @@ async function reloadArticleOrder(): Promise<void> {
                 @observe-element="(element) => observeListArticle(element, article.id)"
                 @hover-mark-as-read="handleHoverMarkAsRead"
               />
-              <tr
-                v-if="isAISearchActive && article.excerpt"
-                class="border-b border-border text-xs text-text-secondary"
-              >
-                <td :colspan="tableColumns.length" class="px-3 pb-2">
-                  <span class="text-accent mr-2">{{
-                    t('aiSearch.relevanceScore', {
-                      score: Math.round(article.relevance_score || 0),
-                    })
-                  }}</span>
-                  <template v-for="(part, index) in searchExcerptParts(article)" :key="index">
-                    <mark v-if="part.matched" class="bg-accent/20 text-text-primary">{{
-                      part.text
-                    }}</mark>
-                    <span v-else>{{ part.text }}</span>
-                  </template>
-                </td>
-              </tr>
             </template>
           </tbody>
         </table>
@@ -1812,7 +1720,7 @@ async function reloadArticleOrder(): Promise<void> {
             <div class="article-card-tile flex min-w-0 flex-col">
               <ArticleCardItem
                 :article="article"
-                :show-excerpt="!isAISearchActive"
+                :show-excerpt="!isSearchActive"
                 :is-active="
                   cardModalArticle?.id === article.id || recentlyClosedCardId === article.id
                 "
@@ -1822,37 +1730,6 @@ async function reloadArticleOrder(): Promise<void> {
                 @contextmenu="(e) => handleArticleContextMenu(e, article)"
                 @observe-element="(element) => observeListArticle(element, article.id)"
               />
-              <div
-                v-if="isAISearchActive && article.excerpt"
-                class="border-t border-border/50 bg-bg-secondary/70 px-3 py-2 text-xs text-text-secondary"
-              >
-                <div class="mb-1 flex flex-wrap items-center gap-1.5">
-                  <span class="font-medium text-accent">
-                    {{
-                      t('aiSearch.relevanceScore', {
-                        score: Math.round(article.relevance_score || 0),
-                      })
-                    }}
-                  </span>
-                  <span
-                    v-for="field in article.matched_fields || []"
-                    :key="field"
-                    class="rounded bg-accent/10 px-1.5 py-0.5 text-accent"
-                  >
-                    {{ searchFieldLabel(field) }}
-                  </span>
-                </div>
-                <p class="line-clamp-3 leading-5">
-                  <template v-for="(part, index) in searchExcerptParts(article)" :key="index">
-                    <mark
-                      v-if="part.matched"
-                      class="rounded bg-accent/20 px-0.5 text-text-primary"
-                      >{{ part.text }}</mark
-                    >
-                    <span v-else>{{ part.text }}</span>
-                  </template>
-                </p>
-              </div>
             </div>
           </template>
         </div>
@@ -1877,37 +1754,6 @@ async function reloadArticleOrder(): Promise<void> {
                 @observe-element="(element) => observeListArticle(element, article.id)"
                 @hover-mark-as-read="handleHoverMarkAsRead"
               />
-              <div
-                v-if="isAISearchActive && article.excerpt"
-                class="border-b border-border bg-bg-secondary/60 px-3 pb-2 pt-1.5 text-xs text-text-secondary"
-              >
-                <div class="mb-1 flex flex-wrap items-center gap-1.5">
-                  <span class="font-medium text-accent">
-                    {{
-                      t('aiSearch.relevanceScore', {
-                        score: Math.round(article.relevance_score || 0),
-                      })
-                    }}
-                  </span>
-                  <span
-                    v-for="field in article.matched_fields || []"
-                    :key="field"
-                    class="rounded bg-accent/10 px-1.5 py-0.5 text-accent"
-                  >
-                    {{ searchFieldLabel(field) }}
-                  </span>
-                </div>
-                <p class="line-clamp-2 leading-5">
-                  <template v-for="(part, index) in searchExcerptParts(article)" :key="index">
-                    <mark
-                      v-if="part.matched"
-                      class="rounded bg-accent/20 px-0.5 text-text-primary"
-                      >{{ part.text }}</mark
-                    >
-                    <span v-else>{{ part.text }}</span>
-                  </template>
-                </p>
-              </div>
             </div>
           </template>
         </div>

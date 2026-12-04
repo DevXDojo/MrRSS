@@ -18,6 +18,8 @@ type LocalSearchResult struct {
 	Excerpt string `json:"excerpt,omitempty"`
 }
 
+const localArticleSearchLimit = 100
+
 type localSearchCandidate struct {
 	id       int64
 	lexical  float32
@@ -33,21 +35,32 @@ func (c localSearchCandidate) isRelated() bool {
 }
 
 func (db *DB) SearchLocalArticles(ctx context.Context, query localtext.Query) ([]LocalSearchResult, error) {
+	if query.Text == "" {
+		return db.recentLocalArticles(ctx, query)
+	}
+
 	queryVector, err := localtext.Embed(query.Text)
 	if err != nil {
 		return nil, err
 	}
 	terms := localtext.Terms(query.Text)
-	if query.Text != "" && len(terms) == 0 && queryVector == (localtext.Vector{}) {
-		return []LocalSearchResult{}, nil
+	var ids []int64
+	if len(terms) > 0 || queryVector != (localtext.Vector{}) {
+		if err := db.ensureLocalSearchIndex(ctx); err != nil {
+			return nil, err
+		}
+		ids, err = db.rankLocalArticleIDs(ctx, query, queryVector, terms, 0)
+		if err != nil {
+			return nil, err
+		}
 	}
-	if query.Text == "" {
-		return db.recentLocalArticles(ctx, query)
+	if len(ids) < localArticleSearchLimit {
+		ids, err = db.appendLiteralArticleMatches(ctx, query, ids)
+		if err != nil {
+			return nil, err
+		}
 	}
-	if err := db.ensureLocalSearchIndex(ctx); err != nil {
-		return nil, err
-	}
-	return db.rankLocalArticles(ctx, query, queryVector, terms, 0)
+	return db.loadLocalSearchResults(ctx, ids)
 }
 
 func (db *DB) RelatedLocalArticles(ctx context.Context, articleID int64) ([]LocalSearchResult, error) {
@@ -74,7 +87,11 @@ func (db *DB) RelatedLocalArticles(ctx context.Context, articleID int64) ([]Loca
 	if err := db.ensureLocalSearchIndex(ctx); err != nil {
 		return nil, err
 	}
-	return db.rankLocalArticles(ctx, localtext.Query{}, localtext.Blend(titleVector, bodyVector), localtext.Terms(title+" "+body), articleID)
+	ids, err := db.rankLocalArticleIDs(ctx, localtext.Query{}, localtext.Blend(titleVector, bodyVector), localtext.Terms(title+" "+body), articleID)
+	if err != nil {
+		return nil, err
+	}
+	return db.loadLocalSearchResults(ctx, ids)
 }
 
 func localArticleScope(query localtext.Query, relatedTo int64) (string, []any) {
@@ -96,7 +113,7 @@ func localArticleScope(query localtext.Query, relatedTo int64) (string, []any) {
 
 func (db *DB) recentLocalArticles(ctx context.Context, query localtext.Query) ([]LocalSearchResult, error) {
 	where, args := localArticleScope(query, 0)
-	rows, err := db.QueryContext(ctx, "SELECT a.id FROM articles a WHERE "+where+" ORDER BY a.published_at DESC, a.id DESC LIMIT 100", args...)
+	rows, err := db.QueryContext(ctx, "SELECT a.id FROM articles a WHERE "+where+" ORDER BY a.published_at DESC, a.id DESC LIMIT ?", append(args, localArticleSearchLimit)...)
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +134,7 @@ func (db *DB) recentLocalArticles(ctx context.Context, query localtext.Query) ([
 	return db.loadLocalSearchResults(ctx, ids)
 }
 
-func (db *DB) rankLocalArticles(ctx context.Context, query localtext.Query, vector localtext.Vector, terms []string, relatedTo int64) ([]LocalSearchResult, error) {
+func (db *DB) rankLocalArticleIDs(ctx context.Context, query localtext.Query, vector localtext.Vector, terms []string, relatedTo int64) ([]int64, error) {
 	where, args := localArticleScope(query, relatedTo)
 	where += " AND p.article_id IS NULL"
 	candidates := make(map[int64]localSearchCandidate)
@@ -172,7 +189,7 @@ func (db *DB) rankLocalArticles(ctx context.Context, query localtext.Query, vect
 		}
 		return cmp.Compare(b.id, a.id)
 	})
-	limit := 100
+	limit := localArticleSearchLimit
 	if relatedTo > 0 {
 		limit = 6
 	}
@@ -180,7 +197,39 @@ func (db *DB) rankLocalArticles(ctx context.Context, query localtext.Query, vect
 	for _, candidate := range ranked[:min(limit, len(ranked))] {
 		ids = append(ids, candidate.id)
 	}
-	return db.loadLocalSearchResults(ctx, ids)
+	return ids, nil
+}
+
+func (db *DB) appendLiteralArticleMatches(ctx context.Context, query localtext.Query, ids []int64) ([]int64, error) {
+	where, scopeArgs := localArticleScope(query, 0)
+	args := append([]any{query.Text}, scopeArgs...)
+	args = append(args, localArticleSearchLimit)
+	rows, err := db.QueryContext(ctx, `
+		WITH search(needle) AS (VALUES (lower(?)))
+		SELECT a.id
+		FROM articles a
+		CROSS JOIN search
+		LEFT JOIN article_contents c ON c.article_id = a.id
+		WHERE `+where+` AND (
+			instr(lower(a.title), needle) > 0 OR instr(lower(a.translated_title), needle) > 0
+			OR instr(lower(a.original_summary), needle) > 0 OR instr(lower(c.content), needle) > 0
+		)
+		ORDER BY a.published_at DESC, a.id DESC LIMIT ?`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	for len(ids) < localArticleSearchLimit && rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		if !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	return ids, rows.Err()
 }
 
 func (db *DB) scoreLocalVectors(ctx context.Context, where string, args []any, vector localtext.Vector, candidates map[int64]localSearchCandidate) error {

@@ -16,6 +16,15 @@ import (
 	"MrRSS/internal/localtext"
 )
 
+// HandleLocalArticleSearch searches stored articles.
+// @Summary      Search local articles
+// @Description  Return locally ranked matches first, then additional literal matches in newest-first order. Each article ID appears once.
+// @Tags         articles
+// @Produce      json
+// @Param        q    query     string                        true  "Search query"
+// @Success      200  {array}   database.LocalSearchResult
+// @Failure      400  {object}  response.APIResponse
+// @Router       /articles/search [get]
 func HandleLocalArticleSearch(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		response.Error(w, nil, http.StatusMethodNotAllowed)

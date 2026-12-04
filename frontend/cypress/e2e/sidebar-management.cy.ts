@@ -137,6 +137,18 @@ function drag(source: string, target: string, before = true) {
 }
 
 describe('Sidebar and subscription management', () => {
+  it('shows an inline search icon and keeps feed filtering and editing accessible', () => {
+    setup();
+    const searchInput = '.feed-drawer-wrapper input[placeholder="Search feeds..."]';
+    cy.get(searchInput).parent().find('.list-search-icon svg').should('be.visible');
+    cy.get('[data-search-input]').should('have.attr', 'placeholder', 'Search articles...');
+    cy.get(searchInput).type('Beta feed');
+    cy.get(roots).should('have.length', 1).and('have.attr', 'data-category-path', 'Beta');
+    cy.get(searchInput).parent().find('button[aria-label="Clear"]').click();
+    cy.get(roots).should('have.length.greaterThan', 1);
+    cy.get('button[title="Edit"]').click().should('have.attr', 'title', 'Done');
+  });
+
   it('persists root and nested category drag order without moving their feeds', () => {
     setup();
     cy.get('button[title="Edit"]').click();

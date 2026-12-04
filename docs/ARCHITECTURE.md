@@ -36,7 +36,7 @@ Handlers are organized by feature domains in `internal/handlers/`:
 
 ```plaintext
 handlers/
-├── ai/            # AI configuration test and AI search
+├── ai/            # AI profiles, configuration tests, and reading reports
 ├── article/       # Article CRUD and filtering
 ├── browser/       # URL opening in browser
 ├── chat/          # AI chat sessions and messages

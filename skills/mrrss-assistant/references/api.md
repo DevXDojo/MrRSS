@@ -112,15 +112,6 @@ Parameters:
 
 Request body: see the Swagger schema for full field details.
 
-### `POST /ai/search`
-
-AI-powered article search
-
-Parameters:
-  - `request` (body, required): Search query
-
-Request body: see the Swagger schema for full field details.
-
 ### `POST /ai/test`
 
 Test AI configuration
@@ -262,6 +253,13 @@ Parameters:
 ### `POST /articles/refresh`
 
 Refresh all feeds
+
+### `GET /articles/search`
+
+Search local articles
+
+Parameters:
+  - `q` (query, required): Search query
 
 ### `POST /articles/status-batch`
 

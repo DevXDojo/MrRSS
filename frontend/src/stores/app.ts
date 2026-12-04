@@ -250,7 +250,7 @@ export const useAppStore = defineStore('app', () => {
     parseArticleGroupBy(localStorage.getItem('articleGroupBy'))
   );
   const filteredArticlesFromServer = ref<Article[]>([]);
-  // A temporary ordered list used by result views (for example AI search).
+  // Keep article navigation in the order of the current search results or grouped list.
   // Keeping this in the store lets ArticleDetail resolve and navigate articles
   // which are not part of the currently paginated timeline.
   const articleNavigationContext = ref<Article[] | null>(null);

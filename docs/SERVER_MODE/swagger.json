@@ -564,64 +564,6 @@
                 }
             }
         },
-        "/ai/search": {
-            "post": {
-                "description": "Expand search terms with AI and rank locally. When AI is unavailable or over quota, return local matches with a fallback code.",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "ai"
-                ],
-                "summary": "AI-powered article search",
-                "parameters": [
-                    {
-                        "description": "Search query",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/handlers.AISearchRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Search results",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.AISearchResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad request",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "AI search is disabled",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.AISearchResponse"
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    }
-                }
-            }
-        },
         "/ai/test": {
             "post": {
                 "description": "Test AI service configuration (endpoint, API key, model availability)",
@@ -2056,6 +1998,44 @@
                         "description": "Refresh started successfully",
                         "schema": {
                             "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/articles/search": {
+            "get": {
+                "description": "Return locally ranked matches first, then additional literal matches in newest-first order. Each article ID appears once.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "articles"
+                ],
+                "summary": "Search local articles",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Search query",
+                        "name": "q",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/database.LocalSearchResult"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.APIResponse"
                         }
                     }
                 }
@@ -6272,6 +6252,78 @@
                 }
             }
         },
+        "database.LocalSearchResult": {
+            "type": "object",
+            "properties": {
+                "audio_url": {
+                    "type": "string"
+                },
+                "author": {
+                    "description": "Article author",
+                    "type": "string"
+                },
+                "excerpt": {
+                    "type": "string"
+                },
+                "feed_id": {
+                    "type": "integer"
+                },
+                "feed_title": {
+                    "description": "Joined field",
+                    "type": "string"
+                },
+                "freshrss_item_id": {
+                    "description": "FreshRSS/Google Reader item ID for API operations",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "image_url": {
+                    "type": "string"
+                },
+                "is_favorite": {
+                    "type": "boolean"
+                },
+                "is_hidden": {
+                    "type": "boolean"
+                },
+                "is_read": {
+                    "type": "boolean"
+                },
+                "is_read_later": {
+                    "type": "boolean"
+                },
+                "original_summary": {
+                    "description": "Summary/description provided by the RSS item",
+                    "type": "string"
+                },
+                "published_at": {
+                    "type": "string"
+                },
+                "summary": {
+                    "description": "Cached AI-generated summary",
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "translated_title": {
+                    "type": "string"
+                },
+                "unique_id": {
+                    "description": "Feed-scoped provider item ID, GUID, or normalized URL identity",
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "video_url": {
+                    "description": "YouTube video URL for embedded player",
+                    "type": "string"
+                }
+            }
+        },
         "database.ChatSession": {
             "type": "object",
             "properties": {
@@ -6360,49 +6412,6 @@
                 },
                 "title": {
                     "type": "string"
-                }
-            }
-        },
-        "handlers.AISearchRequest": {
-            "type": "object",
-            "properties": {
-                "query": {
-                    "type": "string"
-                }
-            }
-        },
-        "handlers.AISearchResponse": {
-            "type": "object",
-            "properties": {
-                "articles": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/handlers.aiSearchArticle"
-                    }
-                },
-                "error": {
-                    "type": "string"
-                },
-                "error_code": {
-                    "type": "string"
-                },
-                "expanded_terms": {
-                    "$ref": "#/definitions/handlers.SearchTerms"
-                },
-                "fallback_code": {
-                    "type": "string"
-                },
-                "local": {
-                    "type": "boolean"
-                },
-                "search_terms": {
-                    "type": "string"
-                },
-                "success": {
-                    "type": "boolean"
-                },
-                "total_count": {
-                    "type": "integer"
                 }
             }
         },
@@ -6859,6 +6868,29 @@
                 "SpeedFast"
             ]
         },
+        "response.APIResponse": {
+            "type": "object",
+            "properties": {
+                "data": {},
+                "error": {
+                    "$ref": "#/definitions/response.ErrorInfo"
+                },
+                "success": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "response.ErrorInfo": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
         "rules.Condition": {
             "type": "object",
             "properties": {
@@ -7257,93 +7289,6 @@
                     "items": {
                         "type": "string"
                     }
-                }
-            }
-        },
-        "handlers.aiSearchArticle": {
-            "type": "object",
-            "properties": {
-                "audio_url": {
-                    "type": "string"
-                },
-                "author": {
-                    "description": "Article author",
-                    "type": "string"
-                },
-                "excerpt": {
-                    "type": "string"
-                },
-                "feed_id": {
-                    "type": "integer"
-                },
-                "feed_title": {
-                    "description": "Joined field",
-                    "type": "string"
-                },
-                "freshrss_item_id": {
-                    "description": "FreshRSS/Google Reader item ID for API operations",
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "image_url": {
-                    "type": "string"
-                },
-                "is_favorite": {
-                    "type": "boolean"
-                },
-                "is_hidden": {
-                    "type": "boolean"
-                },
-                "is_read": {
-                    "type": "boolean"
-                },
-                "is_read_later": {
-                    "type": "boolean"
-                },
-                "matched_fields": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "matched_terms": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "original_summary": {
-                    "description": "Summary/description provided by the RSS item",
-                    "type": "string"
-                },
-                "published_at": {
-                    "type": "string"
-                },
-                "relevance_score": {
-                    "type": "number"
-                },
-                "summary": {
-                    "description": "Cached AI-generated summary",
-                    "type": "string"
-                },
-                "title": {
-                    "type": "string"
-                },
-                "translated_title": {
-                    "type": "string"
-                },
-                "unique_id": {
-                    "description": "Feed-scoped provider item ID or normalized URL identity",
-                    "type": "string"
-                },
-                "url": {
-                    "type": "string"
-                },
-                "video_url": {
-                    "description": "YouTube video URL for embedded player",
-                    "type": "string"
                 }
             }
         },

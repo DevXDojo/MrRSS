@@ -20,6 +20,14 @@ button[title] > img {
   display: none;
 }
 
+.list-search-input--with-icon {
+  @apply pe-16;
+}
+
+.list-search-icon {
+  @apply pointer-events-none absolute inset-y-0 end-0 flex w-9 items-center justify-center text-text-secondary;
+}
+
 .list-search-action {
   @apply flex w-9 shrink-0 items-center justify-center text-text-secondary;
 }
@@ -30,6 +38,10 @@ button.list-search-action:not(:disabled):is(:hover, [aria-pressed='true']) {
 
 .list-search-clear {
   @apply absolute end-2 top-1/2 -translate-y-1/2 p-1 text-text-secondary hover:text-text-primary;
+}
+
+.list-search-clear--with-icon {
+  @apply end-9;
 }
 
 @layer base {
