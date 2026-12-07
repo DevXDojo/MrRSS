@@ -12,6 +12,25 @@ func ValidReaderProvider(provider string) bool {
 	return provider == "freshrss" || provider == "miniflux"
 }
 
+// UpdateReaderFeedStreamIDs updates the server IDs without changing local feed IDs.
+func (db *DB) UpdateReaderFeedStreamIDs(ctx context.Context, provider string, updates map[int64]string) error {
+	if len(updates) == 0 {
+		return nil
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for id, streamID := range updates {
+		if _, err := tx.ExecContext(ctx, `UPDATE feeds SET freshrss_stream_id = ?
+			WHERE id = ? AND is_freshrss_source = 1 AND sync_provider = ?`, streamID, id, provider); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 // ApplyReaderArticleStatus preserves pending local edits until they are pushed.
 func (db *DB) ApplyReaderArticleStatus(ctx context.Context, id int64, value bool, column string) (int, error) {
 	var actions [2]SyncAction
