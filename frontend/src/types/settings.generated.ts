@@ -100,6 +100,7 @@ export interface SettingsData {
   proxy_type: string;
   proxy_username: string;
   refresh_mode: string;
+  related_articles_enabled: boolean;
   relative_time: boolean;
   remember_article_position: boolean;
   retry_timeout_seconds: number;

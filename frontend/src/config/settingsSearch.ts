@@ -414,6 +414,12 @@ export const settingsSearchCatalog: Record<TabName, readonly SettingsSearchEntry
       setting: 'auto_show_all_content',
     },
     {
+      label: 'setting.reading.relatedArticlesEnabled',
+      parent: 'setting.tab.contentSettings',
+      description: 'setting.reading.relatedArticlesEnabledDesc',
+      setting: 'related_articles_enabled',
+    },
+    {
       label: 'setting.reading.imageGalleryEnabled',
       parent: 'setting.tab.contentSettings',
       description: 'setting.reading.imageGalleryEnabledDesc',

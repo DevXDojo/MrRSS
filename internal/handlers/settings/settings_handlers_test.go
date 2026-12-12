@@ -124,6 +124,25 @@ func TestHandleSettings_GET(t *testing.T) {
 	}
 }
 
+func TestRelatedArticlesRoundTrip(t *testing.T) {
+	h := setupHandlerWithDB(t)
+	defer h.DB.Close()
+	if got := GetAllSettings(h)["related_articles_enabled"]; got != "true" {
+		t.Fatalf("expected related articles to be enabled by default, got %q", got)
+	}
+	for _, next := range []string{"false", "true"} {
+		w := httptest.NewRecorder()
+		body := bytes.NewBufferString(`{"related_articles_enabled":"` + next + `"}`)
+		HandleSettings(h, w, httptest.NewRequest(http.MethodPost, "/api/settings", body))
+		if w.Code != http.StatusOK {
+			t.Fatalf("save related_articles_enabled: status %d", w.Code)
+		}
+		if got := GetAllSettings(h)["related_articles_enabled"]; got != next {
+			t.Fatalf("related_articles_enabled = %q, want %q", got, next)
+		}
+	}
+}
+
 func TestThemeColorRoundTrip(t *testing.T) {
 	h := setupHandlerWithDB(t)
 	defer h.DB.Close()

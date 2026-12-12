@@ -6,7 +6,7 @@ Generated from `docs/SERVER_MODE/swagger.json`. Regenerate with:
 python skills/mrrss-assistant/scripts/generate_api_reference.py docs/SERVER_MODE/swagger.json skills/mrrss-assistant/references/api.md
 ```
 
-- API version: `1.4.2`
+- API version: `1.4.3`
 - API root: `{base_url}/api`
 - Endpoint paths below are relative to the API root unless they already start with `/api/`.
 
@@ -21,6 +21,44 @@ python skills/mrrss-assistant/scripts/generate_api_reference.py docs/SERVER_MODE
 
 ## Ai
 
+### `DELETE /ai/chat/message/delete`
+
+Delete chat message
+
+Parameters:
+  - `message_id` (query, required): Message ID
+
+### `GET /ai/chat/messages`
+
+List chat messages
+
+Parameters:
+  - `session_id` (query, required): Session ID
+
+### `DELETE /ai/chat/session`
+
+Delete chat session
+
+Parameters:
+  - `session_id` (query, required): Session ID
+
+### `GET /ai/chat/session`
+
+Get chat session
+
+Parameters:
+  - `session_id` (query, required): Session ID
+
+### `PUT /ai/chat/session`
+
+Update chat session
+
+Parameters:
+  - `session_id` (query, required): Session ID
+  - `request` (body, required): Update request (title)
+
+Request body: see the Swagger schema for full field details.
+
 ### `POST /ai/chat/session/create`
 
 Create chat session
@@ -29,6 +67,17 @@ Parameters:
   - `request` (body, required): Session creation request (article_id, title)
 
 Request body: see the Swagger schema for full field details.
+
+### `GET /ai/chat/sessions`
+
+List chat sessions
+
+Parameters:
+  - `article_id` (query, required): Article ID
+
+### `DELETE /ai/chat/sessions/delete-all`
+
+Delete all chat sessions
 
 ### `GET /ai/profiles`
 
@@ -127,18 +176,21 @@ Get AI test info
 Get articles with filtering
 
 Parameters:
-  - `id` (query, optional): Look up one article as a one-item list, independent of filters and pagination
   - `filter` (query, optional): Filter: 'all', 'unread', 'favorite', 'read_later'
   - `feed_id` (query, optional): Filter by feed ID
   - `feed_ids` (query, optional): Comma-separated feed IDs (overrides feed_id)
   - `include_original_summary` (query, optional): Include the description supplied by the feed
+  - `id` (query, optional): Look up one article as a one-item list, independent of filters and pagination
   - `category` (query, optional): Filter by category name
+  - `only_unread` (query, optional): Filter for only unread articles
+  - `sort_order` (query, optional): Publication order: newest or oldest
+  - `group_by` (query, optional): Group articles by feed before pagination
   - `page` (query, optional): Page number (default: 1)
   - `limit` (query, optional): Items per page (default: 50, max: 500)
 
 ### `POST /articles/cleanup`
 
-Cleanup all articles
+Cleanup unimportant articles
 
 ### `POST /articles/cleanup-content`
 
@@ -147,6 +199,14 @@ Cleanup article content cache
 ### `POST /articles/clear-read-later`
 
 Clear read-later list
+
+### `DELETE /articles/clear-summaries`
+
+Clear all summaries
+
+### `POST /articles/clear-translations`
+
+Clear all translations
 
 ### `GET /articles/content`
 
@@ -193,6 +253,13 @@ Extract all images from article
 Parameters:
   - `id` (query, required): Article ID
 
+### `POST /articles/favorite`
+
+Toggle article favorite status with immediate FreshRSS sync
+
+Parameters:
+  - `id` (query, required): Article ID
+
 ### `POST /articles/fetch-full`
 
 Fetch full article content
@@ -213,7 +280,7 @@ Request body: see the Swagger schema for full field details.
 
 Get filter-specific feed counts
 
-### `GET /articles/image-gallery`
+### `GET /articles/images`
 
 Get image gallery articles
 
@@ -221,6 +288,8 @@ Parameters:
   - `feed_id` (query, optional): Filter by feed ID
   - `category` (query, optional): Filter by category name
   - `only_unread` (query, optional): Filter for only unread articles
+  - `media_type` (query, optional): Filter by media type: all, images, or videos
+  - `sort_order` (query, optional): Publication order: newest or oldest
   - `page` (query, optional): Page number (default: 1)
   - `limit` (query, optional): Items per page (default: 50)
 
@@ -232,14 +301,6 @@ Parameters:
   - `feed_id` (query, optional): Mark all as read for specific feed ID
   - `category` (query, optional): Mark all as read for specific category
 
-### `POST /articles/mark-read-sync`
-
-Mark article as read/unread with immediate FreshRSS sync
-
-Parameters:
-  - `id` (query, required): Article ID
-  - `read` (query, required): Read status: 'true', '1', 'false', or '0'
-
 ### `POST /articles/mark-relative`
 
 Mark articles relative to reference article
@@ -250,9 +311,29 @@ Parameters:
   - `feed_id` (query, optional): Optional: only mark articles from this feed
   - `category` (query, optional): Optional: only mark articles from this category
 
-### `POST /articles/refresh`
+### `POST /articles/read`
 
-Refresh all feeds
+Mark article as read/unread with immediate FreshRSS sync
+
+Parameters:
+  - `id` (query, required): Article ID
+  - `read` (query, required): Read status: 'true', '1', 'false', or '0'
+
+### `POST /articles/read-batch`
+
+Mark selected articles as read or unread
+
+Parameters:
+  - `request` (body, required): Selected article IDs and target read state
+
+Request body: see the Swagger schema for full field details.
+
+### `POST /articles/reload-content`
+
+Reload article content
+
+Parameters:
+  - `id` (query, required): Article ID
 
 ### `GET /articles/search`
 
@@ -266,16 +347,18 @@ Parameters:
 Update selected article favorites or read-later state
 
 Parameters:
-  - `request` (body, required): Selected article IDs, status, and target value
+  - `request` (body, required): Article IDs, status (favorite or read_later), and target boolean value
 
 Request body: see the Swagger schema for full field details.
 
-### `POST /articles/toggle-favorite-sync`
+### `POST /articles/summarize`
 
-Toggle article favorite status with immediate FreshRSS sync
+Summarize article
 
 Parameters:
-  - `id` (query, required): Article ID
+  - `request` (body, required): Summarize request (article_id, length, content)
+
+Request body: see the Swagger schema for full field details.
 
 ### `POST /articles/toggle-hide`
 
@@ -291,104 +374,27 @@ Toggle article read-later status
 Parameters:
   - `id` (query, required): Article ID
 
+### `POST /articles/translate`
+
+Translate article title
+
+Parameters:
+  - `request` (body, required): Translation request (article_id, title, target_language)
+
+Request body: see the Swagger schema for full field details.
+
+### `POST /articles/translate-text`
+
+Translate text
+
+Parameters:
+  - `request` (body, required): Translation request (text, target_language)
+
+Request body: see the Swagger schema for full field details.
+
 ### `GET /articles/unread-counts`
 
 Get unread counts
-
-## Chat
-
-### `DELETE /chat/message`
-
-Delete chat message
-
-Parameters:
-  - `message_id` (query, required): Message ID
-
-### `GET /chat/messages`
-
-List chat messages
-
-Parameters:
-  - `session_id` (query, required): Session ID
-
-### `DELETE /chat/session`
-
-Delete chat session
-
-Parameters:
-  - `session_id` (query, required): Session ID
-
-### `GET /chat/session`
-
-Get chat session
-
-Parameters:
-  - `session_id` (query, required): Session ID
-
-### `PUT /chat/session`
-
-Update chat session
-
-Parameters:
-  - `session_id` (query, required): Session ID
-  - `request` (body, required): Update request (title)
-
-Request body: see the Swagger schema for full field details.
-
-### `GET /chat/sessions`
-
-List chat sessions
-
-Parameters:
-  - `article_id` (query, required): Article ID
-
-### `DELETE /chat/sessions/all`
-
-Delete all chat sessions
-
-## Discovery
-
-### `POST /discovery/all`
-
-Discover feeds from all subscriptions
-
-### `POST /discovery/batch/clear`
-
-Clear batch discovery state
-
-### `GET /discovery/batch/progress`
-
-Get batch discovery progress
-
-### `POST /discovery/batch/start`
-
-Start batch discovery
-
-### `POST /discovery/blogs`
-
-Discover blogs from feed
-
-Parameters:
-  - `request` (body, required): Discovery request (feed_id)
-
-Request body: see the Swagger schema for full field details.
-
-### `POST /discovery/single/clear`
-
-Clear single discovery state
-
-### `GET /discovery/single/progress`
-
-Get single discovery progress
-
-### `POST /discovery/single/start`
-
-Start single feed discovery
-
-Parameters:
-  - `request` (body, required): Discovery request (feed_id)
-
-Request body: see the Swagger schema for full field details.
 
 ## Feeds
 
@@ -416,18 +422,18 @@ Request body: see the Swagger schema for full field details.
 
 ### `GET /feeds/content-options`
 
-Feed content extraction settings
+Get feed content extraction settings
 
 Parameters:
   - `id` (query, required): Feed ID
 
 ### `POST /feeds/content-options`
 
-Feed content extraction settings
+Save feed content extraction settings
 
 Parameters:
   - `id` (query, required): Feed ID
-  - `options` (body, required):
+  - `options` (body, required): Extraction settings
 
 Request body: see the Swagger schema for full field details.
 
@@ -438,12 +444,55 @@ Delete a feed
 Parameters:
   - `id` (query, required): Feed ID
 
+### `POST /feeds/discover`
+
+Discover blogs from feed
+
+Parameters:
+  - `request` (body, required): Discovery request (feed_id)
+
+Request body: see the Swagger schema for full field details.
+
+### `POST /feeds/discover-all`
+
+Discover feeds from all subscriptions
+
+### `POST /feeds/discover-all/clear`
+
+Clear batch discovery state
+
+### `GET /feeds/discover-all/progress`
+
+Get batch discovery progress
+
+### `POST /feeds/discover-all/start`
+
+Start batch discovery
+
+### `POST /feeds/discover/clear`
+
+Clear single discovery state
+
+### `GET /feeds/discover/progress`
+
+Get single discovery progress
+
+### `POST /feeds/discover/start`
+
+Start single feed discovery
+
+Parameters:
+  - `request` (body, required): Discovery request (feed_id)
+
+Request body: see the Swagger schema for full field details.
+
 ### `POST /feeds/refresh`
 
 Refresh a single feed
 
 Parameters:
   - `id` (query, required): Feed ID
+  - `reset_read` (query, optional): Reset existing visible articles to unread before refreshing
 
 ### `POST /feeds/reorder`
 
@@ -451,6 +500,15 @@ Reorder a feed
 
 Parameters:
   - `request` (body, required): Reorder details (feed_id, category, position)
+
+Request body: see the Swagger schema for full field details.
+
+### `POST /feeds/test-imap`
+
+Test IMAP connection
+
+Parameters:
+  - `request` (body, required): IMAP connection test (email_imap_server, email_imap_port, email_username, email_password, email_folder)
 
 Request body: see the Swagger schema for full field details.
 
@@ -527,11 +585,11 @@ Request body: see the Swagger schema for full field details.
 
 ## Statistics
 
-### `DELETE /api/statistics`
+### `DELETE /statistics`
 
 Reset all statistics
 
-### `GET /api/statistics`
+### `GET /statistics`
 
 Get statistics
 
@@ -541,11 +599,11 @@ Parameters:
   - `start_date` (query, optional): Start date (YYYY-MM-DD format, required for period=custom)
   - `end_date` (query, optional): End date (YYYY-MM-DD format, required for period=custom)
 
-### `GET /api/statistics/all-time`
+### `GET /statistics/all-time`
 
 Get all-time statistics
 
-### `GET /api/statistics/available-months`
+### `GET /statistics/available-months`
 
 Get available months
 
@@ -658,19 +716,21 @@ Parameters:
 
 Request body: see the Swagger schema for full field details.
 
+## Check Updates
+
+### `GET /check-updates`
+
+Check for updates
+
 ## Custom Css
-
-### `DELETE /custom-css`
-
-Delete custom CSS
 
 ### `GET /custom-css`
 
 Get custom CSS
 
-### `POST /custom-css/dialog`
+### `DELETE /custom-css/delete`
 
-Upload CSS dialog (not available)
+Delete custom CSS
 
 ### `POST /custom-css/upload`
 
@@ -678,6 +738,10 @@ Upload custom CSS file
 
 Parameters:
   - `file` (formData, required): CSS file to upload
+
+### `POST /custom-css/upload-dialog`
+
+Upload CSS dialog (not available)
 
 ## Download Update
 
@@ -698,33 +762,22 @@ Get update download progress
 Parameters:
   - `request_id` (query, required): Download request ID
 
-## Email
-
-### `POST /email/imap/test`
-
-Test IMAP connection
-
-Parameters:
-  - `request` (body, required): IMAP connection test (email_imap_server, email_imap_port, email_username, email_password, email_folder)
-
-Request body: see the Swagger schema for full field details.
-
 ## Freshrss
 
 ### `GET /freshrss/status`
 
-Get FreshRSS sync status
+Get reader sync status
 
 ### `POST /freshrss/sync`
 
-Sync with FreshRSS
+Sync subscriptions and article state
 
 ### `POST /freshrss/sync-feed`
 
-Sync single FreshRSS feed
+Sync a single feed
 
 Parameters:
-  - `stream_id` (query, required): FreshRSS stream ID
+  - `stream_id` (query, required): Reader stream ID
 
 ## Install Update
 
@@ -740,14 +793,14 @@ Request body: see the Swagger schema for full field details.
 
 ## Media
 
-### `POST /media/cache/cleanup`
+### `POST /media/cleanup`
 
 Cleanup media cache
 
 Parameters:
   - `all` (query, optional): Clean all files (ignores age/size settings)
 
-### `GET /media/cache/info`
+### `GET /media/info`
 
 Get media cache info
 
@@ -760,29 +813,22 @@ Parameters:
   - `referer` (query, optional): Referer URL for hotlink protection
   - `force_cache` (query, optional): Force caching even if globally disabled
 
-### `GET /media/proxy-webpage`
-
-Proxy webpage content
-
-Parameters:
-  - `url` (query, required): Webpage URL to proxy
-
 ## Miniflux
 
 ### `GET /miniflux/status`
 
-Get Miniflux sync status
+Get reader sync status
 
 ### `POST /miniflux/sync`
 
-Sync with Miniflux
+Sync subscriptions and article state
 
 ### `POST /miniflux/sync-feed`
 
-Sync single Miniflux feed
+Sync a single feed
 
 Parameters:
-  - `stream_id` (query, required): Miniflux stream ID
+  - `stream_id` (query, required): Reader stream ID
 
 ## Network
 
@@ -800,7 +846,7 @@ Get network info
 
 Export OPML file
 
-### `POST /opml/export/dialog`
+### `POST /opml/export-dialog`
 
 Export dialog (not available in server mode)
 
@@ -811,7 +857,7 @@ Import OPML file
 Parameters:
   - `file` (formData, required): OPML file
 
-### `POST /opml/import/dialog`
+### `POST /opml/import-dialog`
 
 Import dialog (not available in server mode)
 
@@ -825,9 +871,15 @@ Get fetch progress
 
 Get task details
 
+## Refresh
+
+### `POST /refresh`
+
+Refresh all feeds
+
 ## Rsshub
 
-### `POST /api/rsshub/add`
+### `POST /rsshub/add`
 
 Add RSSHub feed
 
@@ -836,7 +888,7 @@ Parameters:
 
 Request body: see the Swagger schema for full field details.
 
-### `POST /api/rsshub/test-connection`
+### `POST /rsshub/test-connection`
 
 Test RSSHub connection
 
@@ -845,7 +897,7 @@ Parameters:
 
 Request body: see the Swagger schema for full field details.
 
-### `POST /api/rsshub/transform-url`
+### `POST /rsshub/transform-url`
 
 Transform RSSHub URL
 
@@ -854,7 +906,7 @@ Parameters:
 
 Request body: see the Swagger schema for full field details.
 
-### `POST /api/rsshub/validate-route`
+### `POST /rsshub/validate-route`
 
 Validate RSSHub route
 
@@ -869,62 +921,13 @@ Request body: see the Swagger schema for full field details.
 
 Get scripts directory path
 
-### `POST /scripts/dir/open`
-
-Open scripts directory
-
 ### `GET /scripts/list`
 
 List available scripts
 
-## Summaries
+### `POST /scripts/open`
 
-### `DELETE /summaries/clear`
-
-Clear all summaries
-
-## Summarize
-
-### `POST /summarize`
-
-Summarize article
-
-Parameters:
-  - `request` (body, required): Summarize request (article_id, length, content)
-
-Request body: see the Swagger schema for full field details.
-
-## Translate
-
-### `POST /translate/article`
-
-Translate article title
-
-Parameters:
-  - `request` (body, required): Translation request (article_id, title, target_language)
-
-Request body: see the Swagger schema for full field details.
-
-### `POST /translate/text`
-
-Translate text
-
-Parameters:
-  - `request` (body, required): Translation request (text, target_language)
-
-Request body: see the Swagger schema for full field details.
-
-## Translations
-
-### `POST /translations/clear`
-
-Clear all translations
-
-## Update
-
-### `GET /update/check`
-
-Check for updates
+Open scripts directory
 
 ## Version
 
@@ -933,6 +936,13 @@ Check for updates
 Get application version
 
 ## Webpage
+
+### `GET /webpage/proxy`
+
+Proxy webpage content
+
+Parameters:
+  - `url` (query, required): Webpage URL to proxy
 
 ### `GET /webpage/resource`
 
@@ -944,11 +954,7 @@ Parameters:
 
 ## Window
 
-### `GET /window/state`
-
-Get window state
-
-### `POST /window/state`
+### `POST /window/save`
 
 Save window state
 
@@ -956,3 +962,7 @@ Parameters:
   - `state` (body, required): Window state to save
 
 Request body: see the Swagger schema for full field details.
+
+### `GET /window/state`
+
+Get window state

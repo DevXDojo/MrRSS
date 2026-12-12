@@ -23,7 +23,7 @@ import (
 // @Param        read query     string  true  "Read status: 'true', '1', 'false', or '0'"  Enums(true, 1, false, 0)
 // @Success      200  {string}  string  "Article marked and sync triggered successfully"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /articles/mark-read-sync [post]
+// @Router       /articles/read [post]
 func HandleMarkReadWithImmediateSync(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	idStr := r.URL.Query().Get("id")
 	id, _ := strconv.ParseInt(idStr, 10, 64)
@@ -58,7 +58,7 @@ func HandleMarkReadWithImmediateSync(h *core.Handler, w http.ResponseWriter, r *
 // @Param        id   query     int64   true  "Article ID"
 // @Success      200  {string}  string  "Favorite toggled and sync triggered successfully"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /articles/toggle-favorite-sync [post]
+// @Router       /articles/favorite [post]
 func HandleToggleFavoriteWithImmediateSync(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	idStr := r.URL.Query().Get("id")
 	id, _ := strconv.ParseInt(idStr, 10, 64)

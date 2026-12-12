@@ -21,7 +21,7 @@ import (
 //	@Success		200		{object}	object{success=bool,feed_id=int64}				"Feed added successfully"
 //	@Failure		400		{object}	object{error=string}								"Invalid request"
 //	@Failure		500		{object}	object{error=string}								"Server error"
-//	@Router			/api/rsshub/add [post]
+//	@Router			/rsshub/add [post]
 func HandleAddFeed(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.Error(w, nil, http.StatusMethodNotAllowed)
@@ -68,7 +68,7 @@ func HandleAddFeed(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 //	@Param			request	body		object{endpoint=string,api_key=string}	true	"RSSHub connection details"
 //	@Success		200		{object}	object{success=bool,message=string}	"Connection successful"
 //	@Failure		200		{object}	object{success=bool,error=string}		"Connection failed"
-//	@Router			/api/rsshub/test-connection [post]
+//	@Router			/rsshub/test-connection [post]
 func HandleTestConnection(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.Error(w, nil, http.StatusMethodNotAllowed)
@@ -116,7 +116,7 @@ func HandleTestConnection(h *core.Handler, w http.ResponseWriter, r *http.Reques
 //	@Param			request	body		object{route=string}	true	"Route to validate"
 //	@Success		200		{object}	object{valid=bool,message=string}	"Route is valid"
 //	@Failure		200		{object}	object{valid=bool,error=string}		"Route is invalid"
-//	@Router			/api/rsshub/validate-route [post]
+//	@Router			/rsshub/validate-route [post]
 func HandleValidateRoute(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.Error(w, nil, http.StatusMethodNotAllowed)
@@ -171,7 +171,7 @@ func HandleValidateRoute(h *core.Handler, w http.ResponseWriter, r *http.Request
 //	@Param			request	body		object{url=string}	true	"RSSHub URL to transform (rsshub:// protocol)"
 //	@Success		200		{object}	object{url=string}	"Transformed URL"
 //	@Failure		400		{object}	object{error=string}	"Invalid request or URL"
-//	@Router			/api/rsshub/transform-url [post]
+//	@Router			/rsshub/transform-url [post]
 func HandleTransformURL(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.Error(w, nil, http.StatusMethodNotAllowed)

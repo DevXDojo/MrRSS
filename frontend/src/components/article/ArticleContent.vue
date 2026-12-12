@@ -5,6 +5,7 @@ import { PhSpinnerGap, PhArrowUp, PhArrowElbowDownRight } from '@phosphor-icons/
 import type { Article } from '@/types/models';
 import ArticleTitle from './parts/ArticleTitle.vue';
 import ArticleSummary from './parts/ArticleSummary.vue';
+import ArticleSpeech from './parts/ArticleSpeech.vue';
 import ArticleBody from './parts/ArticleBody.vue';
 import RelatedArticles from './parts/RelatedArticles.vue';
 import FloatingToc from './parts/FloatingToc.vue';
@@ -107,6 +108,8 @@ const swipe = useArticleSwipe({
   next: () => emit('next'),
 });
 const articleScrollContainer = ref<HTMLElement | null>(null);
+const articleBody = ref<InstanceType<typeof ArticleBody> | null>(null);
+const speech = ref<InstanceType<typeof ArticleSpeech> | null>(null);
 const readingProgress = ref(0);
 const showBackToTop = ref(false);
 const { onContextMenu: onTextContextMenu } = useArticleSelectionMenu(articleScrollContainer);
@@ -179,6 +182,9 @@ const showChatButton = computed(() => {
 });
 
 const showFloatingToc = computed(() => appSettings.value.show_floating_toc);
+const showRelatedArticles = computed(
+  () => appSettings.value.related_articles_enabled && !props.isLoadingContent
+);
 
 // Computed to check if full-text fetching should be shown
 const showFullTextButton = computed(() => {
@@ -579,6 +585,19 @@ const { fullArticleContent, isFetchingFullArticle, fetchFullArticle } = useFullA
     if (translationEnabled.value) await translateContentParagraphs(content);
   },
 });
+
+const canReadAloud = computed(
+  () => !!displayContent.value && !props.isLoadingContent &&
+    !(translationOnlyMode.value && isTranslatingContent.value)
+);
+
+function readBody() {
+  const prose = articleBody.value?.prose;
+  if (prose && canReadAloud.value) speech.value?.start(prose, translationOnlyMode.value);
+}
+
+// Changing the rendered text invalidates the current sentence positions.
+watch([displayContent, translationOnlyMode, canReadAloud], () => speech.value?.stop());
 
 async function enterReadingMode() {
   if (!appSettings.value.full_text_fetch_enabled) {
@@ -1420,7 +1439,8 @@ onBeforeUnmount(() => {
         :show-translations="showTranslations"
         :translation-only="translationOnlyMode"
       />
-      <div class="reader-column">
+      <div class="reader-column flex flex-col">
+        <ArticleSpeech ref="speech" :article-id="article.id" />
         <div
           class="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 bg-border/40"
           role="progressbar"
@@ -1437,7 +1457,7 @@ onBeforeUnmount(() => {
         <div
           ref="articleScrollContainer"
           data-article-content
-          class="h-full overflow-y-auto p-3 sm:p-6 scroll-smooth motion-reduce:scroll-auto"
+          class="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6 scroll-smooth motion-reduce:scroll-auto"
           @click="handleContainerClick"
           @contextmenu="onTextContextMenu"
           @scroll="handleArticleScroll"
@@ -1456,6 +1476,7 @@ onBeforeUnmount(() => {
           >
             <ArticleTitle
               :article="article"
+              :can-read-aloud="canReadAloud"
               :translated-title="showTranslations && titleTranslationEnabled ? translatedTitle : ''"
               :is-translating-title="showTranslations && isTranslatingTitle"
               :translation-enabled="translationEnabled"
@@ -1466,6 +1487,7 @@ onBeforeUnmount(() => {
               :is-translating-content="isTranslatingContent"
               @translate-title="translateTitle(article, { force: true })"
               @force-translate="forceTranslateContent"
+              @read-aloud="readBody"
             />
 
             <TranslationQueueStatus
@@ -1511,6 +1533,7 @@ onBeforeUnmount(() => {
             />
 
             <ArticleBody
+              ref="articleBody"
               :article-content="displayContent"
               :is-translating-content="isTranslatingContent"
               :has-media-content="!!(article.audio_url || article.video_url)"
@@ -1519,7 +1542,7 @@ onBeforeUnmount(() => {
             />
 
             <footer
-              v-if="showFullTextButton || !isLoadingContent"
+              v-if="showFullTextButton || showRelatedArticles"
               class="article-ending"
               @keydown.enter.stop
               @keydown.space.stop
@@ -1565,7 +1588,7 @@ onBeforeUnmount(() => {
                 <span class="hidden h-px min-w-5 flex-1 bg-border @sm:block" aria-hidden="true"></span>
               </div>
               <RelatedArticles
-                v-if="!isLoadingContent"
+                v-if="showRelatedArticles"
                 :key="article.id"
                 :article-id="article.id"
                 :title-translation="relatedTitleTranslation"

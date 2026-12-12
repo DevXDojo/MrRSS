@@ -38,7 +38,7 @@ type TestCustomTranslationResponse struct {
 // @Success      200  {object}  map[string]interface{}  "Translation result (translated_title, limit_reached)"
 // @Failure      400  {object}  map[string]string  "Bad request (missing required fields)"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /translate/article [post]
+// @Router       /articles/translate [post]
 func HandleTranslateArticle(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.Error(w, nil, http.StatusMethodNotAllowed)
@@ -207,7 +207,7 @@ func translationError(w http.ResponseWriter, err error) {
 // @Produce      json
 // @Success      200  {object}  map[string]bool  "Success status"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /translations/clear [post]
+// @Router       /articles/clear-translations [post]
 func HandleClearTranslations(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.Error(w, nil, http.StatusMethodNotAllowed)
@@ -234,7 +234,7 @@ func HandleClearTranslations(h *core.Handler, w http.ResponseWriter, r *http.Req
 // @Success      200  {object}  map[string]string  "Translation result (translated_text, html)"
 // @Failure      400  {object}  map[string]string  "Bad request (missing required fields)"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /translate/text [post]
+// @Router       /articles/translate-text [post]
 func HandleTranslateText(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.Error(w, nil, http.StatusMethodNotAllowed)

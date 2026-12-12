@@ -22,9 +22,9 @@ type BatchReadRequest struct {
 }
 
 type BatchStatusRequest struct {
-	IDs    []int64                     `json:"ids"`
-	Status database.ArticleBatchStatus `json:"status"`
-	Value  *bool                       `json:"value"`
+	IDs    []int64                     `json:"ids" validate:"required,min=1,max=5000"`
+	Status database.ArticleBatchStatus `json:"status" validate:"required"`
+	Value  *bool                       `json:"value" validate:"required"`
 }
 
 func decodeArticleBatch(w http.ResponseWriter, r *http.Request, target any) error {
@@ -341,7 +341,7 @@ func HandleClearReadLater(h *core.Handler, w http.ResponseWriter, r *http.Reques
 // @Accept       json
 // @Produce      json
 // @Success      200  {string}  string  "Refresh started successfully"
-// @Router       /articles/refresh [post]
+// @Router       /refresh [post]
 func HandleRefresh(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	// Mark progress as running before starting goroutine
 	// This ensures the frontend immediately sees is_running=true

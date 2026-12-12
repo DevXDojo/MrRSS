@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createI18n } from 'vue-i18n';
+import { PhSpeakerHigh } from '@phosphor-icons/vue';
 import ArticleSummary from './ArticleSummary.vue';
 
 function testI18n() {
@@ -35,6 +36,7 @@ it.each(['local', 'ai'])(
     try {
       expect(wrapper.text()).toContain('摘要译文');
       expect(wrapper.text()).toContain('Original English summary');
+      expect(wrapper.findComponent(PhSpeakerHigh).exists()).toBe(false);
     } finally {
       wrapper.unmount();
     }

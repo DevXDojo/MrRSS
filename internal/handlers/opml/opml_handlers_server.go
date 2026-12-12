@@ -92,7 +92,7 @@ func HandleOPMLImport(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 // @Accept       json
 // @Produce      json
 // @Success      501  {object}  map[string]string  "Not implemented error"
-// @Router       /opml/import/dialog [post]
+// @Router       /opml/import-dialog [post]
 func HandleOPMLImportDialog(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	log.Printf("File dialog operations are not available in server mode")
 	w.WriteHeader(http.StatusNotImplemented)
@@ -140,7 +140,7 @@ func HandleOPMLExport(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 // @Accept       json
 // @Produce      json
 // @Success      501  {object}  map[string]string  "Not implemented error"
-// @Router       /opml/export/dialog [post]
+// @Router       /opml/export-dialog [post]
 func HandleOPMLExportDialog(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	log.Printf("File dialog not available in server mode")
 	w.WriteHeader(http.StatusNotImplemented)

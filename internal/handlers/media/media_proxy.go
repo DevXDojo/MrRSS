@@ -318,7 +318,7 @@ func serveCachedMedia(w http.ResponseWriter, r *http.Request, file *os.File, con
 // @Param        all  query     bool  false  "Clean all files (ignores age/size settings)"  default(false)
 // @Success      200  {object}  map[string]interface{}  "Cleanup result (success, files_cleaned)"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /media/cache/cleanup [post]
+// @Router       /media/cleanup [post]
 func HandleMediaCacheCleanup(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.Error(w, nil, http.StatusMethodNotAllowed)
@@ -401,7 +401,7 @@ func HandleMediaCacheCleanup(h *core.Handler, w http.ResponseWriter, r *http.Req
 // @Success      200  {string}  string  "Webpage HTML content"
 // @Failure      400  {object}  map[string]string  "Bad request (missing or invalid URL)"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /media/proxy-webpage [get]
+// @Router       /webpage/proxy [get]
 func HandleWebpageProxy(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		response.Error(w, nil, http.StatusMethodNotAllowed)
@@ -1258,7 +1258,7 @@ func proxyMediaDirectly(ctx context.Context, client *http.Client, mediaURL, refe
 // @Produce      json
 // @Success      200  {object}  map[string]interface{}  "Cache info (cache_size_mb)"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /media/cache/info [get]
+// @Router       /media/info [get]
 func HandleMediaCacheInfo(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 
 	// Get media cache directory

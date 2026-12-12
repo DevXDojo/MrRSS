@@ -116,6 +116,19 @@ const en: TranslationMessages = {
       viewModeExternal: 'Open in Browser',
       viewOriginal: 'View Original',
     },
+    speech: {
+      body: 'Read aloud',
+      seek: 'Click a sentence to jump to it',
+      controls: 'Read aloud controls',
+      resume: 'Resume',
+      stop: 'Stop',
+      voice: 'Local voice',
+      auto: 'Match language',
+      empty: 'There is no text to read aloud.',
+      unsupported: 'This browser or app does not support speech synthesis.',
+      noVoices: 'No local voice is available. Install a speech voice in your system settings and try again.',
+      failed: 'Could not read aloud. Check your system speech settings or try a different local voice.',
+    },
     audioPlayer: {
       audioPlaybackError:
         'Failed to play audio. The file may be unavailable or in an unsupported format.',
@@ -1598,6 +1611,8 @@ const en: TranslationMessages = {
       hoverMarkAsRead: 'Hover to Mark as Read',
       hoverMarkAsReadDesc:
         'Automatically mark articles as read when hovering over them (does not apply to Read Later articles)',
+      relatedArticlesEnabled: 'Show related articles',
+      relatedArticlesEnabledDesc: 'Find related articles on this device as you reach the end of an article. Turn this off to skip the search.',
       imageGalleryEnabled: 'Enable Multimedia Gallery',
       imageGalleryEnabledDesc: 'Enable multimedia waterfall mode for multimedia-focused feeds',
       showAdvancedSettings: 'Show Advanced Settings',

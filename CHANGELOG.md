@@ -7,6 +7,27 @@ All notable changes to MrRSS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.3] - 2026-12-12
+
+### Added
+
+- Turn off **Show related articles** in Reading settings to hide recommendations and skip the local search at the end of each article. The option is on by default. (#1333)
+- Read the article body aloud with a local voice on supported devices. The current sentence is highlighted. Click another sentence to jump to it, or use the reading controls to pause, resume, stop, and adjust the voice or speed. (#1334)
+
+### Changed
+
+- Show articles as read immediately when marking a feed, folder, or the entire library as read. If saving fails, the affected rows return to their previous state. (#1335) (@lfscqk67)
+
+### Fixed
+
+- Keep existing subscriptions and their articles when FreshRSS changes stream IDs. Sync read status using the reading list and retry timed-out downloads with smaller pages. (#1336) (@arch3rPro)
+- Correct endpoint paths in the server Swagger documentation and the assistant API reference, including article summaries, translation, chat, and statistics. (#1341, #1342) (@kkkpc)
+
+### Security
+
+- Update the website build toolchain’s `minimatch` dependency to address [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w).
+- Update `css-what` in the Cypress test toolchain to fix [selector serialization](https://github.com/advisories/GHSA-4x64-245j-54h4) and stack overflows when [parsing](https://github.com/advisories/GHSA-2xp8-p559-r942) or [serializing](https://github.com/advisories/GHSA-9j36-46c5-8qff) deeply nested selectors.
+
 ## [1.4.2] - 2026-12-04
 
 ### Added

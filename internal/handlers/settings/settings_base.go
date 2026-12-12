@@ -112,6 +112,7 @@ var AllSettings = []SettingDef{
 	{Key: "proxy_type", Encrypted: false},
 	{Key: "proxy_username", Encrypted: true},
 	{Key: "refresh_mode", Encrypted: false},
+	{Key: "related_articles_enabled", Encrypted: false},
 	{Key: "relative_time", Encrypted: false},
 	{Key: "remember_article_position", Encrypted: false},
 	{Key: "retry_timeout_seconds", Encrypted: false},

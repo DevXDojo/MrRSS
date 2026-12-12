@@ -946,6 +946,17 @@
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
 }
 
+.prose-content [data-speech-sentence] {
+  cursor: pointer;
+}
+
+.prose-content [data-speech-sentence][aria-current='true'] {
+  background-color: color-mix(in srgb, var(--accent-color) 24%, transparent);
+  border-radius: 0.15em;
+  text-decoration: underline var(--accent-color);
+  text-underline-offset: 0.18em;
+}
+
 /* Mark (highlighted text) styling */
 .prose mark {
   background-color: var(--mark-bg-color);

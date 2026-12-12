@@ -4,6 +4,27 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)，版本号遵循 [语义化版本](https://semver.org/spec/v2.0.0.html)。
 
+## [1.4.3] - 2026-12-12
+
+### 新增
+
+- 可在「阅读」设置中关闭「显示相关文章」，隐藏文末推荐并跳过本地查找。默认开启。 (#1333)
+- 使用设备上的本地音色朗读正文，当前句子会高亮显示。点击正文中的任一句可跳转到该句，也可暂停、继续、停止朗读或调整音色和语速。 (#1334)
+
+### 变更
+
+- 将订阅源、文件夹或全部文章标为已读时，列表立即显示已读状态。保存失败时，受影响的条目会恢复原状态。 (#1335) (@lfscqk67)
+
+### 修复
+
+- FreshRSS 更换订阅流 ID 后，保留原有订阅和文章并继续同步。通过阅读列表同步已读状态，下载超时时自动减小每页条数重试。 (#1336) (@arch3rPro)
+- 修正服务端 Swagger 文档和助手 API 参考中的接口路径，涉及文章摘要、翻译、聊天和统计等功能。 (#1341, #1342) (@kkkpc)
+
+### 安全
+
+- 更新网站构建工具链中的 `minimatch` 依赖，修复 [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w)。
+- 更新 Cypress 测试工具链中的 `css-what`，修复[选择器序列化问题](https://github.com/advisories/GHSA-4x64-245j-54h4)，以及深层嵌套选择器在[解析](https://github.com/advisories/GHSA-2xp8-p559-r942)或[序列化](https://github.com/advisories/GHSA-9j36-46c5-8qff)时的栈溢出问题。
+
 ## [1.4.2] - 2026-12-04
 
 ### 新增

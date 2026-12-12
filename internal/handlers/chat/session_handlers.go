@@ -31,7 +31,7 @@ type UpdateSessionRequest struct {
 // @Success      200  {array}   database.ChatSession  "List of chat sessions"
 // @Failure      400  {object}  map[string]string  "Bad request (missing or invalid article_id)"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /chat/sessions [get]
+// @Router       /ai/chat/sessions [get]
 func HandleListSessions(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		response.Error(w, nil, http.StatusMethodNotAllowed)
@@ -121,7 +121,7 @@ func HandleCreateSession(h *core.Handler, w http.ResponseWriter, r *http.Request
 // @Failure      400  {object}  map[string]string  "Bad request (missing or invalid session_id)"
 // @Failure      404  {object}  map[string]string  "Session not found"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /chat/session [get]
+// @Router       /ai/chat/session [get]
 func HandleGetSession(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		response.Error(w, nil, http.StatusMethodNotAllowed)
@@ -166,7 +166,7 @@ func HandleGetSession(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 // @Success      200  {object}  database.ChatSession  "Updated chat session"
 // @Failure      400  {object}  map[string]string  "Bad request (missing session_id or title)"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /chat/session [put]
+// @Router       /ai/chat/session [put]
 func HandleUpdateSession(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPut && r.Method != http.MethodPatch {
 		response.Error(w, nil, http.StatusMethodNotAllowed)
@@ -223,7 +223,7 @@ func HandleUpdateSession(h *core.Handler, w http.ResponseWriter, r *http.Request
 // @Success      200  {string}  string  "Session deleted successfully"
 // @Failure      400  {object}  map[string]string  "Bad request (missing or invalid session_id)"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /chat/session [delete]
+// @Router       /ai/chat/session [delete]
 func HandleDeleteSession(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodDelete {
 		response.Error(w, nil, http.StatusMethodNotAllowed)
@@ -263,7 +263,7 @@ func HandleDeleteSession(h *core.Handler, w http.ResponseWriter, r *http.Request
 // @Success      200  {array}   object  "List of chat messages (with HTML for assistant messages)"
 // @Failure      400  {object}  map[string]string  "Bad request (missing or invalid session_id)"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /chat/messages [get]
+// @Router       /ai/chat/messages [get]
 func HandleListMessages(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		response.Error(w, nil, http.StatusMethodNotAllowed)
@@ -329,7 +329,7 @@ func HandleListMessages(h *core.Handler, w http.ResponseWriter, r *http.Request)
 // @Success      200  {object}  map[string]string  "Deletion status (status: 'deleted')"
 // @Failure      400  {object}  map[string]string  "Bad request (missing or invalid message_id)"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /chat/message [delete]
+// @Router       /ai/chat/message/delete [delete]
 func HandleDeleteMessage(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodDelete {
 		response.Error(w, nil, http.StatusMethodNotAllowed)
@@ -366,7 +366,7 @@ func HandleDeleteMessage(h *core.Handler, w http.ResponseWriter, r *http.Request
 // @Produce      json
 // @Success      200  {object}  map[string]interface{}  "Deletion result (status, count)"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /chat/sessions/all [delete]
+// @Router       /ai/chat/sessions/delete-all [delete]
 func HandleDeleteAllSessions(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodDelete {
 		response.Error(w, nil, http.StatusMethodNotAllowed)

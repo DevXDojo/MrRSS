@@ -46,6 +46,23 @@ async function markFolderAsRead(category: string) {
 }
 
 describe('mark all as read', () => {
+  it('immediately grays scoped rows while saving, and rolls back on failure', async () => {
+    setActivePinia(createPinia());
+    const store = useAppStore();
+    store.articles = [
+      { id: 1, feed_id: 7, is_read: false },
+      { id: 2, feed_id: 8, is_read: false },
+      { id: 3, feed_id: 7, is_read: true },
+    ] as Article[];
+    let resolve!: (response: Response) => void;
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((done) => { resolve = done; })));
+    const pending = store.markAllAsRead(7);
+    expect(store.articles.map((article) => article.is_read)).toEqual([true, false, true]);
+    resolve(new Response('', { status: 500 }));
+    expect(await pending).toBe(false);
+    expect(store.articles.map((article) => article.is_read)).toEqual([false, false, true]);
+  });
+
   it('leaves local reading state unchanged on HTTP errors', async () => {
     setActivePinia(createPinia());
     const store = useAppStore();
