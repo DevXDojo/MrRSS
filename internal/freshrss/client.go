@@ -4,9 +4,11 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -315,6 +317,7 @@ type StreamContentsResult struct {
 	Items        []Article
 	Continuation string
 	Updated      int64
+	pageSize     int
 }
 
 // GetStarredArticles retrieves all starred articles
@@ -351,7 +354,11 @@ func (c *Client) GetStreamContents(ctx context.Context, streamID string, exclude
 	// Build URL with parameters
 	params := url.Values{}
 	params.Set("output", "json")
-	params.Set("n", fmt.Sprintf("%d", maxItems))
+	if streamID == TagRead {
+		// FreshRSS exposes read articles as a filter on the reading list.
+		streamID = "user/-/state/com.google/reading-list"
+		params.Set("it", TagRead)
+	}
 
 	if continuationToken != "" {
 		params.Set("c", continuationToken)
@@ -363,9 +370,26 @@ func (c *Client) GetStreamContents(ctx context.Context, streamID string, exclude
 		params.Add("xt", exclude)
 	}
 
-	streamURL := fmt.Sprintf("%s/reader/api/0/stream/contents/%s?%s",
-		c.baseURL, streamID, params.Encode())
+	var lastErr error
+	for _, pageSize := range []int{maxItems, min(maxItems, 100), min(maxItems, 25)} {
+		params.Set("n", fmt.Sprintf("%d", pageSize))
+		streamURL := fmt.Sprintf("%s/reader/api/0/stream/contents/%s?%s",
+			c.baseURL, streamID, params.Encode())
+		result, err := c.getFreshRSSStreamContents(ctx, streamURL)
+		if err == nil {
+			result.pageSize = pageSize
+			return result, nil
+		}
+		var timeout net.Error
+		if !errors.As(err, &timeout) || !timeout.Timeout() || ctx.Err() != nil {
+			return nil, err
+		}
+		lastErr = err
+	}
+	return nil, lastErr
+}
 
+func (c *Client) getFreshRSSStreamContents(ctx context.Context, streamURL string) (*StreamContentsResult, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", streamURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("create stream contents request: %w", err)

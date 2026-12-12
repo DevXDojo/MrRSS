@@ -49,6 +49,7 @@ func NewBidirectionalSyncServiceForProvider(serverURL, username, password, provi
 }
 
 const syncStageTimeout = 10 * time.Minute
+const freshRSSPullTimeout = 15 * time.Minute
 
 var (
 	errSyncLogin = errors.New("reader login failed")
@@ -57,7 +58,11 @@ var (
 )
 
 func (s *BidirectionalSyncService) Sync(ctx context.Context) (*SyncResult, error) {
-	return s.syncWithTimeout(ctx, syncStageTimeout, syncStageTimeout)
+	pullTimeout := syncStageTimeout
+	if s.client.provider == ProviderFreshRSS {
+		pullTimeout = freshRSSPullTimeout
+	}
+	return s.syncWithTimeout(ctx, pullTimeout, syncStageTimeout)
 }
 
 func (s *BidirectionalSyncService) syncWithTimeout(ctx context.Context, pullTimeout, pushTimeout time.Duration) (*SyncResult, error) {
@@ -214,11 +219,12 @@ func (s *BidirectionalSyncService) pullFromServer(ctx context.Context) (int, err
 	}
 	for _, sub := range subscriptions {
 		continuation := ""
+		pageSize := 10000
 		for {
 			if err := ctx.Err(); err != nil {
 				return total, err
 			}
-			page, err := s.client.GetStreamContents(ctx, sub.ID, nil, 10000, continuation)
+			page, err := s.client.GetStreamContents(ctx, sub.ID, nil, pageSize, continuation)
 			if err != nil {
 				record(fmt.Errorf("fetch subscription articles: %w", err))
 				break
@@ -237,6 +243,9 @@ func (s *BidirectionalSyncService) pullFromServer(ctx context.Context) (int, err
 				break
 			}
 			continuation = page.Continuation
+			if page.pageSize != 0 {
+				pageSize = page.pageSize
+			}
 			if err := waitForArticlePage(ctx); err != nil {
 				return total, err
 			}
@@ -308,6 +317,9 @@ func (s *BidirectionalSyncService) fetchAllArticles(ctx context.Context, streamI
 			return allArticles, errors.New("reader returned a repeated continuation token")
 		}
 		continuation = result.Continuation
+		if result.pageSize != 0 {
+			itemsPerPage = result.pageSize
+		}
 
 		if err := waitForArticlePage(ctx); err != nil {
 			return allArticles, err
@@ -413,6 +425,7 @@ func (s *BidirectionalSyncService) createFeedsFromSubscriptions(ctx context.Cont
 		return newCategory
 	}
 
+	streamIDUpdates := make(map[int64]string)
 	for _, sub := range subscriptions {
 		if err := ctx.Err(); err != nil {
 			return feedsCreated, err
@@ -458,6 +471,9 @@ func (s *BidirectionalSyncService) createFeedsFromSubscriptions(ctx context.Cont
 
 		if existingFeed, exists := feedMap[key]; exists {
 			// Feed exists with same URL and same source type, check if we need to update it
+			if sub.ID != "" && existingFeed.FreshRSSStreamID != sub.ID {
+				streamIDUpdates[existingFeed.ID] = sub.ID
+			}
 			needsUpdate := false
 
 			if existingFeed.Title != feedTitle {
@@ -571,7 +587,13 @@ func (s *BidirectionalSyncService) createFeedsFromSubscriptions(ctx context.Cont
 		}
 	}
 
-	return feedsCreated, nil
+	if err := s.db.UpdateReaderFeedStreamIDs(ctx, s.provider, streamIDUpdates); err != nil {
+		return feedsCreated, fmt.Errorf("update subscription stream IDs: %w", err)
+	}
+	if len(streamIDUpdates) > 0 {
+		log.Printf("Updated stream IDs for %d %s subscriptions", len(streamIDUpdates), s.provider)
+	}
+	return feedsCreated + len(streamIDUpdates), nil
 }
 
 // saveArticlesFromServer saves articles from FreshRSS to local database
