@@ -7,7 +7,25 @@ All notable changes to MrRSS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.4.3] - 2026-12-12
+
+### Added
+
+- Turn off **Show related articles** in Reading settings to hide recommendations and skip the local search at the end of each article. The option is on by default. (#1333)
+- Read an article or an existing summary aloud using a local voice on supported devices. Pause, resume, stop, or change the voice and speed in the reading pane. (#1334)
+
+### Changed
+
+- Show articles as read immediately when marking a feed, folder, or the entire library as read. If saving fails, the affected rows return to their previous state. (#1335) (@lfscqk67)
+
+### Fixed
+
+- Keep existing subscriptions and their articles when FreshRSS changes stream IDs. Sync read status using the reading list and retry timed-out downloads with smaller pages. (#1336) (@arch3rPro)
+- Correct endpoint paths in the server Swagger documentation and the assistant API reference, including article summaries, translation, chat, and statistics. (#1341, #1342) (@kkkpc)
+
+### Security
+
+- Update the website build toolchain’s `minimatch` dependency to address [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w).
 
 ## [1.4.2] - 2026-12-04
 
