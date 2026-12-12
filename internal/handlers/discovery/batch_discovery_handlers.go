@@ -20,7 +20,7 @@ import (
 // @Produce      json
 // @Success      200  {object}  map[string]interface{}  "Discovery results (discovered_from, feeds_found, feeds)"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /discovery/all [post]
+// @Router       /feeds/discover-all [post]
 func HandleDiscoverAllFeeds(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.Error(w, nil, http.StatusMethodNotAllowed)
@@ -120,7 +120,7 @@ discoveryLoop:
 // @Success      202  {object}  map[string]interface{}  "Discovery started (status, total)"
 // @Failure      409  {object}  map[string]string  "Batch discovery already in progress"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /discovery/batch/start [post]
+// @Router       /feeds/discover-all/start [post]
 func HandleStartBatchDiscovery(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.Error(w, nil, http.StatusMethodNotAllowed)
@@ -310,7 +310,7 @@ func HandleStartBatchDiscovery(h *core.Handler, w http.ResponseWriter, r *http.R
 // @Accept       json
 // @Produce      json
 // @Success      200  {object}  core.DiscoveryState  "Discovery state (is_running, is_complete, progress, feeds, error)"
-// @Router       /discovery/batch/progress [get]
+// @Router       /feeds/discover-all/progress [get]
 func HandleGetBatchDiscoveryProgress(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		response.Error(w, nil, http.StatusMethodNotAllowed)
@@ -339,7 +339,7 @@ func HandleGetBatchDiscoveryProgress(h *core.Handler, w http.ResponseWriter, r *
 // @Accept       json
 // @Produce      json
 // @Success      200  {object}  map[string]string  "Clear status (status)"
-// @Router       /discovery/batch/clear [post]
+// @Router       /feeds/discover-all/clear [post]
 func HandleClearBatchDiscovery(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.Error(w, nil, http.StatusMethodNotAllowed)

@@ -278,7 +278,7 @@ func HandleClearReadLater(h *core.Handler, w http.ResponseWriter, r *http.Reques
 // @Accept       json
 // @Produce      json
 // @Success      200  {string}  string  "Refresh started successfully"
-// @Router       /articles/refresh [post]
+// @Router       /refresh [post]
 func HandleRefresh(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	// Mark progress as running before starting goroutine
 	// This ensures the frontend immediately sees is_running=true

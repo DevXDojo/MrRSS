@@ -20,7 +20,7 @@ import (
 // @Param end_date query string false "End date (YYYY-MM-DD format, required for period=custom)"
 // @Produce json
 // @Success 200 {object} StatSummary
-// @Router /api/statistics [get]
+// @Router /statistics [get]
 func HandleGetStatistics(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	// Get period from query parameter (default to "week")
 	period := r.URL.Query().Get("period")
@@ -100,7 +100,7 @@ func HandleGetStatistics(h *core.Handler, w http.ResponseWriter, r *http.Request
 // @Tags statistics
 // @Produce json
 // @Success 200 {object} map[string]int
-// @Router /api/statistics/all-time [get]
+// @Router /statistics/all-time [get]
 func HandleGetAllTimeStatistics(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	statsService := h.Statistics()
 	if statsService == nil {
@@ -122,7 +122,7 @@ func HandleGetAllTimeStatistics(h *core.Handler, w http.ResponseWriter, r *http.
 // @Tags statistics
 // @Produce json
 // @Success 200 {array} string
-// @Router /api/statistics/available-months [get]
+// @Router /statistics/available-months [get]
 func HandleGetAvailableMonths(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	statsService := h.Statistics()
 	if statsService == nil {
@@ -145,7 +145,7 @@ func HandleGetAvailableMonths(h *core.Handler, w http.ResponseWriter, r *http.Re
 // @Tags statistics
 // @Produce json
 // @Success 200 {object} map[string]interface{}
-// @Router /api/statistics [delete]
+// @Router /statistics [delete]
 func HandleResetStatistics(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	// Ensure it's a DELETE request
 	if r.Method != http.MethodDelete {

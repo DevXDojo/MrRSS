@@ -48,7 +48,7 @@ func HandleGetScriptsDir(h *core.Handler, w http.ResponseWriter, r *http.Request
 // @Success      200  {object}  map[string]string  "Open status (status, scripts_dir)"
 // @Failure      400  {object}  map[string]string  "Unsupported platform"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /scripts/dir/open [post]
+// @Router       /scripts/open [post]
 func HandleOpenScriptsDir(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.Error(w, nil, http.StatusMethodNotAllowed)

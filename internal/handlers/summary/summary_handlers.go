@@ -22,7 +22,7 @@ import (
 // @Success      200  {object}  map[string]interface{}  "Summary result (summary, html, sentence_count, is_too_short, cached, limit_reached, thinking)"
 // @Failure      400  {object}  map[string]string  "Bad request (invalid length parameter)"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /summarize [post]
+// @Router       /articles/summarize [post]
 func HandleSummarizeArticle(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.Error(w, nil, http.StatusMethodNotAllowed)
@@ -257,7 +257,7 @@ func getArticleContent(h *core.Handler, articleID int64, providedContent string)
 // @Produce      json
 // @Success      200  {object}  map[string]bool  "Success status"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /summaries/clear [delete]
+// @Router       /articles/clear-summaries [delete]
 func HandleClearSummaries(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodDelete {
 		response.Error(w, nil, http.StatusMethodNotAllowed)

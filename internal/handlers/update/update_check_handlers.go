@@ -105,7 +105,7 @@ func createUpdateHTTPClient(h *core.Handler, timeout time.Duration) (*http.Clien
 // @Produce      json
 // @Success      200  {object}  map[string]interface{}  "Update info (current_version, latest_version, update_available, download_url, release_notes)"
 // @Failure      500  {object}  map[string]interface{}  "Error checking for updates"
-// @Router       /update/check [get]
+// @Router       /check-updates [get]
 func HandleCheckUpdates(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		response.Error(w, nil, http.StatusMethodNotAllowed)

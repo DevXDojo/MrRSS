@@ -188,7 +188,7 @@ func HandleToggleReadLater(h *core.Handler, w http.ResponseWriter, r *http.Reque
 // @Param        limit       query     int     false  "Items per page (default: 50)"  minimum(1)
 // @Success      200  {array}   models.Article  "List of image gallery articles"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /articles/image-gallery [get]
+// @Router       /articles/images [get]
 func HandleImageGalleryArticles(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	pageStr := r.URL.Query().Get("page")
 	limitStr := r.URL.Query().Get("limit")
