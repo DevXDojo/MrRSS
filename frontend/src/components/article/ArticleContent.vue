@@ -179,6 +179,9 @@ const showChatButton = computed(() => {
 });
 
 const showFloatingToc = computed(() => appSettings.value.show_floating_toc);
+const showRelatedArticles = computed(
+  () => appSettings.value.related_articles_enabled && !props.isLoadingContent
+);
 
 // Computed to check if full-text fetching should be shown
 const showFullTextButton = computed(() => {
@@ -1519,7 +1522,7 @@ onBeforeUnmount(() => {
             />
 
             <footer
-              v-if="showFullTextButton || !isLoadingContent"
+              v-if="showFullTextButton || showRelatedArticles"
               class="article-ending"
               @keydown.enter.stop
               @keydown.space.stop
@@ -1565,7 +1568,7 @@ onBeforeUnmount(() => {
                 <span class="hidden h-px min-w-5 flex-1 bg-border @sm:block" aria-hidden="true"></span>
               </div>
               <RelatedArticles
-                v-if="!isLoadingContent"
+                v-if="showRelatedArticles"
                 :key="article.id"
                 :article-id="article.id"
                 :title-translation="relatedTitleTranslation"

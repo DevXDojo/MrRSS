@@ -6,6 +6,8 @@ import ArticleContent from './ArticleContent.vue';
 import ArticleTitle from './parts/ArticleTitle.vue';
 import ArticleBody from './parts/ArticleBody.vue';
 import ArticleSummary from './parts/ArticleSummary.vue';
+import RelatedArticles from './parts/RelatedArticles.vue';
+import { setSettingsFromRawData } from '@/composables/core/useSettings';
 import en from '@/i18n/locales/en';
 import type { Article } from '@/types/models';
 import { resetTranslationCooldown, translationQueue } from '@/utils/translationRequest';
@@ -34,7 +36,7 @@ describe('reader translation recovery', () => {
     vi.unstubAllGlobals();
   });
 
-  function reader(content: string, summary = '') {
+  function reader(content: string, summary = '', withRelated = false) {
     const mounted = shallowMount(ArticleContent, {
       props: {
         article: {
@@ -50,7 +52,7 @@ describe('reader translation recovery', () => {
       },
       global: {
         plugins: [createPinia(), createI18n({ legacy: false, locale: 'en', messages: { en } })],
-        stubs: { ArticleBody: false, TranslationQueueStatus: false },
+        stubs: { ArticleBody: false, TranslationQueueStatus: false, RelatedArticles: !withRelated },
       },
     });
     wrapper = mounted;
@@ -114,6 +116,29 @@ describe('reader translation recovery', () => {
     vi.stubGlobal('fetch', mock);
     return mock;
   }
+
+  it('skips the related search when disabled and cancels pending work on toggle', async () => {
+    vi.stubGlobal('IntersectionObserver', undefined);
+    const preferences = { related_articles_enabled: 'false', translation_enabled: 'false' };
+    setSettingsFromRawData(preferences);
+    const mock = mockTranslations(false, '', 'rss', preferences);
+    const view = reader('<p>Short article</p>', '', true);
+    const requests = () => mock.mock.calls.filter(([url]) => url.startsWith('/api/articles/related'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(view.findComponent(RelatedArticles).exists()).toBe(false);
+    expect(requests()).toHaveLength(0);
+
+    mock.mockImplementationOnce((_url, options) => new Promise<Response>((_, reject) => {
+      options?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+    }));
+    setSettingsFromRawData({ related_articles_enabled: 'true' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(requests()).toHaveLength(1);
+    setSettingsFromRawData(preferences);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(requests()[0][1]?.signal?.aborted).toBe(true);
+    expect(view.findComponent(RelatedArticles).exists()).toBe(false);
+  });
 
   it('translates the whole body on demand while preserving the original title', async () => {
     const mock = mockTranslations(false, '', 'rss', {

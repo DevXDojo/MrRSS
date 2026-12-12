@@ -113,6 +113,7 @@ type Defaults struct {
 	ProxyType string                    `json:"proxy_type"`
 	ProxyUsername string                `json:"proxy_username"`
 	RefreshMode string                  `json:"refresh_mode"`
+	RelatedArticlesEnabled bool         `json:"related_articles_enabled"`
 	RelativeTime bool                   `json:"relative_time"`
 	RememberArticlePosition bool        `json:"remember_article_position"`
 	RetryTimeoutSeconds int             `json:"retry_timeout_seconds"`
@@ -393,6 +394,8 @@ func GetString(key string) string {
 		return defaults.ProxyUsername
 	case "refresh_mode":
 		return defaults.RefreshMode
+	case "related_articles_enabled":
+		return strconv.FormatBool(defaults.RelatedArticlesEnabled)
 	case "relative_time":
 		return strconv.FormatBool(defaults.RelativeTime)
 	case "remember_article_position":

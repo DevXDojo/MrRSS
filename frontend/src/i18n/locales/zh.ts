@@ -1549,6 +1549,8 @@ const zh: TranslationMessages = {
       showText: '显示文字',
       hoverMarkAsRead: '悬停标记为已读',
       hoverMarkAsReadDesc: '鼠标悬停在文章上时自动标记为已读（不适用于稍后阅读的文章）',
+      relatedArticlesEnabled: '显示相关文章',
+      relatedArticlesEnabledDesc: '读到文末时，在本地查找并显示相关文章。关闭后将跳过查找。',
       imageGalleryEnabled: '启用多媒体库',
       imageGalleryEnabledDesc: '为图片、视频等媒体类订阅源启用多媒体瀑布流模式',
       showAdvancedSettings: '显示高级设置',

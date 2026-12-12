@@ -94,6 +94,7 @@
   "proxy_type": "https",
   "proxy_username": "",
   "refresh_mode": "fixed",
+  "related_articles_enabled": true,
   "relative_time": true,
   "remember_article_position": true,
   "retry_timeout_seconds": 60,

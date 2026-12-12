@@ -1598,6 +1598,8 @@ const en: TranslationMessages = {
       hoverMarkAsRead: 'Hover to Mark as Read',
       hoverMarkAsReadDesc:
         'Automatically mark articles as read when hovering over them (does not apply to Read Later articles)',
+      relatedArticlesEnabled: 'Show related articles',
+      relatedArticlesEnabledDesc: 'Find related articles on this device as you reach the end of an article. Turn this off to skip the search.',
       imageGalleryEnabled: 'Enable Multimedia Gallery',
       imageGalleryEnabledDesc: 'Enable multimedia waterfall mode for multimedia-focused feeds',
       showAdvancedSettings: 'Show Advanced Settings',

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import { PhArticleNyTimes, PhImages } from '@phosphor-icons/vue';
+import { PhArticleNyTimes, PhBooks, PhImages } from '@phosphor-icons/vue';
 import {
   SettingGroup,
   SettingWithToggle,
@@ -23,7 +23,7 @@ const emit = defineEmits<{
   'update:settings': [settings: SettingsData];
 }>();
 
-function updateSetting(key: keyof SettingsData, value: any) {
+function updateSetting(key: keyof SettingsData, value: boolean) {
   emit('update:settings', {
     ...props.settings,
     [key]: value,
@@ -53,6 +53,15 @@ function updateSetting(key: keyof SettingsData, value: any) {
         />
       </SubSettingItem>
     </NestedSettingsContainer>
+
+    <SettingWithToggle
+      data-setting-id="setting.reading.relatedArticlesEnabled"
+      :icon="PhBooks"
+      :title="t('setting.reading.relatedArticlesEnabled')"
+      :description="t('setting.reading.relatedArticlesEnabledDesc')"
+      :model-value="settings.related_articles_enabled"
+      @update:model-value="updateSetting('related_articles_enabled', $event)"
+    />
 
     <SettingWithToggle
       data-setting-id="setting.reading.imageGalleryEnabled"

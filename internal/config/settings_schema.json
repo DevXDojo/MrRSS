@@ -599,6 +599,13 @@
       "encrypted": false,
       "frontend_key": "showArticlePreviewImages"
     },
+    "related_articles_enabled": {
+      "type": "bool",
+      "default": true,
+      "category": "reading",
+      "encrypted": false,
+      "frontend_key": "relatedArticlesEnabled"
+    },
     "show_floating_toc": {
       "type": "bool",
       "default": false,
