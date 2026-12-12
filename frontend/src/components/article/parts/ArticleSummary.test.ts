@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createI18n } from 'vue-i18n';
+import { PhSpeakerHigh } from '@phosphor-icons/vue';
 import ArticleSummary from './ArticleSummary.vue';
 
 function testI18n() {
@@ -16,7 +17,7 @@ function testI18n() {
 afterEach(() => vi.useRealTimers());
 it.each(['local', 'ai'])(
   'shows the translated %s summary beside the original',
-  async (summaryProvider) => {
+  (summaryProvider) => {
     vi.useFakeTimers();
     const wrapper = mount(ArticleSummary, {
       props: {
@@ -35,12 +36,7 @@ it.each(['local', 'ai'])(
     try {
       expect(wrapper.text()).toContain('摘要译文');
       expect(wrapper.text()).toContain('Original English summary');
-      const read = wrapper.get('button[aria-label="article.speech.summary"]');
-      await read.trigger('click');
-      await wrapper.setProps({ translationOnlyMode: true });
-      await read.trigger('click');
-      expect(wrapper.emitted('read-aloud')).toEqual([['Original English summary'], ['摘要译文']]);
-      expect(wrapper.emitted('generate-summary')).toBeUndefined();
+      expect(wrapper.findComponent(PhSpeakerHigh).exists()).toBe(false);
     } finally {
       wrapper.unmount();
     }
@@ -62,7 +58,6 @@ it('starts manual generation from the header and lets the reader collapse the re
   try {
     const generate = wrapper.get('button');
     expect(generate.text()).toBe('setting.content.generateSummary');
-    expect(wrapper.find('button[aria-label="article.speech.summary"]').exists()).toBe(false);
     await generate.trigger('click');
     expect(wrapper.emitted('generate-summary')).toEqual([[]]);
 

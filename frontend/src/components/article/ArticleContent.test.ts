@@ -52,7 +52,7 @@ describe('reader translation recovery', () => {
       },
       global: {
         plugins: [createPinia(), createI18n({ legacy: false, locale: 'en', messages: { en } })],
-        stubs: { ArticleBody: false, TranslationQueueStatus: false, RelatedArticles: !withRelated },
+        stubs: { ArticleBody: false, ArticleSpeech: false, TranslationQueueStatus: false, RelatedArticles: !withRelated },
       },
     });
     wrapper = mounted;
@@ -138,6 +138,27 @@ describe('reader translation recovery', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(requests()[0][1]?.signal?.aborted).toBe(true);
     expect(view.findComponent(RelatedArticles).exists()).toBe(false);
+  });
+
+  it('reads only the rendered body and cancels playback when the full text replaces it', async () => {
+    mockTranslations(false, 'A summary', 'rss', { translation_enabled: 'false' });
+    const engine = Object.assign(new EventTarget(), {
+      getVoices: () => [{ lang: 'en-US', voiceURI: 'en', name: 'Local', localService: true }],
+      speak: vi.fn(),
+      cancel: vi.fn(),
+    });
+    vi.stubGlobal('speechSynthesis', engine);
+    vi.stubGlobal('SpeechSynthesisUtterance', class {
+      constructor(public text: string) {}
+    });
+    const view = reader('<p>Body <i>only</i>.</p>', 'A summary');
+    await vi.advanceTimersByTimeAsync(0);
+    view.getComponent(ArticleTitle).vm.$emit('read-aloud');
+    expect(engine.speak).toHaveBeenCalledWith(expect.objectContaining({ text: 'Body only.' }));
+    expect(view.get('.prose-content i [aria-current="true"]').text()).toBe('only');
+    await view.setProps({ articleContent: '<p>Full text</p>' });
+    expect(engine.cancel).toHaveBeenCalledOnce();
+    expect(view.find('[data-speech-sentence]').exists()).toBe(false);
   });
 
   it('translates the whole body on demand while preserving the original title', async () => {

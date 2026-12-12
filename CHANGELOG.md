@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Turn off **Show related articles** in Reading settings to hide recommendations and skip the local search at the end of each article. The option is on by default. (#1333)
-- Read an article or an existing summary aloud using a local voice on supported devices. Pause, resume, stop, or change the voice and speed in the reading pane. (#1334)
+- Read the article body aloud with a local voice on supported devices. The current sentence is highlighted. Click another sentence to jump to it, or use the reading controls to pause, resume, stop, and adjust the voice or speed. (#1334)
 
 ### Changed
 

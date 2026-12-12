@@ -259,10 +259,6 @@ const translationOnlyMode = computed(
     props.showTranslations &&
     (props.translationOnlyOverride ?? appSettings.value.translation_only_mode)
 );
-function readBody() {
-  speech.value?.start('body', articleBody.value?.getSpeechText(translationOnlyMode.value) ?? '');
-}
-
 const targetLanguage = computed(() => translationSettings.value.targetLang);
 const relatedTitleTranslation = computed(() =>
   titleTranslationEnabled.value
@@ -589,6 +585,19 @@ const { fullArticleContent, isFetchingFullArticle, fetchFullArticle } = useFullA
     if (translationEnabled.value) await translateContentParagraphs(content);
   },
 });
+
+const canReadAloud = computed(
+  () => !!displayContent.value && !props.isLoadingContent &&
+    !(translationOnlyMode.value && isTranslatingContent.value)
+);
+
+function readBody() {
+  const prose = articleBody.value?.prose;
+  if (prose && canReadAloud.value) speech.value?.start(prose, translationOnlyMode.value);
+}
+
+// Changing the rendered text invalidates the current sentence positions.
+watch([displayContent, translationOnlyMode, canReadAloud], () => speech.value?.stop());
 
 async function enterReadingMode() {
   if (!appSettings.value.full_text_fetch_enabled) {
@@ -1467,7 +1476,7 @@ onBeforeUnmount(() => {
           >
             <ArticleTitle
               :article="article"
-              :can-read-aloud="!!displayContent && !isLoadingContent"
+              :can-read-aloud="canReadAloud"
               :translated-title="showTranslations && titleTranslationEnabled ? translatedTitle : ''"
               :is-translating-title="showTranslations && isTranslatingTitle"
               :translation-enabled="translationEnabled"
@@ -1521,7 +1530,6 @@ onBeforeUnmount(() => {
               :summary-trigger-mode="summaryTriggerMode"
               :is-loading-content="props.isLoadingContent"
               @generate-summary="generateSummary(props.article, true)"
-              @read-aloud="speech?.start('summary', $event)"
             />
 
             <ArticleBody

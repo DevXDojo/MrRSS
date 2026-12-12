@@ -118,7 +118,7 @@ const en: TranslationMessages = {
     },
     speech: {
       body: 'Read aloud',
-      summary: 'Read summary aloud',
+      seek: 'Click a sentence to jump to it',
       controls: 'Read aloud controls',
       resume: 'Resume',
       stop: 'Stop',

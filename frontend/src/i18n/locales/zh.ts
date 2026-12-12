@@ -111,7 +111,7 @@ const zh: TranslationMessages = {
     },
     speech: {
       body: '朗读正文',
-      summary: '朗读摘要',
+      seek: '点击正文可跳转到该句',
       controls: '朗读控制',
       resume: '继续',
       stop: '停止',

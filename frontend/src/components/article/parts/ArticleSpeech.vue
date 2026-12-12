@@ -2,11 +2,12 @@
 import { onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { PhPause, PhPlay, PhStop, PhSpinnerGap } from '@phosphor-icons/vue';
-import { speechChunks } from '@/utils/articleSpeech';
+import { prepareArticleSpeech, speechChunks } from '@/utils/articleSpeech';
 
 const props = defineProps<{ articleId: number }>();
 const { t } = useI18n();
-const source = ref<'body' | 'summary'>();
+const article = shallowRef<ReturnType<typeof prepareArticleSpeech>>();
+const sentence = ref(0);
 const voices = shallowRef<SpeechSynthesisVoice[]>([]);
 const voiceURI = ref('');
 const rate = ref(1);
@@ -17,7 +18,7 @@ let current: SpeechSynthesisUtterance | undefined;
 let voiceTimer: number | undefined;
 
 function cancelCurrent() {
-  if (!current && !paused.value) return;
+  if (!current) return;
   // Some engines dispatch error or end synchronously on cancellation.
   current = undefined;
   window.speechSynthesis.cancel();
@@ -28,7 +29,8 @@ function stop() {
   window.clearTimeout(voiceTimer);
   window.speechSynthesis?.removeEventListener?.('voiceschanged', loadVoices);
   cancelCurrent();
-  source.value = undefined;
+  article.value?.dispose();
+  article.value = undefined;
   paused.value = false;
   voices.value = [];
   chunks = [];
@@ -39,10 +41,20 @@ function fail(message: string) {
   window.showToast(message, 'error');
 }
 
+function seek(index: number) {
+  const reading = article.value;
+  if (!reading) return;
+  if (index >= reading.sentences.length) return stop();
+  sentence.value = index;
+  position = 0;
+  chunks = speechChunks(reading.sentences[index].text);
+  reading.highlight(index);
+  if (voices.value.length) playChunk();
+}
+
 function playChunk() {
   cancelCurrent();
-  if (position >= chunks.length) return stop();
-  if (paused.value) return;
+  if (!article.value || paused.value) return;
 
   const text = chunks[position];
   const language = /\p{Script=Han}/u.test(text) ? 'zh' : 'en';
@@ -62,8 +74,8 @@ function playChunk() {
     utterance.onend = () => {
       if (current !== utterance) return;
       current = undefined;
-      position++;
-      playChunk();
+      if (++position < chunks.length) playChunk();
+      else seek(sentence.value + 1);
     };
     utterance.onerror = () => {
       if (current === utterance) fail(t('article.speech.failed'));
@@ -75,7 +87,7 @@ function playChunk() {
 }
 
 function loadVoices() {
-  if (!source.value) return;
+  if (!article.value) return;
   try {
     const available = window.speechSynthesis.getVoices().filter((voice) => voice.localService);
     const starting = !voices.value.length;
@@ -93,14 +105,13 @@ function loadVoices() {
   }
 }
 
-function start(kind: 'body' | 'summary', text: string) {
+function start(root: HTMLElement, translationOnly = false) {
   stop();
-  if (!text.trim()) return fail(t('article.speech.empty'));
   if (!window.speechSynthesis?.getVoices || !window.SpeechSynthesisUtterance)
     return fail(t('article.speech.unsupported'));
-  source.value = kind;
-  chunks = speechChunks(text);
-  position = 0;
+  article.value = prepareArticleSpeech(root, translationOnly, seek);
+  if (!article.value.sentences.length) return fail(t('article.speech.empty'));
+  seek(0);
   // Voice enumeration may finish asynchronously, especially on first use.
   window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
   voiceTimer = window.setTimeout(() => fail(t('article.speech.noVoices')), 2500);
@@ -116,20 +127,20 @@ function togglePause() {
 
 watch(() => props.articleId, stop, { flush: 'sync' });
 onBeforeUnmount(stop);
-defineExpose({ start });
+defineExpose({ start, stop });
 </script>
 
 <template>
   <div
-    v-if="source"
+    v-if="article"
     role="group"
     :aria-label="t('article.speech.controls')"
     class="flex shrink-0 flex-wrap items-center justify-center gap-2 border-b border-border bg-bg-secondary px-3 py-1.5 text-xs text-text-primary"
     @keydown.enter.stop
     @keydown.space.stop
   >
-    <span class="font-medium" role="status">
-      {{ source === 'summary' ? t('article.speech.summary') : t('article.speech.body') }}
+    <span class="font-medium tabular-nums" :title="t('article.speech.seek')">
+      {{ t('article.speech.body') }} · {{ sentence + 1 }} / {{ article.sentences.length }}
     </span>
     <template v-if="voices.length">
       <button
@@ -172,5 +183,6 @@ defineExpose({ start });
       <PhStop :size="14" weight="fill" aria-hidden="true" />
       {{ t('article.speech.stop') }}
     </button>
+    <span class="text-text-secondary">{{ t('article.speech.seek') }}</span>
   </div>
 </template>

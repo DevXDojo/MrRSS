@@ -10,12 +10,10 @@ import {
   PhCaretDown,
   PhArrowsClockwise,
   PhCopy,
-  PhSpeakerHigh,
 } from '@phosphor-icons/vue';
 import { useI18n } from 'vue-i18n';
 import { openInBrowser } from '@/utils/browser';
 import { sanitizeArticleHTML } from '@/utils/articleHtml';
-import { speechText } from '@/utils/articleSpeech';
 
 interface Props {
   summaryResult: {
@@ -51,18 +49,10 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
   'generate-summary': [];
-  'read-aloud': [text: string];
 }>();
 
 const { t } = useI18n();
 const summaryContentId = useId();
-const original = ref<HTMLElement | null>(null);
-const translation = ref<HTMLElement | null>(null);
-
-function readSummary() {
-  const content = original.value ?? translation.value;
-  if (content) emit('read-aloud', speechText(content));
-}
 
 const showSummary = ref(true);
 const showThinking = ref(false);
@@ -216,16 +206,6 @@ async function handleSummaryLinkClick(event: MouseEvent) {
         {{ t('setting.content.generateSummary') }}
       </button>
       <div v-else-if="summaryResult" class="flex items-center gap-1">
-        <button
-          v-if="summaryResult.summary && showSummary && !isLoadingSummary"
-          type="button"
-          class="rounded p-1.5 text-text-secondary transition-colors hover:bg-bg-tertiary hover:text-text-primary"
-          :title="t('article.speech.summary')"
-          :aria-label="t('article.speech.summary')"
-          @click.stop="readSummary"
-        >
-          <PhSpeakerHigh :size="18" aria-hidden="true" />
-        </button>
         <!-- Copy Button (show when summary exists and expanded) -->
         <button
           v-if="summaryResult?.summary && showSummary"
@@ -314,7 +294,6 @@ async function handleSummaryLinkClick(event: MouseEvent) {
             </div>
             <div
               v-if="shouldShowTranslatedSummary"
-              ref="translation"
               class="prose prose-sm max-w-none text-sm leading-relaxed text-text-primary select-text"
               @click="handleSummaryLinkClick"
               v-html="sanitizeArticleHTML(translatedSummary?.html || translatedSummary?.text)"
@@ -330,7 +309,6 @@ async function handleSummaryLinkClick(event: MouseEvent) {
           </div>
           <div
             v-if="!shouldShowTranslatedSummary || !translationOnlyMode"
-            ref="original"
             class="prose prose-sm max-w-none text-sm leading-relaxed text-text-primary select-text"
             @click="handleSummaryLinkClick"
             v-html="sanitizeArticleHTML(summaryResult.html || summaryResult.summary)"
