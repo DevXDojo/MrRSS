@@ -79,6 +79,9 @@
     },
     "editorconfig": {
       "minimatch": "11.0.10"
+    },
+    "css-select@4.3.0": {
+      "css-what": "8.1.0"
     }
   }
 }

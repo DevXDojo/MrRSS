@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - Update the website build toolchain’s `minimatch` dependency to address [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w).
+- Update `css-what` in the Cypress test toolchain to fix [selector serialization](https://github.com/advisories/GHSA-4x64-245j-54h4) and stack overflows when [parsing](https://github.com/advisories/GHSA-2xp8-p559-r942) or [serializing](https://github.com/advisories/GHSA-9j36-46c5-8qff) deeply nested selectors.
 
 ## [1.4.2] - 2026-12-04
 

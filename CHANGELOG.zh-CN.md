@@ -23,6 +23,7 @@
 ### 安全
 
 - 更新网站构建工具链中的 `minimatch` 依赖，修复 [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w)。
+- 更新 Cypress 测试工具链中的 `css-what`，修复[选择器序列化问题](https://github.com/advisories/GHSA-4x64-245j-54h4)，以及深层嵌套选择器在[解析](https://github.com/advisories/GHSA-2xp8-p559-r942)或[序列化](https://github.com/advisories/GHSA-9j36-46c5-8qff)时的栈溢出问题。
 
 ## [1.4.2] - 2026-12-04
 
