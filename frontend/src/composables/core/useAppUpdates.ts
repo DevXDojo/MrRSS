@@ -71,7 +71,7 @@ export function useAppUpdates() {
 
   /**
    * Check for available updates
-   * @param silent - If true, don't show toast when up to date (for startup checks)
+   * @param silent - Skip routine status toasts when startup shows its own update dialog
    */
   async function checkForUpdates(silent = false) {
     checkingUpdates.value = true;
@@ -91,11 +91,11 @@ export function useAppUpdates() {
           } else {
             window.showToast(t('common.errors.errorCheckingUpdates'), 'error');
           }
-        } else if (data.has_update) {
-          window.showToast(t('setting.update.updateAvailable'), 'info');
         } else if (!silent) {
-          // Only show "up to date" toast if not in silent mode
-          window.showToast(t('setting.update.upToDate'), 'success');
+          window.showToast(
+            t(data.has_update ? 'setting.update.updateAvailable' : 'setting.update.upToDate'),
+            data.has_update ? 'info' : 'success'
+          );
         }
       } else {
         window.showToast(t('common.errors.errorCheckingUpdates'), 'error');

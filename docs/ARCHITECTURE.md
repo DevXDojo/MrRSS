@@ -15,7 +15,7 @@
 
 MrRSS is built with a modern, modular architecture using:
 
-- **Backend**: Go 1.27+ with Wails v3 (beta) framework
+- **Backend**: Go 1.27+ with the Wails v3 framework
 - **Frontend**: Vue 3.5+ Composition API with TypeScript
 - **Database**: SQLite with pure Go implementation (`modernc.org/sqlite`)
 - **Communication**: HTTP REST API (not Wails bindings)
@@ -36,7 +36,7 @@ Handlers are organized by feature domains in `internal/handlers/`:
 
 ```plaintext
 handlers/
-├── ai/            # AI configuration test and AI search
+├── ai/            # AI profiles, configuration tests, and reading reports
 ├── article/       # Article CRUD and filtering
 ├── browser/       # URL opening in browser
 ├── chat/          # AI chat sessions and messages

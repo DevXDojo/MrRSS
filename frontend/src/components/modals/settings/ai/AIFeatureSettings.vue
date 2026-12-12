@@ -1,18 +1,8 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { PhRobot, PhChatCircleText, PhBroom } from '@phosphor-icons/vue';
 import {
-  PhRobot,
-  PhChatCircleText,
-  PhTrash,
-  PhBroom,
-  PhMagnifyingGlass,
-  PhLightning,
-  PhFloppyDisk,
-  PhChatDots,
-} from '@phosphor-icons/vue';
-import {
-  TipBox,
   SettingGroup,
   SettingWithToggle,
   NestedSettingsContainer,
@@ -90,42 +80,19 @@ async function clearAllChatSessions() {
 </script>
 
 <template>
-  <SettingGroup :icon="PhRobot" :title="t('setting.ai.aiFeatures')">
-    <!-- AI Search -->
-    <TipBox type="info" :title="t('setting.ai.isBeta')" />
-    <SettingWithToggle
-      :icon="PhMagnifyingGlass"
-      :title="t('setting.ai.aiSearchEnabled')"
-      :description="t('setting.ai.aiSearchEnabledDesc')"
-      :model-value="props.settings.ai_search_enabled"
-      @update:model-value="updateSetting('ai_search_enabled', $event)"
-    />
-
-    <NestedSettingsContainer v-if="props.settings.ai_search_enabled">
-      <SubSettingItem
-        :icon="PhRobot"
-        :title="t('setting.ai.selectProfile')"
-        :description="t('setting.ai.selectProfileForSearch')"
-      >
-        <AIProfileSelector
-          :model-value="props.settings.ai_search_profile_id"
-          @update:model-value="updateSetting('ai_search_profile_id', $event)"
-        />
-      </SubSettingItem>
-    </NestedSettingsContainer>
-
+  <SettingGroup data-setting-id="setting.ai.aiFeatures" :icon="PhRobot" :title="t('setting.ai.aiFeatures')">
     <!-- AI Chat -->
     <SettingWithToggle
+      data-setting-id="setting.ai.aiChatEnabled"
       :icon="PhChatCircleText"
       :title="t('setting.ai.aiChatEnabled')"
-      :description="t('setting.ai.aiChatEnabledDesc')"
       :model-value="props.settings.ai_chat_enabled"
       @update:model-value="updateSetting('ai_chat_enabled', $event)"
     />
 
     <NestedSettingsContainer v-if="props.settings.ai_chat_enabled">
       <SubSettingItem
-        :icon="PhFloppyDisk"
+        data-setting-id="setting.ai.saveChatHistory"
         :title="t('setting.ai.saveChatHistory')"
         :description="t('setting.ai.saveChatHistoryDesc')"
       >
@@ -136,9 +103,8 @@ async function clearAllChatSessions() {
       </SubSettingItem>
 
       <SubSettingItem
-        :icon="PhRobot"
+        data-setting-id="aiChatProfile"
         :title="t('setting.ai.selectProfile')"
-        :description="t('setting.ai.selectProfileForChat')"
       >
         <AIProfileSelector
           :model-value="props.settings.ai_chat_profile_id"
@@ -147,24 +113,26 @@ async function clearAllChatSessions() {
       </SubSettingItem>
 
       <SubSettingItem
-        :icon="PhChatDots"
+        data-setting-id="setting.ai.responsePreferences"
         :title="t('setting.ai.responsePreferences')"
         :description="t('setting.ai.responsePreferencesDesc')"
-        layout="column"
+        layout="editor"
       >
         <TextAreaControl
           id="ai-chat-response-preferences"
           :model-value="props.settings.ai_chat_response_preferences"
           :placeholder="t('setting.ai.responsePreferencesPlaceholder')"
           :rows="4"
+          compact
           @update:model-value="updateSetting('ai_chat_response_preferences', $event)"
         />
       </SubSettingItem>
 
       <SubSettingItem
-        :icon="PhLightning"
+        data-setting-id="setting.ai.quickPrompts"
         :title="t('setting.ai.quickPrompts')"
         :description="t('setting.ai.quickPromptsDesc')"
+        layout="editor"
       >
         <AIChatQuickPromptsSettings
           :model-value="props.settings.ai_chat_quick_prompts"
@@ -173,10 +141,9 @@ async function clearAllChatSessions() {
       </SubSettingItem>
 
       <SubSettingItem
+        data-setting-id="setting.ai.clearAllChats"
         v-if="props.settings.ai_chat_save_history"
-        :icon="PhTrash"
         :title="t('setting.ai.clearAllChats')"
-        :description="t('setting.ai.clearAllChatsDesc')"
       >
         <button
           type="button"

@@ -3,7 +3,7 @@ import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useSettings } from '@/composables/core/useSettings';
 import { PhPalette, PhUpload, PhTrash, PhCheck, PhBookOpen } from '@phosphor-icons/vue';
-import { SettingGroup, SettingItem } from '@/components/settings';
+import { ButtonControl, SettingGroup, SettingItem } from '@/components/settings';
 import '@/components/settings/styles.css';
 import type { SettingsData } from '@/types/settings';
 import { openInBrowser } from '@/utils/browser';
@@ -127,63 +127,50 @@ const handleDeleteCSS = async () => {
 </script>
 
 <template>
-  <SettingGroup :icon="PhPalette" :title="t('setting.tab.customization')">
+  <SettingGroup data-setting-id="setting.tab.customization" :icon="PhPalette" :title="t('setting.tab.customization')">
     <!-- Custom CSS Setting -->
-    <SettingItem :icon="PhPalette" :title="t('setting.customization.css')">
-      <template #description>
-        <div class="text-xs text-text-secondary hidden sm:block">
-          {{ t('setting.customization.cssDesc') }}
-        </div>
-        <div v-if="hasCustomCSS" class="flex items-center gap-1 mt-1">
-          <PhCheck :size="14" class="text-green-500" />
-          <span class="text-xs text-text-secondary">{{
-            t('setting.customization.cssApplied')
-          }}</span>
-        </div>
-        <!-- Documentation Link -->
-        <button
-          type="button"
-          class="text-xs text-accent hover:underline flex items-center gap-1 mt-1"
-          @click="openDocumentation"
-        >
-          <PhBookOpen :size="12" />
-          {{ t('setting.customization.cssGuide') }}
-        </button>
+    <SettingItem
+      data-setting-id="setting.customization.css"
+      :icon="PhPalette"
+      :title="t('setting.customization.css')"
+      :description="t('setting.customization.cssDesc')"
+    >
+      <template v-if="hasCustomCSS" #meta>
+        <span class="inline-flex items-center gap-1">
+          <PhCheck :size="14" class="text-green-500" aria-hidden="true" />
+          {{ t('setting.customization.cssApplied') }}
+        </span>
       </template>
 
       <template #action>
-        <div class="flex items-center gap-2">
-          <button
+        <div class="flex flex-wrap items-center justify-end gap-1">
+          <ButtonControl
+            :label="t('setting.customization.cssGuide')"
+            :icon="PhBookOpen"
+            type="secondary"
+            class="text-xs"
+            @click="openDocumentation"
+          />
+          <ButtonControl
             v-if="!hasCustomCSS"
-            class="btn-secondary"
+            :label="uploading ? t('common.pagination.uploading') : t('setting.customization.cssUpload')"
+            :icon="PhUpload"
+            type="secondary"
+            class="text-xs"
             :disabled="uploading"
             @click="handleFileUpload"
-          >
-            <PhUpload v-if="!uploading" :size="16" class="sm:w-5 sm:h-5" />
-            <span class="hidden sm:inline">{{
-              uploading ? t('common.pagination.uploading') : t('setting.customization.cssUpload')
-            }}</span>
-          </button>
-          <button
-            v-if="hasCustomCSS"
-            class="btn-danger"
+          />
+          <ButtonControl
+            v-else
+            :label="deleteLoading ? t('common.pagination.deleting') : t('setting.customization.deleteCSS')"
+            :icon="PhTrash"
+            type="danger"
+            class="text-xs"
             :disabled="deleteLoading"
             @click="handleDeleteCSS"
-          >
-            <PhTrash v-if="!deleteLoading" :size="16" class="sm:w-5 sm:h-5" />
-            <span class="hidden sm:inline">{{
-              deleteLoading ? t('common.pagination.deleting') : t('setting.customization.deleteCSS')
-            }}</span>
-          </button>
+          />
         </div>
       </template>
     </SettingItem>
   </SettingGroup>
 </template>
-
-<style scoped>
-@reference "../../../../style.css";
-.btn-danger {
-  @apply bg-bg-tertiary border border-border text-red-500 px-3 sm:px-4 py-1.5 sm:py-2 rounded-md cursor-pointer flex items-center gap-1.5 sm:gap-2 font-medium hover:bg-bg-secondary transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
-}
-</style>

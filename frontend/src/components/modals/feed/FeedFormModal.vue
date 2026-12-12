@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhArrowClockwise, PhCaretDown, PhCaretRight } from '@phosphor-icons/vue';
+import { PhArrowClockwise, PhCaretDown, PhCaretRight, PhRss } from '@phosphor-icons/vue';
 import type { Feed } from '@/types/models';
 import { useFeedForm } from '@/composables/feed/useFeedForm';
 import { useFeedPreview } from '@/composables/feed/useFeedPreview';
 import FeedPreview from './FeedPreview.vue';
 import { useSettings } from '@/composables/core/useSettings';
 import BaseModal from '@/components/common/BaseModal.vue';
+import OverlayTabs from '@/components/common/OverlayTabs.vue';
 import ModalFooter from '@/components/common/ModalFooter.vue';
 import UrlInput from './parts/UrlInput.vue';
 import ScriptSelector from './parts/ScriptSelector.vue';
@@ -93,6 +94,20 @@ const {
   selectedTags,
 } = useFeedForm(props.feed);
 
+const sourceId = useId();
+const sourceTypes = computed(() => [
+  { id: 'url' as const, label: t('modal.feed.sourceRSS') },
+  { id: 'script' as const, label: t('modal.feed.sourceScript') },
+  { id: 'xpath' as const, label: 'XPath' },
+  { id: 'email' as const, label: t('modal.feed.sourceEmail') },
+]);
+const previewTrigger = useTemplateRef<HTMLButtonElement>('previewTrigger');
+const previewHeading = useTemplateRef<HTMLElement>('previewHeading');
+const urlField = useTemplateRef<InstanceType<typeof UrlInput>>('urlField');
+const submitError = ref('');
+const saveErrorKey = computed(() =>
+  props.mode === 'add' ? 'common.errors.addingFeed' : 'common.errors.savingSettings'
+);
 const showPreview = ref(false);
 const {
   preview,
@@ -104,6 +119,58 @@ const {
 const canPreview = computed(
   () =>
     props.mode === 'add' && feedType.value === 'url' && !!url.value.trim() && !isUrlInvalid.value
+);
+const suggestedCategory = ref('');
+const categoryRequest = computed(() => {
+  if (
+    props.mode !== 'add' ||
+    category.value ||
+    showCustomCategory.value ||
+    isSubmitting.value ||
+    existingCategories.value.length === 0
+  )
+    return null;
+
+  if (feedType.value === 'url') {
+    if (!canPreview.value || url.value.trim() === 'rsshub://') return null;
+    return {
+      url: url.value.trim(),
+      proxy_enabled: proxyMode.value !== 'none',
+      proxy_url: proxyMode.value === 'custom' ? buildProxyUrl() : '',
+    };
+  }
+  return title.value.trim().length >= 2 ? { title: title.value.trim() } : null;
+});
+
+watch(
+  categoryRequest,
+  (input, _, onCleanup) => {
+    suggestedCategory.value = '';
+    if (!input) return;
+    const request = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch('/api/feeds/suggest-category', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(input),
+          signal: request.signal,
+        });
+        if (!response.ok) return;
+        const result: { category: string } = await response.json();
+        if (!request.signal.aborted && existingCategories.value.includes(result.category)) {
+          suggestedCategory.value = result.category;
+        }
+      } catch {
+        // Classification is optional and must never interrupt subscription setup.
+      }
+    }, 850);
+    onCleanup(() => {
+      clearTimeout(timer);
+      request.abort();
+    });
+  },
+  { immediate: true }
 );
 
 watch(
@@ -117,6 +184,7 @@ watch(
 function startPreview() {
   if (!canPreview.value || isSubmitting.value) return;
   showPreview.value = true;
+  void nextTick(() => previewHeading.value?.focus());
   void loadPreview({
     url: url.value.trim(),
     proxy_enabled: proxyMode.value !== 'none',
@@ -126,6 +194,14 @@ function startPreview() {
 function backFromPreview() {
   resetPreview();
   showPreview.value = false;
+  void nextTick(() => previewTrigger.value?.focus());
+}
+
+function canClose() {
+  if (isSubmitting.value) return false;
+  if (!showPreview.value) return true;
+  backFromPreview();
+  return false;
 }
 
 const emit = defineEmits<{
@@ -143,6 +219,13 @@ async function reloadFeed() {
 
   isReloading.value = true;
   try {
+    const confirmed = await window.showConfirm({
+      title: t('modal.feed.reloadFeed'),
+      message: t('modal.feed.reloadFeedConfirm', { name: props.feed.title }),
+      confirmText: t('modal.feed.reloadFeed'),
+      isDanger: true,
+    });
+    if (!confirmed) return;
     const response = await fetch(`/api/feeds/refresh?id=${props.feed.id}&reset_read=true`, {
       method: 'POST',
     });
@@ -158,14 +241,16 @@ async function reloadFeed() {
 }
 
 function insertRSSHubPrefix() {
-  url.value = 'rsshub://';
+  if (!url.value.startsWith('rsshub://')) url.value = 'rsshub://';
+  void nextTick(() => urlField.value?.focus());
 }
 
 async function submit() {
-  if (!isFormValid.value) {
+  if (isSubmitting.value || !isFormValid.value) {
     return;
   }
   isSubmitting.value = true;
+  submitError.value = '';
 
   try {
     const body: Record<string, string | boolean | number | number[]> = {
@@ -282,28 +367,15 @@ async function submit() {
           close();
           window.showToast(t('modal.feed.duplicateFeedSelected'), 'info');
         } else {
-          window.showToast(t('modal.feed.duplicateFeedURL'), 'error');
+          submitError.value = t('modal.feed.duplicateFeedURL');
         }
         return;
       }
 
-      // Check if it's an XPath error for better display
-      if (feedType.value === 'xpath' && errorText.includes('XPath')) {
-        // For XPath errors, show a more detailed toast
-        const errorKey = props.mode === 'add' ? 'errorAddingFeed' : 'errorUpdatingFeed';
-        const title = t(errorKey);
-        let formattedMessage = `${title}:\n${errorText}`;
-
-        window.showToast(formattedMessage, 'error', 8000); // Show for 8 seconds for XPath errors
-      } else {
-        // For other errors, show the standard format
-        const errorKey = props.mode === 'add' ? 'errorAddingFeed' : 'errorUpdatingFeed';
-        window.showToast(`${t(errorKey)}: ${errorText}`, 'error');
-      }
+      submitError.value = [t(saveErrorKey.value), errorText].filter(Boolean).join(' — ');
     }
   } catch {
-    const errorKey = props.mode === 'add' ? 'errorAddingFeed' : 'errorUpdatingFeed';
-    window.showToast(t(errorKey), 'error');
+    submitError.value = t(saveErrorKey.value);
   } finally {
     isSubmitting.value = false;
   }
@@ -325,7 +397,21 @@ const submitButtonText = computed(() => {
 </script>
 
 <template>
-  <BaseModal :title="modalTitle" :size="showPreview ? 'lg' : 'md'" :z-index="70" @close="close">
+  <BaseModal
+    :title="modalTitle"
+    :size="showPreview || feedType === 'xpath' || feedType === 'email' ? '2xl' : 'xl'"
+    :z-index="70"
+    :loading="isSubmitting"
+    :closable="!showPreview"
+    :before-close="canClose"
+    @close="close"
+  >
+    <template #header>
+      <h3 ref="previewHeading" tabindex="-1" class="overlay-focus-anchor feed-form-title">
+        <PhRss :size="19" aria-hidden="true" />
+        {{ modalTitle }}
+      </h3>
+    </template>
     <FeedPreview
       v-if="showPreview"
       :preview="preview"
@@ -333,82 +419,46 @@ const submitButtonText = computed(() => {
       :failed="previewFailed"
       @retry="startPreview"
     />
-    <!-- Form Content -->
-    <div v-else class="p-4 sm:p-6 scroll-smooth">
-      <div class="mb-3 sm:mb-4">
-        <label class="block mb-1 sm:mb-1.5 font-semibold text-xs sm:text-sm text-text-secondary">
-          {{ t('common.form.title') }}
-        </label>
-        <input
-          v-model="title"
-          type="text"
-          :placeholder="mode === 'add' ? t('modal.feed.titlePlaceholder') : ''"
-          class="input-field"
-        />
-      </div>
-
-      <!-- Content switching with different modes -->
-      <!-- URL Input (default mode) -->
-      <div v-if="feedType === 'url'" key="url-mode" class="mb-3 sm:mb-4">
-        <UrlInput v-model="url" :mode="mode" :is-invalid="mode === 'add' && isUrlInvalid" />
-
-        <!-- Mode switching links -->
-        <div class="mt-3 text-center">
-          <div class="text-xs text-text-tertiary">
-            {{ mode === 'add' ? t('common.text.orTry') : t('common.action.switchTo') }}
+    <fieldset v-else :disabled="isSubmitting" class="feed-form min-w-0">
+      <OverlayTabs
+        v-model="feedType"
+        :items="sourceTypes"
+        :id-prefix="sourceId"
+        :label="t('modal.feed.sourceType')"
+        :disabled="isSubmitting"
+      />
+      <div
+        :id="sourceId + '-panel-' + feedType"
+        role="tabpanel"
+        :aria-labelledby="sourceId + '-tab-' + feedType"
+        class="feed-source-panel"
+      >
+        <template v-if="feedType === 'url'">
+          <UrlInput ref="urlField" v-model="url" :mode="mode" :is-invalid="isUrlInvalid" />
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
             <button
+              v-if="mode === 'add'"
+              ref="previewTrigger"
               type="button"
-              class="text-xs text-accent hover:underline mx-1"
-              @click="feedType = 'script'"
+              class="source-link"
+              :disabled="!canPreview || isSubmitting"
+              @click="startPreview"
             >
-              {{ t('setting.customization.script') }}
+              {{ t('modal.feed.previewTitle') }}
             </button>
-            {{ t('common.text.or') }}
             <button
+              v-if="isRSSHubEnabled"
               type="button"
-              class="text-xs text-accent hover:underline mx-1"
-              @click="feedType = 'xpath'"
+              class="source-link"
+              @click="insertRSSHubPrefix"
             >
-              {{ t('modal.feed.xpath') }}
+              <img src="/assets/plugin_icons/rsshub.svg" class="size-3" alt="" />
+              {{ t('modal.feed.useRSSHub') }}
             </button>
-            {{ t('common.text.or') }}
-            <button
-              type="button"
-              class="text-xs text-accent hover:underline mx-1"
-              @click="feedType = 'email'"
-            >
-              {{ t('modal.feed.email') }}
-            </button>
-            <template v-if="isRSSHubEnabled">
-              {{ t('common.text.or') }}
-              <button
-                type="button"
-                class="text-xs text-accent hover:underline mx-1 inline-flex items-center gap-1"
-                @click="insertRSSHubPrefix"
-              >
-                <img src="/assets/plugin_icons/rsshub.svg" class="w-3 h-3" alt="RSSHub" />
-                RSSHub
-              </button>
-            </template>
           </div>
-        </div>
-      </div>
-
-      <!-- Script Selection (advanced mode) -->
-      <div v-else-if="feedType === 'script'" key="script-mode" class="mb-3 sm:mb-4">
-        <!-- Back to URL link -->
-        <div class="mb-3 text-center">
-          <button
-            type="button"
-            class="text-xs text-accent hover:underline transition-colors"
-            @click="feedType = 'url'"
-          >
-            ← {{ t('article.action.backToUrl') }}
-          </button>
-        </div>
-
-        <!-- Script Selection Component -->
+        </template>
         <ScriptSelector
+          v-else-if="feedType === 'script'"
           v-model="scriptPath"
           :mode="mode"
           :is-invalid="mode === 'add' && isScriptInvalid"
@@ -416,64 +466,8 @@ const submitButtonText = computed(() => {
           :scripts-dir="scriptsDir"
           @open-scripts-folder="openScriptsFolder"
         />
-
-        <!-- Switch to other mode links -->
-        <div class="mt-3 text-center">
-          <div class="text-xs text-text-tertiary">
-            {{ mode === 'add' ? t('common.text.orTry') : t('common.action.switchTo') }}
-            <button
-              type="button"
-              class="text-xs text-accent hover:underline mx-1"
-              @click="feedType = 'url'"
-            >
-              {{ t('modal.feed.rssUrl') }}
-            </button>
-            {{ t('common.text.or') }}
-            <button
-              type="button"
-              class="text-xs text-accent hover:underline mx-1"
-              @click="feedType = 'xpath'"
-            >
-              {{ t('modal.feed.xpath') }}
-            </button>
-            {{ t('common.text.or') }}
-            <button
-              type="button"
-              class="text-xs text-accent hover:underline mx-1"
-              @click="feedType = 'email'"
-            >
-              {{ t('modal.feed.email') }}
-            </button>
-            <template v-if="isRSSHubEnabled">
-              {{ t('common.text.or') }}
-              <button
-                type="button"
-                class="text-xs text-accent hover:underline mx-1 inline-flex items-center gap-1"
-                @click="insertRSSHubPrefix"
-              >
-                <img src="/assets/plugin_icons/rsshub.svg" class="w-3 h-3" alt="RSSHub" />
-                RSSHub
-              </button>
-            </template>
-          </div>
-        </div>
-      </div>
-
-      <!-- XPath Configuration (advanced mode) -->
-      <div v-else-if="feedType === 'xpath'" key="xpath-mode" class="mb-3 sm:mb-4">
-        <!-- Back to URL link -->
-        <div class="mb-3 text-center">
-          <button
-            type="button"
-            class="text-xs text-accent hover:underline transition-colors"
-            @click="feedType = 'url'"
-          >
-            ← {{ t('article.action.backToUrl') }}
-          </button>
-        </div>
-
-        <!-- XPath Configuration Component -->
         <XPathConfig
+          v-else-if="feedType === 'xpath'"
           :mode="mode"
           :url="url"
           :proxy-enabled="proxyMode !== 'none'"
@@ -503,64 +497,8 @@ const submitButtonText = computed(() => {
           @update:xpath-item-categories="xpathItemCategories = $event"
           @update:xpath-item-uid="xpathItemUid = $event"
         />
-
-        <!-- Switch to other mode links -->
-        <div class="mt-3 text-center">
-          <div class="text-xs text-text-tertiary">
-            {{ mode === 'add' ? t('common.text.orTry') : t('common.action.switchTo') }}
-            <button
-              type="button"
-              class="text-xs text-accent hover:underline mx-1"
-              @click="feedType = 'url'"
-            >
-              {{ t('modal.feed.rssUrl') }}
-            </button>
-            {{ t('common.text.or') }}
-            <button
-              type="button"
-              class="text-xs text-accent hover:underline mx-1"
-              @click="feedType = 'script'"
-            >
-              {{ t('setting.customization.script') }}
-            </button>
-            {{ t('common.text.or') }}
-            <button
-              type="button"
-              class="text-xs text-accent hover:underline mx-1"
-              @click="feedType = 'email'"
-            >
-              {{ t('modal.feed.email') }}
-            </button>
-            <template v-if="isRSSHubEnabled">
-              {{ t('common.text.or') }}
-              <button
-                type="button"
-                class="text-xs text-accent hover:underline mx-1 inline-flex items-center gap-1"
-                @click="insertRSSHubPrefix"
-              >
-                <img src="/assets/plugin_icons/rsshub.svg" class="w-3 h-3" alt="RSSHub" />
-                RSSHub
-              </button>
-            </template>
-          </div>
-        </div>
-      </div>
-
-      <!-- Email Configuration (newsletter mode) -->
-      <div v-else-if="feedType === 'email'" key="email-mode" class="mb-3 sm:mb-4">
-        <!-- Back to URL link -->
-        <div class="mb-3 text-center">
-          <button
-            type="button"
-            class="text-xs text-accent hover:underline transition-colors"
-            @click="feedType = 'url'"
-          >
-            ← {{ t('article.action.backToUrl') }}
-          </button>
-        </div>
-
-        <!-- Email Configuration Component -->
         <EmailConfig
+          v-else-if="feedType === 'email'"
           :mode="mode"
           :email-address="emailAddress"
           :imap-server="imapServer"
@@ -575,67 +513,54 @@ const submitButtonText = computed(() => {
           @update:password="emailPassword = $event"
           @update:folder="emailFolder = $event"
         />
-
-        <!-- Switch to other mode links -->
-        <div class="mt-3 text-center">
-          <div class="text-xs text-text-tertiary">
-            {{ mode === 'add' ? t('common.text.orTry') : t('common.action.switchTo') }}
-            <button
-              type="button"
-              class="text-xs text-accent hover:underline mx-1"
-              @click="feedType = 'url'"
-            >
-              {{ t('modal.feed.rssUrl') }}
-            </button>
-            {{ t('common.text.or') }}
-            <button
-              type="button"
-              class="text-xs text-accent hover:underline mx-1"
-              @click="feedType = 'xpath'"
-            >
-              {{ t('modal.feed.xpath') }}
-            </button>
-            {{ t('common.text.or') }}
-            <button
-              type="button"
-              class="text-xs text-accent hover:underline mx-1"
-              @click="feedType = 'script'"
-            >
-              {{ t('setting.customization.script') }}
-            </button>
-            <template v-if="isRSSHubEnabled">
-              {{ t('common.text.or') }}
-              <button
-                type="button"
-                class="text-xs text-accent hover:underline mx-1 inline-flex items-center gap-1"
-                @click="insertRSSHubPrefix"
-              >
-                <img src="/assets/plugin_icons/rsshub.svg" class="w-3 h-3" alt="RSSHub" />
-                RSSHub
-              </button>
-            </template>
-          </div>
-        </div>
       </div>
 
-      <CategorySelector
-        :category="category"
-        :category-selection="categorySelection"
-        :show-custom-category="showCustomCategory"
-        :existing-categories="existingCategories"
-        @update:category="category = $event"
-        @update:category-selection="categorySelection = $event"
-        @update:show-custom-category="showCustomCategory = $event"
-        @handle-category-change="handleCategoryChange"
-      />
+      <label class="feed-title-field block">
+        <span class="mb-1 block text-sm font-medium">
+          {{ t('common.form.title') }}
+        </span>
+        <input
+          v-model="title"
+          type="text"
+          :placeholder="mode === 'add' ? t('modal.feed.titlePlaceholder') : ''"
+          class="input-field"
+        />
+      </label>
 
-      <TagSelector :selected-tags="selectedTags" @update:selected-tags="selectedTags = $event" />
+      <section class="feed-organization" :aria-label="t('modal.feed.organization')">
+        <h4 class="feed-organization-title">{{ t('modal.feed.organization') }}</h4>
+        <div class="feed-taxonomy">
+          <div class="min-w-0">
+            <CategorySelector
+              :category="category"
+              :category-selection="categorySelection"
+              :show-custom-category="showCustomCategory"
+              :existing-categories="existingCategories"
+              @update:category="category = $event"
+              @update:category-selection="categorySelection = $event"
+              @update:show-custom-category="showCustomCategory = $event"
+              @handle-category-change="handleCategoryChange"
+            />
+            <button
+              v-if="suggestedCategory && !category"
+              type="button"
+              class="-mt-2 mb-3 block text-left text-xs text-accent hover:underline"
+              data-testid="suggested-feed-category"
+              @click="handleCategoryChange(suggestedCategory)"
+            >
+              {{ t('modal.feed.suggestedCategory', { category: suggestedCategory }) }}
+            </button>
+          </div>
+          <TagSelector :selected-tags="selectedTags" @update:selected-tags="selectedTags = $event" />
+        </div>
+      </section>
 
       <!-- Advanced Settings Toggle -->
-      <div class="mb-3 sm:mb-4">
+      <div class="feed-advanced-toggle">
         <button
           type="button"
-          class="flex items-center gap-1 text-xs sm:text-sm text-accent hover:text-accent-hover transition-colors"
+          class="overlay-button overlay-secondary"
+          :aria-expanded="showAdvancedSettings"
           @click="showAdvancedSettings = !showAdvancedSettings"
         >
           <PhCaretRight
@@ -687,10 +612,17 @@ const submitButtonText = computed(() => {
         @update:refresh-mode="refreshMode = $event"
         @update:refresh-interval="refreshInterval = $event"
       />
-    </div>
+    </fieldset>
 
     <!-- Footer -->
     <template #footer>
+      <p
+        v-if="submitError"
+        role="alert"
+        class="mb-2 max-h-24 overflow-auto break-words text-sm text-[var(--overlay-danger)]"
+      >
+        {{ submitError }}
+      </p>
       <ModalFooter
         align="right"
         class="sm:w-full"
@@ -708,18 +640,9 @@ const submitButtonText = computed(() => {
       >
         <template #left>
           <button
-            v-if="mode === 'add' && feedType === 'url' && !showPreview"
-            type="button"
-            class="text-accent text-sm font-semibold disabled:opacity-50"
-            :disabled="!canPreview || isSubmitting"
-            @click="startPreview"
-          >
-            {{ t('modal.feed.previewTitle') }}
-          </button>
-          <button
             v-if="mode === 'edit' && feed"
             type="button"
-            class="sm:mr-auto inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-lg border border-border text-sm sm:text-base font-semibold text-text-primary hover:bg-bg-tertiary transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
+            class="overlay-button overlay-ghost me-auto"
             :disabled="isSubmitting || isReloading"
             @click="reloadFeed"
           >
@@ -734,7 +657,84 @@ const submitButtonText = computed(() => {
 
 <style scoped>
 @reference "../../../style.css";
+.feed-form-title {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font: 700 calc(1.375rem * var(--ui-font-scale)) / 1.2 var(--ui-font-family);
+}
+
+.feed-form-title svg {
+  flex: none;
+  color: var(--accent-color);
+}
+
+.feed-form {
+  container-type: inline-size;
+  padding: 1rem clamp(0.875rem, 3vw, 1.5rem) 1.25rem;
+}
+
+.feed-source-panel {
+  display: grid;
+  gap: 0.625rem;
+  padding: 1rem;
+  background: var(--overlay-inset);
+  border-inline: 1px solid var(--overlay-line);
+  border-bottom: 1px solid var(--overlay-line);
+}
+
+.feed-title-field {
+  margin-block: 1.25rem;
+}
+
 .input-field {
-  @apply w-full p-2 sm:p-2.5 border border-border rounded-md bg-bg-tertiary text-text-primary text-xs sm:text-sm focus:border-accent focus:outline-none transition-colors;
+  @apply w-full p-2 sm:p-2.5 border border-border bg-bg-primary text-text-primary text-sm focus:border-accent transition-colors;
+  border-radius: var(--ui-radius-control);
+}
+
+.feed-organization {
+  border-top: 1px solid var(--overlay-line);
+  padding-top: 1rem;
+}
+
+.feed-organization-title {
+  font-size: 0.875rem;
+  font-weight: 650;
+  margin-bottom: 0.75rem;
+}
+
+.feed-taxonomy {
+  display: grid;
+  gap: 0 1rem;
+}
+
+.feed-advanced-toggle {
+  border-top: 1px solid var(--overlay-line);
+  padding-block-start: 0.875rem;
+  margin-block-end: 0.5rem;
+}
+
+@container (min-width: 26rem) {
+  .feed-taxonomy {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.source-link {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  min-height: 2rem;
+  color: var(--accent-color);
+  font-size: 0.8125rem;
+  font-weight: 550;
+}
+
+.source-link:not(:disabled):hover {
+  text-decoration: underline;
+}
+.source-link:disabled {
+  color: var(--text-secondary);
+  opacity: 0.55;
 }
 </style>

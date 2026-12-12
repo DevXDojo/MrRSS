@@ -34,20 +34,8 @@ func HandleDiscoverAllFeeds(h *core.Handler, w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// Get all existing feed URLs for deduplication
-	subscribedURLs, err := h.DB.GetAllFeedURLs()
-	if err != nil {
-		log.Printf("Error getting subscribed URLs: %v", err)
-		subscribedURLs = make(map[string]bool) // Continue with empty set
-	}
-
-	// Filter feeds that haven't been discovered yet
-	var feedsToDiscover []models.Feed
-	for _, feed := range feeds {
-		if !feed.DiscoveryCompleted {
-			feedsToDiscover = append(feedsToDiscover, feed)
-		}
-	}
+	subscribedURLs := subscribedFeedKeys(h)
+	feedsToDiscover := pendingDiscoveryFeeds(feeds, r.URL.Query().Get("rescan") == "true")
 
 	if len(feedsToDiscover) == 0 {
 		response.JSON(w, map[string]interface{}{
@@ -59,42 +47,26 @@ func HandleDiscoverAllFeeds(h *core.Handler, w http.ResponseWriter, r *http.Requ
 	}
 
 	// Discover feeds with timeout
-	ctx, cancel := context.WithTimeout(context.Background(), core.BatchDiscoveryTimeout)
+	ctx, cancel := context.WithTimeout(r.Context(), core.BatchDiscoveryTimeout)
 	defer cancel()
 
-	allDiscovered := make(map[string][]discovery.DiscoveredBlog)
-	discoveredCount := 0
+	matches := make(batchMatches)
 
 	log.Printf("Starting batch discovery for %d feeds", len(feedsToDiscover))
 
-discoveryLoop:
 	for _, feed := range feedsToDiscover {
-		select {
-		case <-ctx.Done():
-			log.Println("Batch discovery cancelled: timeout")
-			break discoveryLoop
-		default:
+		if ctx.Err() != nil {
+			break
 		}
 
 		log.Printf("Discovering from feed: %s (%s)", feed.Title, feed.URL)
-		discovered, err := h.DiscoveryService.DiscoverFromFeed(ctx, feed.URL)
+		discovered, err := discoverSubscription(ctx, h, feed, nil)
 		if err != nil {
 			log.Printf("Error discovering from feed %s: %v", feed.Title, err)
 			continue
 		}
 
-		// Filter out already-subscribed feeds
-		filtered := make([]discovery.DiscoveredBlog, 0)
-		for _, blog := range discovered {
-			if !subscribedURLs[blog.RSSFeed] {
-				filtered = append(filtered, blog)
-			}
-		}
-
-		if len(filtered) > 0 {
-			allDiscovered[feed.Title] = filtered
-			discoveredCount += len(filtered)
-		}
+		matches.add(feed.Title, discovered, subscribedURLs)
 
 		// Mark the feed as discovered
 		if err := h.DB.MarkFeedDiscovered(feed.ID); err != nil {
@@ -102,13 +74,30 @@ discoveryLoop:
 		}
 	}
 
-	log.Printf("Batch discovery complete: discovered %d feeds from %d sources", discoveredCount, len(feedsToDiscover))
+	allDiscovered := make(map[string][]discovery.DiscoveredBlog)
+	for _, blog := range matches.sorted() {
+		source := matches[discovery.FeedURLKey(blog.RSSFeed)].source
+		allDiscovered[source] = append(allDiscovered[source], blog)
+	}
 
 	response.JSON(w, map[string]interface{}{
 		"discovered_from": len(feedsToDiscover),
-		"feeds_found":     discoveredCount,
+		"feeds_found":     len(matches),
 		"feeds":           allDiscovered,
 	})
+}
+
+func pendingDiscoveryFeeds(feeds []models.Feed, rescan bool) []models.Feed {
+	if rescan {
+		return feeds
+	}
+	var pending []models.Feed
+	for _, feed := range feeds {
+		if !feed.DiscoveryCompleted {
+			pending = append(pending, feed)
+		}
+	}
+	return pending
 }
 
 // HandleStartBatchDiscovery starts batch discovery in the background.
@@ -126,181 +115,89 @@ func HandleStartBatchDiscovery(h *core.Handler, w http.ResponseWriter, r *http.R
 		response.Error(w, nil, http.StatusMethodNotAllowed)
 		return
 	}
+	feeds, err := h.DB.GetFeeds()
+	if err != nil {
+		response.Error(w, err, http.StatusInternalServerError)
+		return
+	}
+	subscribedURLs := subscribedFeedKeys(h)
+	feedsToDiscover := pendingDiscoveryFeeds(feeds, r.URL.Query().Get("rescan") == "true")
 
-	// Check if a discovery is already running
 	h.DiscoveryMu.Lock()
 	if h.BatchDiscoveryState != nil && h.BatchDiscoveryState.IsRunning {
 		h.DiscoveryMu.Unlock()
 		response.Error(w, fmt.Errorf("batch discovery already in progress"), http.StatusConflict)
 		return
 	}
-
-	// Initialize state
-	h.BatchDiscoveryState = &core.DiscoveryState{
-		IsRunning:  true,
-		IsComplete: false,
-		Progress: discovery.Progress{
-			Stage:   "starting",
-			Message: "Starting batch discovery",
-		},
-	}
-	h.DiscoveryMu.Unlock()
-
-	// Get all feeds
-	feeds, err := h.DB.GetFeeds()
-	if err != nil {
-		h.DiscoveryMu.Lock()
-		h.BatchDiscoveryState.IsRunning = false
-		h.BatchDiscoveryState.IsComplete = true
-		h.BatchDiscoveryState.Error = err.Error()
-		h.DiscoveryMu.Unlock()
-		response.Error(w, err, http.StatusInternalServerError)
-		return
-	}
-
-	// Get all existing feed URLs for deduplication
-	subscribedURLs, err := h.DB.GetAllFeedURLs()
-	if err != nil {
-		log.Printf("Error getting subscribed URLs: %v", err)
-		subscribedURLs = make(map[string]bool)
-	}
-
-	// Filter feeds that haven't been discovered yet
-	var feedsToDiscover []models.Feed
-	for _, feed := range feeds {
-		if !feed.DiscoveryCompleted {
-			feedsToDiscover = append(feedsToDiscover, feed)
-		}
-	}
-
+	ctx, state := newDiscoveryRun(h, core.BatchDiscoveryTimeout)
+	h.BatchDiscoveryState = state
+	state.Progress.Total = len(feedsToDiscover)
 	if len(feedsToDiscover) == 0 {
-		h.DiscoveryMu.Lock()
-		h.BatchDiscoveryState.IsRunning = false
-		h.BatchDiscoveryState.IsComplete = true
-		h.BatchDiscoveryState.Progress.Message = "All feeds have already been discovered"
+		state.IsRunning = false
+		state.IsComplete = true
+		state.Progress.Message = "All feeds have already been discovered"
 		h.DiscoveryMu.Unlock()
-
+		state.Cancel()
 		response.JSON(w, map[string]interface{}{
-			"status":  "complete",
-			"message": "All feeds have already been discovered",
+			"status": "complete", "message": "All feeds have already been discovered",
 		})
 		return
 	}
-
-	// Update initial state with total count
-	h.DiscoveryMu.Lock()
-	h.BatchDiscoveryState.Progress.Total = len(feedsToDiscover)
 	h.DiscoveryMu.Unlock()
 
-	// Start discovery in background
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), core.BatchDiscoveryTimeout)
-		defer cancel()
-
-		allDiscovered := make(map[string][]discovery.DiscoveredBlog)
-		discoveredCount := 0
-
-		log.Printf("Starting background batch discovery for %d feeds", len(feedsToDiscover))
-
+		defer state.Cancel()
+		matches := make(batchMatches)
 		for i, feed := range feedsToDiscover {
-			select {
-			case <-ctx.Done():
-				log.Println("Batch discovery cancelled: timeout")
-				h.DiscoveryMu.Lock()
-				h.BatchDiscoveryState.IsRunning = false
-				h.BatchDiscoveryState.IsComplete = true
-				h.BatchDiscoveryState.Error = "Discovery timeout"
-				h.DiscoveryMu.Unlock()
-				return
-			default:
+			if ctx.Err() != nil {
+				break
 			}
-
-			// Update progress
-			h.DiscoveryMu.Lock()
-			if h.BatchDiscoveryState != nil {
-				h.BatchDiscoveryState.Progress = discovery.Progress{
-					Stage:      "processing_feed",
-					Message:    fmt.Sprintf("Processing feed %d of %d", i+1, len(feedsToDiscover)),
-					Detail:     feed.Title,
-					Current:    i + 1,
-					Total:      len(feedsToDiscover),
-					FeedName:   feed.Title,
-					FoundCount: discoveredCount,
-				}
-			}
-			h.DiscoveryMu.Unlock()
-
-			log.Printf("Discovering from feed: %s (%s)", feed.Title, feed.URL)
-
-			// Create a per-feed progress callback
-			feedProgressCb := func(progress discovery.Progress) {
+			progress := func(progress discovery.Progress) {
 				h.DiscoveryMu.Lock()
-				if h.BatchDiscoveryState != nil {
+				defer h.DiscoveryMu.Unlock()
+				if h.BatchDiscoveryState == state {
 					progress.FeedName = feed.Title
-					progress.FoundCount = discoveredCount
 					progress.Current = i + 1
 					progress.Total = len(feedsToDiscover)
-					h.BatchDiscoveryState.Progress = progress
+					progress.FoundCount = len(matches)
+					state.Progress = progress
 				}
-				h.DiscoveryMu.Unlock()
 			}
+			progress(discovery.Progress{
+				Stage:   "processing_feed",
+				Message: fmt.Sprintf("Processing feed %d of %d", i+1, len(feedsToDiscover)),
+			})
 
-			discovered, err := h.DiscoveryService.DiscoverFromFeedWithProgress(ctx, feed.URL, feedProgressCb)
+			discovered, err := discoverSubscription(ctx, h, feed, progress)
 			if err != nil {
 				log.Printf("Error discovering from feed %s: %v", feed.Title, err)
-				if err := h.DB.MarkFeedDiscovered(feed.ID); err != nil {
-					log.Printf("Error marking feed as discovered: %v", err)
-				}
 				continue
 			}
-
-			// Filter out already-subscribed feeds
-			h.DiscoveryMu.Lock()
-			filtered := make([]discovery.DiscoveredBlog, 0)
-			for _, blog := range discovered {
-				if !subscribedURLs[blog.RSSFeed] {
-					filtered = append(filtered, blog)
-					subscribedURLs[blog.RSSFeed] = true
-				}
-			}
-
-			if len(filtered) > 0 {
-				allDiscovered[feed.Title] = filtered
-				discoveredCount += len(filtered)
-			}
-			h.DiscoveryMu.Unlock()
-
-			// Mark the feed as discovered
+			matches.add(feed.Title, discovered, subscribedURLs)
 			if err := h.DB.MarkFeedDiscovered(feed.ID); err != nil {
 				log.Printf("Error marking feed as discovered: %v", err)
 			}
 		}
 
-		log.Printf("Batch discovery complete: discovered %d feeds from %d sources", discoveredCount, len(feedsToDiscover))
-
-		// Update final state
+		ordered := matches.sorted()
 		h.DiscoveryMu.Lock()
-		if h.BatchDiscoveryState != nil {
-			h.BatchDiscoveryState.IsRunning = false
-			h.BatchDiscoveryState.IsComplete = true
-			h.BatchDiscoveryState.Progress.Stage = "complete"
-			h.BatchDiscoveryState.Progress.Message = fmt.Sprintf("Found %d feeds from %d sources", discoveredCount, len(feedsToDiscover))
-			h.BatchDiscoveryState.Progress.FoundCount = discoveredCount
-			// Store feeds as a slice for the response
-			var allFeedsSlice []discovery.DiscoveredBlog
-			for _, blogs := range allDiscovered {
-				allFeedsSlice = append(allFeedsSlice, blogs...)
-			}
-			h.BatchDiscoveryState.Feeds = allFeedsSlice
+		defer h.DiscoveryMu.Unlock()
+		if h.BatchDiscoveryState != state {
+			return
 		}
-		h.DiscoveryMu.Unlock()
+		state.IsRunning = false
+		state.IsComplete = true
+		state.Progress.Stage = "complete"
+		state.Progress.Message = fmt.Sprintf("Found %d feeds", len(ordered))
+		state.Progress.FoundCount = len(ordered)
+		state.Feeds = ordered
+		if ctx.Err() != nil && len(ordered) == 0 {
+			state.Error = "Discovery timeout"
+		}
 	}()
 
 	w.WriteHeader(http.StatusAccepted)
-	response.JSON(w, map[string]interface{}{
-		"status": "started",
-		"total":  len(feedsToDiscover),
-	})
+	response.JSON(w, map[string]interface{}{"status": "started", "total": len(feedsToDiscover)})
 }
 
 // HandleGetBatchDiscoveryProgress returns the current progress of batch discovery.
@@ -318,18 +215,12 @@ func HandleGetBatchDiscoveryProgress(h *core.Handler, w http.ResponseWriter, r *
 	}
 
 	h.DiscoveryMu.RLock()
-	state := h.BatchDiscoveryState
-	h.DiscoveryMu.RUnlock()
-
-	if state == nil {
-		response.JSON(w, &core.DiscoveryState{
-			IsRunning:  false,
-			IsComplete: false,
-		})
-		return
+	state := core.DiscoveryState{}
+	if h.BatchDiscoveryState != nil {
+		state = *h.BatchDiscoveryState
 	}
-
-	response.JSON(w, state)
+	h.DiscoveryMu.RUnlock()
+	response.JSON(w, &state)
 }
 
 // HandleClearBatchDiscovery clears the batch discovery state.
@@ -347,8 +238,12 @@ func HandleClearBatchDiscovery(h *core.Handler, w http.ResponseWriter, r *http.R
 	}
 
 	h.DiscoveryMu.Lock()
+	state := h.BatchDiscoveryState
 	h.BatchDiscoveryState = nil
 	h.DiscoveryMu.Unlock()
+	if state != nil && state.Cancel != nil {
+		state.Cancel()
+	}
 
 	w.WriteHeader(http.StatusOK)
 	response.JSON(w, map[string]string{"status": "cleared"})

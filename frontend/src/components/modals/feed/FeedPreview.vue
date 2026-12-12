@@ -31,7 +31,6 @@ function handleContentClick(event: MouseEvent) {
 
 <template>
   <div class="p-4 sm:p-6 space-y-4" :aria-busy="loading">
-    <p class="text-sm text-text-secondary">{{ t('modal.feed.previewHint') }}</p>
     <div v-if="loading" class="flex justify-center items-center gap-2 p-8 text-text-secondary">
       <PhSpinnerGap :size="22" class="animate-spin" />{{ t('modal.feed.previewLoading') }}
     </div>
@@ -42,24 +41,25 @@ function handleContentClick(event: MouseEvent) {
       </button>
     </div>
     <template v-else-if="preview">
-      <h2 class="font-semibold text-lg text-text-primary">{{ preview.title }}</h2>
-      <p
-        v-if="preview.description"
-        class="text-sm text-text-secondary whitespace-pre-wrap break-words"
-      >
-        {{ preview.description }}
-      </p>
-      <p class="text-xs text-text-secondary">
-        {{ t('modal.feed.previewCount', { count: preview.articles.length, total: preview.total }) }}
-      </p>
+      <header class="preview-heading">
+        <h2>{{ preview.title }}</h2>
+        <p v-if="preview.description" class="text-sm text-text-secondary whitespace-pre-wrap break-words">
+          {{ preview.description }}
+        </p>
+        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-text-secondary">
+          <p>{{ t('modal.feed.previewCount', { count: preview.articles.length, total: preview.total }) }}</p>
+          <p>{{ t('modal.feed.previewHint') }}</p>
+        </div>
+      </header>
       <p v-if="!preview.articles.length" class="text-sm text-text-secondary">
         {{ t('modal.feed.previewEmpty') }}
       </p>
+      <div v-else class="preview-articles">
       <details
         v-for="(article, index) in preview.articles"
         :key="index"
         :open="index === 0"
-        class="border border-border rounded-lg bg-bg-secondary"
+        class="preview-article"
       >
         <summary class="p-3 cursor-pointer text-text-primary font-medium break-words">
           {{ article.title || t('modal.feed.previewUntitled') }}
@@ -91,12 +91,38 @@ function handleContentClick(event: MouseEvent) {
           </p>
         </div>
       </details>
+      </div>
     </template>
   </div>
 </template>
 
 <style scoped>
 @reference "../../../style.css";
+.preview-heading {
+  display: grid;
+  gap: 0.625rem;
+  padding-block-end: 1.125rem;
+  border-block-end: 1px solid var(--border-color);
+}
+
+.preview-heading h2 {
+  font: 700 clamp(1.375rem, 4vw, 2rem) / 1.2 var(--ui-font-family);
+  overflow-wrap: anywhere;
+}
+
+.preview-article {
+  border-block-end: 1px solid var(--border-color);
+}
+
+.preview-article[open] {
+  border-inline-start: 2px solid var(--accent-color);
+  background-color: var(--bg-secondary);
+}
+
+.preview-article summary:hover {
+  background: var(--overlay-hover);
+}
+
 .preview-content :deep(img),
 .preview-content :deep(video),
 .preview-content :deep(iframe) {

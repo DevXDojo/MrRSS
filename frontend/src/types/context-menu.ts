@@ -18,6 +18,7 @@ export interface ContextMenuState {
   x: number;
   y: number;
   items: ContextMenuItem[];
+  subject?: string;
   data: unknown;
   callback?: (action: string, data: unknown) => void | Promise<void>;
 }

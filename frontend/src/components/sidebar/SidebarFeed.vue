@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ref } from 'vue';
 import {
   PhWarningCircle,
   PhEyeSlash,
@@ -13,6 +12,7 @@ import { useSidebarSort } from '@/composables/ui/useSidebarSort';
 import { useI18n } from 'vue-i18n';
 import { useSettings } from '@/composables/core/useSettings';
 import FeedIcon from '@/components/common/FeedIcon.vue';
+import SettingInfo from '@/components/settings/base/SettingInfo.vue';
 
 const { t } = useI18n();
 const { isPinned: isItemPinned } = useSidebarSort();
@@ -39,8 +39,6 @@ const emit = defineEmits<{
   dragstart: [event: Event];
   dragend: [];
 }>();
-
-const showErrorTooltip = ref(false);
 
 function getFriendlyErrorMessage(error: string): string {
   if (!error) return '';
@@ -147,44 +145,17 @@ function handleDragEnd() {
       :title="t('setting.reading.hideFromTimeline')"
     />
 
-    <!-- Warning icon with tooltip -->
-    <div
-      v-if="feed.last_error"
-      class="relative shrink-0"
-      @mouseenter="showErrorTooltip = true"
-      @mouseleave="showErrorTooltip = false"
-    >
-      <PhWarningCircle :size="16" class="text-yellow-500 shrink-0" />
-
-      <!-- Error tooltip -->
-      <Transition
-        enter-active-class="transition ease-out duration-200"
-        enter-from-class="opacity-0 scale-95"
-        enter-to-class="opacity-100 scale-100"
-        leave-active-class="transition ease-in duration-150"
-        leave-from-class="opacity-100 scale-100"
-        leave-to-class="opacity-0 scale-95"
-      >
-        <div
-          v-if="showErrorTooltip"
-          class="absolute right-0 top-full mt-2 z-50 w-max max-w-[180px] bg-bg-secondary rounded-lg shadow-xl"
-        >
-          <div class="px-2.5 py-2">
-            <div class="flex items-start gap-2">
-              <PhWarningCircle :size="14" class="text-yellow-500 shrink-0 mt-0.5" />
-              <div class="flex-1 min-w-0">
-                <div class="text-xs font-semibold text-text-primary mb-1">
-                  {{ t('setting.update.updateFailed') }}
-                </div>
-                <div class="text-xs text-text-secondary break-words leading-relaxed">
-                  {{ getFriendlyErrorMessage(feed.last_error) }}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </Transition>
-    </div>
+    <SettingInfo v-if="feed.last_error" :label="t('setting.update.updateFailed')" @click.stop>
+      <template #icon>
+        <PhWarningCircle
+          :size="16"
+          class="feed-error-icon text-[var(--overlay-warning)]"
+          aria-hidden="true"
+        />
+      </template>
+      <strong class="mb-1 block">{{ t('setting.update.updateFailed') }}</strong>
+      {{ getFriendlyErrorMessage(feed.last_error) }}
+    </SettingInfo>
 
     <span v-if="settings.show_unread_counts && unreadCount > 0" class="unread-badge">
       {{ unreadCount }}

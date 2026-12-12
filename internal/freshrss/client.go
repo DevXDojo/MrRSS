@@ -4,9 +4,11 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -98,8 +100,7 @@ func (c *Client) Login(ctx context.Context) error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("login failed with status %d: %s", resp.StatusCode, string(body))
+		return fmt.Errorf("login returned HTTP %d", resp.StatusCode)
 	}
 
 	body, err := io.ReadAll(resp.Body)
@@ -316,6 +317,7 @@ type StreamContentsResult struct {
 	Items        []Article
 	Continuation string
 	Updated      int64
+	pageSize     int
 }
 
 // GetStarredArticles retrieves all starred articles
@@ -352,7 +354,11 @@ func (c *Client) GetStreamContents(ctx context.Context, streamID string, exclude
 	// Build URL with parameters
 	params := url.Values{}
 	params.Set("output", "json")
-	params.Set("n", fmt.Sprintf("%d", maxItems))
+	if streamID == TagRead {
+		// FreshRSS exposes read articles as a filter on the reading list.
+		streamID = "user/-/state/com.google/reading-list"
+		params.Set("it", TagRead)
+	}
 
 	if continuationToken != "" {
 		params.Set("c", continuationToken)
@@ -364,9 +370,26 @@ func (c *Client) GetStreamContents(ctx context.Context, streamID string, exclude
 		params.Add("xt", exclude)
 	}
 
-	streamURL := fmt.Sprintf("%s/reader/api/0/stream/contents/%s?%s",
-		c.baseURL, streamID, params.Encode())
+	var lastErr error
+	for _, pageSize := range []int{maxItems, min(maxItems, 100), min(maxItems, 25)} {
+		params.Set("n", fmt.Sprintf("%d", pageSize))
+		streamURL := fmt.Sprintf("%s/reader/api/0/stream/contents/%s?%s",
+			c.baseURL, streamID, params.Encode())
+		result, err := c.getFreshRSSStreamContents(ctx, streamURL)
+		if err == nil {
+			result.pageSize = pageSize
+			return result, nil
+		}
+		var timeout net.Error
+		if !errors.As(err, &timeout) || !timeout.Timeout() || ctx.Err() != nil {
+			return nil, err
+		}
+		lastErr = err
+	}
+	return nil, lastErr
+}
 
+func (c *Client) getFreshRSSStreamContents(ctx context.Context, streamURL string) (*StreamContentsResult, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", streamURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("create stream contents request: %w", err)
@@ -575,23 +598,16 @@ func (c *Client) editTag(ctx context.Context, itemIDs []string, addTag string, r
 	req.Header.Set("Authorization", "GoogleLogin auth="+c.authToken)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-	log.Printf("[FreshRSS API] edit-tag request: URL=%s addTag=%s removeTag=%s itemIDs=%d",
-		c.baseURL+"/reader/api/0/edit-tag", addTag, removeTag, len(itemIDs))
-	log.Printf("[FreshRSS API] Request body: %s", data.Encode())
-
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("edit-tag request: %w", err)
 	}
 	defer resp.Body.Close()
 
-	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("edit-tag failed with status %d: %s", resp.StatusCode, string(body))
+		return fmt.Errorf("edit-tag returned HTTP %d", resp.StatusCode)
 	}
-
-	log.Printf("[FreshRSS API] edit-tag success: addTag=%s removeTag=%s itemIDs=%d response=%s",
-		addTag, removeTag, len(itemIDs), string(body))
+	_, _ = io.Copy(io.Discard, resp.Body)
 
 	return nil
 }

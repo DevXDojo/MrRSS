@@ -113,6 +113,31 @@ func (db *DB) saveArticlesOnce(ctx context.Context, articles []*models.Article) 
 	}
 	defer stmt.Close()
 
+	// When multiple new identities share a link, use a unique title match
+	// before adopting an older row that did not distinguish their GUIDs.
+	type linkTitle struct{ linkKey, title string }
+	linkOwners := make(map[string]string)
+	titleOwners := make(map[linkTitle]string)
+	batchKeys := make([]articleKeys, len(articles))
+	for i, article := range articles {
+		keys := keysForArticle(article)
+		batchKeys[i] = keys
+		if keys.urlKey == "" {
+			continue
+		}
+		if owner, exists := linkOwners[keys.urlKey]; !exists || owner == keys.current {
+			linkOwners[keys.urlKey] = keys.current
+		} else {
+			linkOwners[keys.urlKey] = ""
+		}
+		entry := linkTitle{keys.urlKey, article.Title}
+		if owner, exists := titleOwners[entry]; !exists || owner == keys.current {
+			titleOwners[entry] = keys.current
+		} else {
+			titleOwners[entry] = ""
+		}
+	}
+
 	for index, article := range articles {
 		// Check context before each insert
 		select {
@@ -121,22 +146,40 @@ func (db *DB) saveArticlesOnce(ctx context.Context, articles []*models.Article) 
 		default:
 		}
 
-		// Generate unique_id for deduplication
-		uniqueID := articleUniqueID(article)
+		keys := batchKeys[index]
+		uniqueID := keys.current
 
 		// Fetch the existing row to preserve user-controlled status fields and to
 		// detect whether the article actually changed (for no-pubDate feeds).
 		var existingIsRead, existingIsFavorite, existingIsHidden, existingIsReadLater int
 		var existingTitle, existingURL, existingImageURL, existingAudioURL, existingVideoURL, existingOriginalSummary, existingAuthor string
-		err := tx.QueryRowContext(ctx, `
-			SELECT is_read, is_favorite, is_hidden, is_read_later,
-				COALESCE(title, ''), COALESCE(url, ''), COALESCE(image_url, ''),
-				COALESCE(audio_url, ''), COALESCE(video_url, ''),
-				COALESCE(original_summary, ''), COALESCE(author, '')
-			FROM articles WHERE unique_id = ?`, uniqueID).Scan(
-			&existingIsRead, &existingIsFavorite, &existingIsHidden, &existingIsReadLater,
-			&existingTitle, &existingURL, &existingImageURL, &existingAudioURL, &existingVideoURL,
-			&existingOriginalSummary, &existingAuthor)
+		loadExisting := func() error {
+			return tx.QueryRowContext(ctx, `
+				SELECT is_read, is_favorite, is_hidden, is_read_later,
+					COALESCE(title, ''), COALESCE(url, ''), COALESCE(image_url, ''),
+					COALESCE(audio_url, ''), COALESCE(video_url, ''),
+					COALESCE(original_summary, ''), COALESCE(author, '')
+				FROM articles WHERE unique_id = ?`, uniqueID).Scan(
+				&existingIsRead, &existingIsFavorite, &existingIsHidden, &existingIsReadLater,
+				&existingTitle, &existingURL, &existingImageURL, &existingAudioURL, &existingVideoURL,
+				&existingOriginalSummary, &existingAuthor)
+		}
+		err := loadExisting()
+		if errors.Is(err, sql.ErrNoRows) && keys.urlKey != "" && (uniqueID != keys.urlKey || uniqueID != keys.oldKey) {
+			sharedLink := linkOwners[keys.urlKey] != uniqueID
+			// Even if the current batch has one entry at this URL, a
+			// different GUID may have used it in an earlier refresh.
+			matchTitle := sharedLink || strings.TrimSpace(article.FeedItemGUID) != ""
+			if !sharedLink || titleOwners[linkTitle{keys.urlKey, article.Title}] == uniqueID {
+				adopted, rekeyErr := rekeyLegacyArticle(ctx, tx, article, keys, matchTitle)
+				if rekeyErr != nil {
+					return fmt.Errorf("article %d/%d (feed %d): adopt existing identity: %w", index+1, len(articles), article.FeedID, rekeyErr)
+				}
+				if adopted {
+					err = loadExisting()
+				}
+			}
+		}
 		isRead := article.IsRead
 		isFavorite := article.IsFavorite
 		isHidden := article.IsHidden
@@ -224,12 +267,28 @@ func (db *DB) GetArticlesWithUnreadFilter(filter string, feedID int64, category 
 
 // GetArticlesWithUnreadFilterSorted returns articles in a validated publication-time order.
 func (db *DB) GetArticlesWithUnreadFilterSorted(filter string, feedID int64, category string, showHidden bool, onlyUnread bool, sortOrder string, limit, offset int, groupBy ...string) ([]models.Article, error) {
-	db.WaitForReady()
+	var feedIDs []int64
+	if feedID > 0 {
+		feedIDs = []int64{feedID}
+	}
+	group := ""
+	if len(groupBy) > 0 {
+		group = groupBy[0]
+	}
+	return db.ListArticles(context.Background(), filter, feedIDs, category, showHidden, onlyUnread, false, sortOrder, group, limit, offset)
+}
+
+// ListArticles filters and sorts before applying the page limit.
+func (db *DB) ListArticles(ctx context.Context, filter string, feedIDs []int64, category string, showHidden, onlyUnread, includeOriginalSummary bool, sortOrder, groupBy string, limit, offset int) ([]models.Article, error) {
+	select {
+	case <-db.ready:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 
 	// Optimization: For category queries, first get the feed IDs, then query articles
 	// This avoids JOINing all articles and then filtering by category
-	var feedIDFilter []int64
-	var useFeedIDFilter bool
+	feedIDFilter := feedIDs
 
 	if category != "" {
 		var categoryQuery string
@@ -244,11 +303,12 @@ func (db *DB) GetArticlesWithUnreadFilterSorted(filter string, feedID int64, cat
 			categoryArgs = []interface{}{category, category + "/%"}
 		}
 
-		rows, err := db.Query(categoryQuery, categoryArgs...)
+		rows, err := db.QueryContext(ctx, categoryQuery, categoryArgs...)
 		if err != nil {
 			return nil, fmt.Errorf("failed to query feeds by category: %w", err)
 		}
 		defer rows.Close()
+		feedIDFilter = nil
 
 		for rows.Next() {
 			var id int64
@@ -258,18 +318,24 @@ func (db *DB) GetArticlesWithUnreadFilterSorted(filter string, feedID int64, cat
 			}
 			feedIDFilter = append(feedIDFilter, id)
 		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 
 		// If no feeds found in this category, return empty result early
 		if len(feedIDFilter) == 0 {
 			return []models.Article{}, nil
 		}
 
-		useFeedIDFilter = true
 	}
 
 	// Build the main query
+	originalSummary := "NULL"
+	if includeOriginalSummary {
+		originalSummary = "a.original_summary"
+	}
 	baseQuery := `
-		SELECT a.id, a.feed_id, a.title, a.url, a.image_url, a.audio_url, a.video_url, a.published_at, a.is_read, a.is_favorite, a.is_hidden, a.is_read_later, a.translated_title, a.summary, a.freshrss_item_id, f.title, a.author
+		SELECT a.id, a.feed_id, a.title, a.url, a.image_url, a.audio_url, a.video_url, a.published_at, a.is_read, a.is_favorite, a.is_hidden, a.is_read_later, a.translated_title, a.summary, a.freshrss_item_id, f.title, a.author, ` + originalSummary + `
 		FROM articles a
 		JOIN feeds f ON a.feed_id = f.id
 	`
@@ -285,7 +351,7 @@ func (db *DB) GetArticlesWithUnreadFilterSorted(filter string, feedID int64, cat
 	case "unread":
 		whereClauses = append(whereClauses, "a.is_read = 0")
 		// Exclude feeds marked as hide_from_timeline when viewing unread (unless specific feed/category selected)
-		if feedID <= 0 && category == "" {
+		if len(feedIDFilter) == 0 {
 			whereClauses = append(whereClauses, "COALESCE(f.hide_from_timeline, 0) = 0")
 		}
 	case "favorites":
@@ -294,7 +360,7 @@ func (db *DB) GetArticlesWithUnreadFilterSorted(filter string, feedID int64, cat
 		whereClauses = append(whereClauses, "a.is_read_later = 1")
 	case "all":
 		// Exclude feeds marked as hide_from_timeline when viewing all articles (unless specific feed/category selected)
-		if feedID <= 0 && category == "" {
+		if len(feedIDFilter) == 0 {
 			whereClauses = append(whereClauses, "COALESCE(f.hide_from_timeline, 0) = 0")
 		}
 	}
@@ -304,7 +370,7 @@ func (db *DB) GetArticlesWithUnreadFilterSorted(filter string, feedID int64, cat
 	}
 
 	// Apply feed ID filter
-	if useFeedIDFilter {
+	if len(feedIDFilter) > 0 {
 		// Use optimized IN clause with pre-filtered feed IDs
 		placeholders := make([]string, len(feedIDFilter))
 		for i, id := range feedIDFilter {
@@ -312,9 +378,6 @@ func (db *DB) GetArticlesWithUnreadFilterSorted(filter string, feedID int64, cat
 			args = append(args, id)
 		}
 		whereClauses = append(whereClauses, "a.feed_id IN ("+strings.Join(placeholders, ",")+")")
-	} else if feedID > 0 {
-		whereClauses = append(whereClauses, "a.feed_id = ?")
-		args = append(args, feedID)
 	}
 
 	query := baseQuery
@@ -331,13 +394,13 @@ func (db *DB) GetArticlesWithUnreadFilterSorted(filter string, feedID int64, cat
 	query += " ORDER BY "
 	// Group before LIMIT/OFFSET so a feed stays contiguous across page boundaries.
 	// IDs provide stable group order, independent of duplicate or renamed titles.
-	if len(groupBy) > 0 && groupBy[0] == "feed" {
+	if groupBy == "feed" {
 		query += "a.feed_id ASC, "
 	}
 	query += "a.published_at " + direction + ", a.id " + direction + " LIMIT ? OFFSET ?"
 	args = append(args, limit, offset)
 
-	rows, err := db.Query(query, args...)
+	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -346,9 +409,9 @@ func (db *DB) GetArticlesWithUnreadFilterSorted(filter string, feedID int64, cat
 	var articles []models.Article
 	for rows.Next() {
 		var a models.Article
-		var imageURL, audioURL, videoURL, translatedTitle, summary, freshrssItemID, author sql.NullString
+		var imageURL, audioURL, videoURL, translatedTitle, summary, freshrssItemID, author, original sql.NullString
 		var publishedAt sql.NullTime
-		if err := rows.Scan(&a.ID, &a.FeedID, &a.Title, &a.URL, &imageURL, &audioURL, &videoURL, &publishedAt, &a.IsRead, &a.IsFavorite, &a.IsHidden, &a.IsReadLater, &translatedTitle, &summary, &freshrssItemID, &a.FeedTitle, &author); err != nil {
+		if err := rows.Scan(&a.ID, &a.FeedID, &a.Title, &a.URL, &imageURL, &audioURL, &videoURL, &publishedAt, &a.IsRead, &a.IsFavorite, &a.IsHidden, &a.IsReadLater, &translatedTitle, &summary, &freshrssItemID, &a.FeedTitle, &author, &original); err != nil {
 			log.Println("Error scanning article:", err)
 			continue
 		}
@@ -362,11 +425,12 @@ func (db *DB) GetArticlesWithUnreadFilterSorted(filter string, feedID int64, cat
 		}
 		a.TranslatedTitle = translatedTitle.String
 		a.Summary = summary.String
+		a.OriginalSummary = original.String
 		a.FreshRSSItemID = freshrssItemID.String
 		a.Author = author.String
 		articles = append(articles, a)
 	}
-	return articles, nil
+	return articles, rows.Err()
 }
 
 // GetArticleByID retrieves a single article by its ID.
@@ -413,7 +477,15 @@ func (db *DB) GetArticleByIDContext(ctx context.Context, id int64) (*models.Arti
 
 // GetArticlesByIDs retrieves multiple articles by their IDs
 func (db *DB) GetArticlesByIDs(ids []int64) ([]models.Article, error) {
-	db.WaitForReady()
+	return db.getArticlesByIDs(context.Background(), ids, false)
+}
+
+func (db *DB) getArticlesByIDs(ctx context.Context, ids []int64, includeOriginalSummary bool) ([]models.Article, error) {
+	select {
+	case <-db.ready:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 	if len(ids) == 0 {
 		return []models.Article{}, nil
 	}
@@ -426,14 +498,18 @@ func (db *DB) GetArticlesByIDs(ids []int64) ([]models.Article, error) {
 		args[i] = id
 	}
 
+	originalSummary := "NULL"
+	if includeOriginalSummary {
+		originalSummary = "a.original_summary"
+	}
 	query := `
-		SELECT a.id, a.feed_id, a.title, a.url, a.image_url, a.audio_url, a.video_url, a.published_at, a.is_read, a.is_favorite, a.is_hidden, a.is_read_later, a.translated_title, a.summary, a.freshrss_item_id, f.title, a.author
+		SELECT a.id, a.feed_id, a.title, a.url, a.image_url, a.audio_url, a.video_url, a.published_at, a.is_read, a.is_favorite, a.is_hidden, a.is_read_later, a.translated_title, a.summary, a.freshrss_item_id, f.title, a.author, ` + originalSummary + `
 		FROM articles a
 		JOIN feeds f ON a.feed_id = f.id
 		WHERE a.id IN (` + strings.Join(placeholders, ",") + `)
 	`
 
-	rows, err := db.Query(query, args...)
+	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -442,10 +518,10 @@ func (db *DB) GetArticlesByIDs(ids []int64) ([]models.Article, error) {
 	articles := []models.Article{}
 	for rows.Next() {
 		var a models.Article
-		var imageURL, audioURL, videoURL, translatedTitle, summary, freshrssItemID, author sql.NullString
+		var imageURL, audioURL, videoURL, translatedTitle, summary, freshrssItemID, author, original sql.NullString
 		var publishedAt sql.NullTime
 
-		err := rows.Scan(&a.ID, &a.FeedID, &a.Title, &a.URL, &imageURL, &audioURL, &videoURL, &publishedAt, &a.IsRead, &a.IsFavorite, &a.IsHidden, &a.IsReadLater, &translatedTitle, &summary, &freshrssItemID, &a.FeedTitle, &author)
+		err := rows.Scan(&a.ID, &a.FeedID, &a.Title, &a.URL, &imageURL, &audioURL, &videoURL, &publishedAt, &a.IsRead, &a.IsFavorite, &a.IsHidden, &a.IsReadLater, &translatedTitle, &summary, &freshrssItemID, &a.FeedTitle, &author, &original)
 		if err != nil {
 			return nil, err
 		}
@@ -462,6 +538,7 @@ func (db *DB) GetArticlesByIDs(ids []int64) ([]models.Article, error) {
 		a.Summary = summary.String
 		a.FreshRSSItemID = freshrssItemID.String
 		a.Author = author.String
+		a.OriginalSummary = original.String
 
 		articles = append(articles, a)
 	}

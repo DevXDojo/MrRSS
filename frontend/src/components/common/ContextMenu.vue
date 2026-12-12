@@ -26,7 +26,9 @@ import {
   PhEye,
   PhEyeSlash,
   PhFolderMinus,
+  PhFolderSimple,
   PhGlobe,
+  PhImage,
   PhLinkSimple,
   PhMagnifyingGlass,
   PhMagnifyingGlassPlus,
@@ -34,6 +36,7 @@ import {
   PhPushPin,
   PhRssSimple,
   PhStar,
+  PhTag,
   PhTextT,
   PhTrash,
 } from '@phosphor-icons/vue';
@@ -43,6 +46,9 @@ interface Props {
   items: ContextMenuItem[];
   x: number;
   y: number;
+  label?: string;
+  subject?: string;
+  anchor?: HTMLElement | null;
 }
 
 const props = defineProps<Props>();
@@ -55,13 +61,44 @@ const emit = defineEmits<{
 const menuRef: Ref<HTMLDivElement | null> = ref(null);
 const adjustedPosition = ref({ top: 0, left: 0 });
 let listenerTimer: ReturnType<typeof setTimeout>;
+let opener: HTMLElement | null = null;
+
+function restoreFocus() {
+  opener?.focus({ preventScroll: true });
+}
 
 function handleKeyDown(event: KeyboardEvent) {
+  if (event.isComposing || event.defaultPrevented) return;
   if (event.key === 'Escape') {
     event.preventDefault();
     event.stopPropagation();
+    if (event.repeat) return;
+    restoreFocus();
     emit('close');
+    return;
   }
+
+  const menu = menuRef.value;
+  if (!menu?.contains(document.activeElement)) return;
+  if (event.key === 'Tab') {
+    restoreFocus();
+    emit('close');
+    return;
+  }
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const actions = Array.from(menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+  if (!actions.length) return;
+  const current = actions.indexOf(document.activeElement as HTMLButtonElement);
+  const direction = event.key === 'ArrowUp' ? -1 : 1;
+  const last = actions.length - 1;
+  let next = direction === -1 ? last : 0;
+  if (event.key === 'End') next = last;
+  if (current >= 0 && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+    next = (current + direction + actions.length) % actions.length;
+  }
+  actions[next].focus();
 }
 
 // Keep runtime lookup limited to the icons used by built-in menus.
@@ -82,7 +119,9 @@ const iconComponents: Record<string, Component> = {
   PhEye,
   PhEyeSlash,
   PhFolderMinus,
+  PhFolderSimple,
   PhGlobe,
+  PhImage,
   PhLinkSimple,
   PhMagnifyingGlass,
   PhMagnifyingGlassPlus,
@@ -90,6 +129,7 @@ const iconComponents: Record<string, Component> = {
   PhPushPin,
   PhRssSimple,
   PhStar,
+  PhTag,
   PhTextT,
   PhTrash,
 };
@@ -131,7 +171,12 @@ function getIconComponent(iconName?: string): Component | null {
 }
 
 function handleClickOutside(event: MouseEvent) {
-  if (menuRef.value && event.target instanceof Node && !menuRef.value.contains(event.target)) {
+  if (
+    menuRef.value &&
+    event.target instanceof Node &&
+    !menuRef.value.contains(event.target) &&
+    !props.anchor?.contains(event.target)
+  ) {
     emit('close');
   }
 }
@@ -148,31 +193,23 @@ function adjustMenuPosition() {
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
 
-    let newTop = props.y;
-    let newLeft = props.x;
-
-    // Check if menu goes beyond right edge
-    if (props.x + menuRect.width > viewportWidth - 10) {
-      newLeft = props.x - menuRect.width;
-      if (newLeft < 10) newLeft = 10;
-    }
-
-    // Check if menu goes beyond bottom edge
-    if (props.y + menuRect.height > viewportHeight - 10) {
-      newTop = props.y - menuRect.height;
-      if (newTop < 10) newTop = 10;
-    }
+    const left = props.x + menuRect.width > viewportWidth - 10 ? props.x - menuRect.width : props.x;
+    const top =
+      props.y + menuRect.height > viewportHeight - 10 ? props.y - menuRect.height : props.y;
+    const newLeft = Math.max(10, Math.min(left, viewportWidth - menuRect.width - 10));
+    const newTop = Math.max(10, Math.min(top, viewportHeight - menuRect.height - 10));
 
     adjustedPosition.value = { top: newTop, left: newLeft };
   });
 }
 
 onMounted(() => {
-  // Adjust position immediately
+  opener =
+    props.anchor ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
   adjustMenuPosition();
+  menuRef.value?.focus({ preventScroll: true });
 
   // Use setTimeout to avoid catching the event that opened the menu
-  document.addEventListener('keydown', handleKeyDown, true);
   listenerTimer = setTimeout(() => {
     // Capture outside presses before card/detail overlays stop propagation.
     document.addEventListener('click', handleClickOutside, true);
@@ -190,13 +227,13 @@ watch(
 
 onUnmounted(() => {
   clearTimeout(listenerTimer);
-  document.removeEventListener('keydown', handleKeyDown, true);
   document.removeEventListener('click', handleClickOutside, true);
   document.removeEventListener('contextmenu', handleClickOutside, true);
 });
 
 function handleAction(item: ContextMenuItem) {
   if (item.disabled) return;
+  restoreFocus();
   if (item.action) {
     emit('action', item.action);
   }
@@ -212,39 +249,60 @@ const menuStyle = computed(() => ({
 <template>
   <div
     ref="menuRef"
-    class="fixed z-[1000] bg-bg-primary border border-border rounded-lg shadow-xl py-1 min-w-[180px] animate-fade-in"
+    class="overlay-popover context-menu fixed z-[1000] overflow-y-auto overscroll-contain p-1.5 animate-fade-in"
     :style="menuStyle"
+    role="menu"
+    :aria-label="subject ? [label, subject].filter(Boolean).join(' · ') : label"
+    tabindex="-1"
+    @keydown="handleKeyDown"
+    @keydown.enter.stop
+    @keydown.space.stop
   >
+    <div
+      v-if="subject"
+      aria-hidden="true"
+      class="context-subject truncate px-2.5 py-1.5 text-xs font-semibold text-text-secondary"
+      :title="subject"
+    >
+      {{ subject }}
+    </div>
     <template v-for="(item, index) in items" :key="index">
-      <div v-if="item.separator" class="h-px bg-border my-1"></div>
-      <div
+      <hr v-if="item.separator" role="separator" class="overlay-divider mx-1 my-1 border-t" />
+      <button
         v-else
-        class="px-4 py-2 flex items-center gap-3 cursor-pointer hover:bg-bg-tertiary text-sm transition-colors"
-        :class="[
-          item.disabled ? 'opacity-50 cursor-not-allowed' : '',
-          item.danger
-            ? 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20'
-            : 'text-text-primary',
-        ]"
+        type="button"
+        role="menuitem"
+        tabindex="-1"
+        class="overlay-menu-item"
+        :class="{ 'is-danger': item.danger }"
+        :disabled="item.disabled"
         @click="handleAction(item)"
       >
         <component
           :is="getIconComponent(item.icon)"
           v-if="item.icon && getIconComponent(item.icon)"
-          :size="20"
+          :size="16"
           :weight="item.iconWeight || 'regular'"
-          :class="
-            item.iconColor ||
-            (item.danger ? 'text-red-600 dark:text-red-400' : 'text-text-secondary')
-          "
+          :class="['shrink-0', item.iconColor || (item.danger ? '' : 'text-text-secondary')]"
+          aria-hidden="true"
         />
-        <span>{{ item.label }}</span>
-      </div>
+        <span class="min-w-0 break-words">{{ item.label }}</span>
+      </button>
     </template>
   </div>
 </template>
 
 <style scoped>
+.context-menu {
+  inline-size: min(16.5rem, calc(100vw - 20px));
+  max-height: calc(100dvh - 20px);
+}
+
+.context-subject {
+  border-bottom: 1px solid var(--overlay-line);
+  margin-bottom: 0.25rem;
+}
+
 .animate-fade-in {
   animation: fadeIn 0.1s ease-out;
 }

@@ -65,9 +65,29 @@ func HandleSettings(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 
 		// Bootstrap storage is changed only by the explicit migration endpoint.
 		delete(req, "data_directory")
+		// The usage tracker owns this counter. A stale settings snapshot must not overwrite it.
+		delete(req, "ai_usage_tokens")
+		// Ignore retired settings sent by older clients.
+		delete(req, "ai_search_enabled")
+		delete(req, "ai_search_profile_id")
+		if rawLimit, exists := req["ai_usage_limit"]; exists {
+			value := strings.TrimSpace(rawLimit)
+			if value == "" {
+				value = "0"
+			}
+			limit, err := strconv.ParseInt(value, 10, 64)
+			if err != nil || limit < 0 {
+				response.Error(w, fmt.Errorf("invalid AI token limit"), http.StatusBadRequest)
+				return
+			}
+			req["ai_usage_limit"] = strconv.FormatInt(limit, 10)
+		}
 
 		wasEnabled := map[string]bool{}
 		for _, provider := range []string{"freshrss", "miniflux"} {
+			delete(req, provider+"_last_sync_time")
+			delete(req, provider+"_last_sync_attempt")
+			delete(req, provider+"_last_sync_error")
 			current, _ := h.DB.GetSetting(provider + "_enabled")
 			wasEnabled[provider] = current == "true"
 		}

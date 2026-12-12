@@ -39,6 +39,10 @@ type DiscoveredBlog struct {
 	RSSFeed        string          `json:"rss_feed"`
 	IconURL        string          `json:"icon_url"`
 	RecentArticles []RecentArticle `json:"recent_articles"`
+	Relevance      float32         `json:"-"`
+	MatchedFeed    string          `json:"matched_feed,omitempty"`
+	FromArticle    bool            `json:"from_article,omitempty"`
+	description    string
 }
 
 // RecentArticle represents a recent article with title and date
@@ -49,8 +53,9 @@ type RecentArticle struct {
 
 // Service handles blog discovery operations
 type Service struct {
-	client     *http.Client
-	feedParser *gofeed.Parser
+	client        *http.Client
+	feedParser    *gofeed.Parser
+	articleClient *http.Client
 }
 
 // NewService creates a new discovery service
@@ -76,6 +81,7 @@ func NewService() *Service {
 				return nil
 			},
 		},
-		feedParser: feedParser,
+		feedParser:    feedParser,
+		articleClient: articleLinkClient(),
 	}
 }

@@ -12,15 +12,15 @@
   },
   "dependencies": {
     "@phosphor-icons/vue": "^2.2.1",
-    "vue": "^3.5.44"
+    "vue": "^3.5.47"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@typescript-eslint/eslint-plugin": "^8.72.0",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
     "@typescript-eslint/parser": "^8.64.0",
-    "@vitejs/plugin-vue": "^6.0.10",
-    "eslint": "^10.13.0",
-    "prettier": "^3.9.10",
-    "vite": "^8.3.5"
+    "@vitejs/plugin-vue": "^6.1.1",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "vite": "^8.4.2"
   }
 }

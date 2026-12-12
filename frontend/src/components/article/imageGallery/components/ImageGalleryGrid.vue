@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { PhCheckCircle, PhImage } from '@phosphor-icons/vue';
 import type { Article } from '@/types/models';
 import ImageCard from './ImageCard.vue';
@@ -27,6 +27,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const hasImages = computed(() => props.columns.some((column) => column.length > 0));
 
 // Local ref for the container element
 const localContainerRef = ref<HTMLElement | null>(null);
@@ -57,7 +58,7 @@ function getImageCount(article: Article): number {
     data-testid="gallery-scroll"
   >
     <!-- Masonry Grid -->
-    <div v-if="columns.length > 0 && columns.some((col) => col.length > 0)" class="p-4 flex gap-4">
+    <div v-if="hasImages" class="p-4 flex gap-4">
       <div
         v-for="(column, colIndex) in columns"
         :key="colIndex"
@@ -91,20 +92,20 @@ function getImageCount(article: Article): number {
 
     <!-- Empty State -->
     <div
-      v-else-if="!isLoading"
+      v-if="!hasImages && !isLoading"
       class="flex min-h-full w-full flex-col items-center justify-center p-6 text-center text-text-secondary"
       data-testid="gallery-empty"
     >
       <template v-if="showOnlyUnread">
-        <PhCheckCircle :size="40" weight="duotone" class="mb-3 text-green-500" />
+        <PhCheckCircle :size="40" weight="duotone" class="mb-3 text-green-500" aria-hidden="true" />
         <div class="text-base font-medium text-text-primary">
           {{ t('article.list.allCaughtUp') }}
         </div>
         <div class="mt-1 text-sm">{{ t('article.list.noUnreadArticles') }}</div>
       </template>
       <template v-else>
-        <PhImage :size="64" class="mb-4 opacity-50" />
-        <p>{{ t('article.content.noArticles') }}</p>
+        <PhImage :size="64" class="mb-4 opacity-50" aria-hidden="true" />
+        <p class="text-sm font-medium">{{ t('article.content.noArticles') }}</p>
       </template>
     </div>
 

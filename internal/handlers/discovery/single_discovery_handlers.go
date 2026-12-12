@@ -6,14 +6,13 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
-	"time"
 
 	"MrRSS/internal/discovery"
 	"MrRSS/internal/handlers/core"
 	"MrRSS/internal/handlers/response"
 )
 
-// HandleDiscoverBlogs discovers blogs from a feed's friend links.
+// HandleDiscoverBlogs discovers feeds linked by a subscription and its articles.
 // @Summary      Discover blogs from feed
 // @Description  Discover new blogs by analyzing friend links from a specific feed's RSS content
 // @Tags         discovery
@@ -52,18 +51,14 @@ func HandleDiscoverBlogs(h *core.Handler, w http.ResponseWriter, r *http.Request
 	}
 
 	// Get all existing feed URLs for deduplication
-	subscribedURLs, err := h.DB.GetAllFeedURLs()
-	if err != nil {
-		log.Printf("Error getting subscribed URLs: %v", err)
-		subscribedURLs = make(map[string]bool) // Continue with empty set
-	}
+	subscribedURLs := subscribedFeedKeys(h)
 
 	// Discover blogs with timeout
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), core.SingleFeedDiscoveryTimeout)
 	defer cancel()
 
 	log.Printf("Starting blog discovery for feed: %s (%s)", targetFeed.Title, targetFeed.URL)
-	discovered, err := h.DiscoveryService.DiscoverFromFeed(ctx, targetFeed.URL)
+	discovered, err := discoverSubscription(ctx, h, *targetFeed, nil)
 	if err != nil {
 		log.Printf("Error discovering blogs: %v", err)
 		response.Error(w, err, http.StatusInternalServerError)
@@ -71,14 +66,7 @@ func HandleDiscoverBlogs(h *core.Handler, w http.ResponseWriter, r *http.Request
 	}
 
 	// Filter out already-subscribed feeds
-	filtered := make([]discovery.DiscoveredBlog, 0)
-	for _, blog := range discovered {
-		if !subscribedURLs[blog.RSSFeed] {
-			filtered = append(filtered, blog)
-		} else {
-			log.Printf("Filtering out already-subscribed feed: %s (%s)", blog.Name, blog.RSSFeed)
-		}
-	}
+	filtered := discovery.UniqueDiscoveredFeeds(discovered, subscribedURLs)
 
 	// Mark the feed as discovered
 	if err := h.DB.MarkFeedDiscovered(req.FeedID); err != nil {
@@ -117,93 +105,64 @@ func HandleStartSingleDiscovery(h *core.Handler, w http.ResponseWriter, r *http.
 		return
 	}
 
-	// Check if a discovery is already running
+	// Get the specific feed by ID
+	targetFeed, err := h.DB.GetFeedByID(req.FeedID)
+	if err != nil {
+		response.Error(w, nil, http.StatusNotFound)
+		return
+	}
+
+	// Get all existing feed URLs for deduplication
+	subscribedURLs := subscribedFeedKeys(h)
 	h.DiscoveryMu.Lock()
 	if h.SingleDiscoveryState != nil && h.SingleDiscoveryState.IsRunning {
 		h.DiscoveryMu.Unlock()
 		response.Error(w, nil, http.StatusConflict)
 		return
 	}
-
-	// Initialize state
-	h.SingleDiscoveryState = &core.DiscoveryState{
-		IsRunning:  true,
-		IsComplete: false,
-		Progress: discovery.Progress{
-			Stage:   "starting",
-			Message: "Starting discovery",
-		},
-	}
+	ctx, state := newDiscoveryRun(h, core.SingleFeedDiscoveryTimeout)
+	h.SingleDiscoveryState = state
 	h.DiscoveryMu.Unlock()
-
-	// Get the specific feed by ID
-	targetFeed, err := h.DB.GetFeedByID(req.FeedID)
-	if err != nil {
-		h.DiscoveryMu.Lock()
-		h.SingleDiscoveryState.IsRunning = false
-		h.SingleDiscoveryState.IsComplete = true
-		h.SingleDiscoveryState.Error = "Feed not found"
-		h.DiscoveryMu.Unlock()
-		response.Error(w, nil, http.StatusNotFound)
-		return
-	}
-
-	// Get all existing feed URLs for deduplication
-	subscribedURLs, err := h.DB.GetAllFeedURLs()
-	if err != nil {
-		log.Printf("Error getting subscribed URLs: %v", err)
-		subscribedURLs = make(map[string]bool)
-	}
 
 	// Start discovery in background
 	go func() {
+		defer state.Cancel()
 		// Create a progress callback that updates the state
 		progressCb := func(progress discovery.Progress) {
 			h.DiscoveryMu.Lock()
-			if h.SingleDiscoveryState != nil {
-				h.SingleDiscoveryState.Progress = progress
+			if h.SingleDiscoveryState == state {
+				state.Progress = progress
 			}
 			h.DiscoveryMu.Unlock()
 		}
 
-		ctx, cancel := context.WithTimeout(context.Background(), core.SingleFeedDiscoveryTimeout)
-		defer cancel()
-
 		log.Printf("Starting background discovery for feed: %s (%s)", targetFeed.Title, targetFeed.URL)
-		discovered, err := h.DiscoveryService.DiscoverFromFeedWithProgress(ctx, targetFeed.URL, progressCb)
+		discovered, err := discoverSubscription(ctx, h, *targetFeed, progressCb)
+		if err == nil && ctx.Err() == nil {
+			if err := h.DB.MarkFeedDiscovered(req.FeedID); err != nil {
+				log.Printf("Error marking feed as discovered: %v", err)
+			}
+		}
 
 		h.DiscoveryMu.Lock()
 		defer h.DiscoveryMu.Unlock()
 
-		if h.SingleDiscoveryState == nil {
+		if h.SingleDiscoveryState != state {
 			return
 		}
 
-		h.SingleDiscoveryState.IsRunning = false
-		h.SingleDiscoveryState.IsComplete = true
+		state.IsRunning = false
+		state.IsComplete = true
 
 		if err != nil {
 			log.Printf("Error discovering blogs: %v", err)
-			h.SingleDiscoveryState.Error = err.Error()
+			state.Error = err.Error()
 			return
 		}
 
-		// Filter out already-subscribed feeds
-		filtered := make([]discovery.DiscoveredBlog, 0)
-		for _, blog := range discovered {
-			if !subscribedURLs[blog.RSSFeed] {
-				filtered = append(filtered, blog)
-			}
-		}
-
-		h.SingleDiscoveryState.Feeds = filtered
-
-		// Mark the feed as discovered
-		if err := h.DB.MarkFeedDiscovered(req.FeedID); err != nil {
-			log.Printf("Error marking feed as discovered: %v", err)
-		}
-
-		log.Printf("Discovery complete: found %d blogs", len(filtered))
+		state.Feeds = discovery.UniqueDiscoveredFeeds(discovered, subscribedURLs)
+		state.Progress.Stage = "complete"
+		state.Progress.FoundCount = len(state.Feeds)
 	}()
 
 	w.WriteHeader(http.StatusAccepted)
@@ -225,18 +184,13 @@ func HandleGetSingleDiscoveryProgress(h *core.Handler, w http.ResponseWriter, r 
 	}
 
 	h.DiscoveryMu.RLock()
-	state := h.SingleDiscoveryState
+	state := core.DiscoveryState{}
+	if h.SingleDiscoveryState != nil {
+		state = *h.SingleDiscoveryState
+	}
 	h.DiscoveryMu.RUnlock()
 
-	if state == nil {
-		response.JSON(w, &core.DiscoveryState{
-			IsRunning:  false,
-			IsComplete: false,
-		})
-		return
-	}
-
-	response.JSON(w, state)
+	response.JSON(w, &state)
 }
 
 // HandleClearSingleDiscovery clears the single feed discovery state.
@@ -254,8 +208,12 @@ func HandleClearSingleDiscovery(h *core.Handler, w http.ResponseWriter, r *http.
 	}
 
 	h.DiscoveryMu.Lock()
+	state := h.SingleDiscoveryState
 	h.SingleDiscoveryState = nil
 	h.DiscoveryMu.Unlock()
+	if state != nil && state.Cancel != nil {
+		state.Cancel()
+	}
 
 	w.WriteHeader(http.StatusOK)
 	response.JSON(w, map[string]string{"status": "cleared"})

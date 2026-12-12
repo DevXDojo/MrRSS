@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import { PhArticleNyTimes, PhImages, PhPlayCircle } from '@phosphor-icons/vue';
+import { PhArticleNyTimes, PhImages } from '@phosphor-icons/vue';
 import {
   SettingGroup,
   SettingWithToggle,
@@ -32,8 +32,9 @@ function updateSetting(key: keyof SettingsData, value: any) {
 </script>
 
 <template>
-  <SettingGroup :icon="PhArticleNyTimes" :title="t('setting.tab.contentSettings')">
+  <SettingGroup data-setting-id="setting.tab.contentSettings" :icon="PhArticleNyTimes" :title="t('setting.tab.contentSettings')">
     <SettingWithToggle
+      data-setting-id="setting.feed.enableFullTextFetch"
       :icon="PhArticleNyTimes"
       :title="t('setting.feed.enableFullTextFetch')"
       :description="t('setting.feed.enableFullTextFetchDesc')"
@@ -43,9 +44,8 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
     <NestedSettingsContainer v-if="settings.full_text_fetch_enabled">
       <SubSettingItem
-        :icon="PhPlayCircle"
+        data-setting-id="setting.reading.autoShowAllContent"
         :title="t('setting.reading.autoShowAllContent')"
-        :description="t('setting.reading.autoShowAllContentDesc')"
       >
         <ToggleControl
           :model-value="settings.auto_show_all_content"
@@ -55,6 +55,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
     </NestedSettingsContainer>
 
     <SettingWithToggle
+      data-setting-id="setting.reading.imageGalleryEnabled"
       :icon="PhImages"
       :title="t('setting.reading.imageGalleryEnabled')"
       :description="t('setting.reading.imageGalleryEnabledDesc')"

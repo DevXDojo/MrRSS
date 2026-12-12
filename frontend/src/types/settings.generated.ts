@@ -15,8 +15,6 @@ export interface SettingsData {
   ai_custom_headers: string;
   ai_endpoint: string;
   ai_model: string;
-  ai_search_enabled: boolean;
-  ai_search_profile_id: string;
   ai_summary_profile_id: string;
   ai_summary_prompt: string;
   ai_translation_profile_id: string;
@@ -135,11 +133,14 @@ export interface SettingsData {
   tencent_secret_id: string;
   tencent_secret_key: string;
   theme: string;
+  theme_color: string;
   ticker_always_on_top: boolean;
   ticker_background_color: string;
   ticker_background_color_end: string;
   ticker_enabled: boolean;
   ticker_feed_id: number;
+  ticker_feed_ids: string;
+  ticker_follow_system_theme: boolean;
   ticker_font_size: number;
   ticker_only_unread: boolean;
   ticker_open_in_browser: boolean;
@@ -157,6 +158,7 @@ export interface SettingsData {
   translation_enabled: boolean;
   translation_only_mode: boolean;
   translation_provider: string;
+  translation_skip_title: boolean;
   translation_trigger_mode: string;
   ui_font_family: string;
   ui_font_size: number;

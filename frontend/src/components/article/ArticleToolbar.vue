@@ -2,9 +2,9 @@
 import { withShortcut } from '@/composables/ui/shortcutBindings';
 import { useI18n } from 'vue-i18n';
 import { useSettings } from '@/composables/core/useSettings';
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue';
 import ArticleToolbarSettings from './ArticleToolbarSettings.vue';
-import { parseToolbarLayout } from '@/utils/articleToolbar';
+import { parseToolbarLayout, toolbarActions } from '@/utils/articleToolbar';
 import SiYuanIcon from '@/components/common/SiYuanIcon.vue';
 import { useSiYuanExport } from '@/composables/article/useSiYuanExport';
 import {
@@ -19,6 +19,8 @@ import {
   PhLinkSimple,
   PhTextT,
   PhTranslate,
+  PhTextAa,
+  PhArticleNyTimes,
   PhArrowClockwise,
   PhSlidersHorizontal,
   PhBookOpenText,
@@ -30,10 +32,14 @@ import { copyArticleLink, copyArticleTitle } from '@/utils/clipboard';
 const { t } = useI18n();
 const { settings, fetchSettings } = useSettings();
 const showToolbarSettings = ref(false);
+const toolbarSettingsButton = useTemplateRef<HTMLButtonElement>('toolbarSettingsButton');
+
+async function closeToolbarSettings() {
+  showToolbarSettings.value = false;
+  await nextTick();
+  toolbarSettingsButton.value?.focus({ preventScroll: true });
+}
 const { isExporting: isExportingToSiYuan, exportToSiYuan } = useSiYuanExport();
-const visibleActions = computed(() =>
-  parseToolbarLayout(settings.value.article_toolbar_layout).filter((item) => item.visible)
-);
 
 onMounted(async () => {
   try {
@@ -47,17 +53,40 @@ interface Props {
   article: Article;
   showContent: boolean;
   showTranslations?: boolean;
+  translationOnly?: boolean;
+  canTranslateEntireArticle?: boolean;
+  isTranslatingArticle?: boolean;
   isModal?: boolean;
   isLoadingContent?: boolean;
   isReadingModeLoading?: boolean;
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   showTranslations: true,
+  translationOnly: false,
+  canTranslateEntireArticle: false,
+  isTranslatingArticle: false,
   isModal: false,
   isLoadingContent: false,
   isReadingModeLoading: false,
 });
+
+const availableActionIds = computed(() => {
+  const features = {
+    translation: props.showContent && settings.value.translation_enabled,
+    obsidian: settings.value.obsidian_enabled,
+    notion: settings.value.notion_enabled,
+    zotero: settings.value.zotero_enabled,
+    siyuan: settings.value.siyuan_enabled,
+  };
+  return toolbarActions
+    .filter(({ id }) => !(id in features) || features[id as keyof typeof features])
+    .map(({ id }) => id);
+});
+const visibleActions = computed(() =>
+  parseToolbarLayout(settings.value.article_toolbar_layout)
+    .filter((item) => item.visible && availableActionIds.value.includes(item.id))
+);
 
 defineEmits<{
   close: [];
@@ -68,6 +97,8 @@ defineEmits<{
   toggleReadLater: [];
   openOriginal: [];
   toggleTranslations: [];
+  setTranslationOnly: [value: boolean];
+  translateEntireArticle: [];
   reloadContent: [];
   exportToObsidian: [];
   exportToNotion: [];
@@ -95,7 +126,7 @@ async function copyTitle(article: Article) {
 
 <template>
   <div
-    class="p-2 sm:p-4 border-b border-border flex justify-between items-center bg-bg-primary shrink-0"
+    class="flex min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-bg-primary px-2 py-1.5 sm:px-4 sm:py-2"
   >
     <!-- Modal mode: X button always visible -->
     <button
@@ -115,7 +146,7 @@ async function copyTitle(article: Article) {
       <PhArrowLeft :size="18" class="sm:w-5 sm:h-5" />
       <span class="hidden xs:inline">{{ t('common.back') }}</span>
     </button>
-    <div class="flex flex-wrap justify-end gap-1 sm:gap-2 ml-auto">
+    <div class="ml-auto flex flex-wrap justify-end gap-x-0.5 gap-y-1 sm:gap-x-2">
       <template v-for="action in visibleActions" :key="action.id">
         <button
           v-if="action.id === 'readingMode'"
@@ -143,27 +174,45 @@ async function copyTitle(article: Article) {
           <PhGlobe v-if="showContent" :size="18" class="sm:w-5 sm:h-5" />
           <PhArticle v-else :size="18" class="sm:w-5 sm:h-5" />
         </button>
-        <button
-          v-if="
-            action.id === 'translation' &&
-            showContent &&
-            settings.translation_enabled &&
-            !settings.translation_only_mode
-          "
-          class="action-btn"
-          :title="
-            showTranslations
-              ? t('setting.reading.hideTranslations')
-              : t('setting.reading.showTranslations')
-          "
-          @click="$emit('toggleTranslations')"
-        >
-          <PhTranslate
-            :size="18"
-            class="sm:w-5 sm:h-5"
-            :weight="showTranslations ? 'fill' : 'regular'"
-          />
-        </button>
+        <template v-if="action.id === 'translation'">
+          <button
+            v-if="settings.translation_trigger_mode === 'manual'"
+            type="button"
+            class="action-btn disabled:opacity-50 disabled:cursor-not-allowed"
+            :disabled="!canTranslateEntireArticle"
+            :title="t('article.translation.translateEntireArticle')"
+            :aria-label="t('article.translation.translateEntireArticle')"
+            @click="$emit('translateEntireArticle')"
+          >
+            <PhSpinnerGap v-if="isTranslatingArticle" :size="18" class="animate-spin sm:w-5 sm:h-5" />
+            <PhArticleNyTimes v-else :size="18" class="sm:w-5 sm:h-5" />
+          </button>
+          <button
+            type="button"
+            class="action-btn"
+            :class="{ 'text-accent': translationOnly }"
+            :aria-pressed="translationOnly"
+            :aria-label="t('setting.content.translationOnlyMode')"
+            :title="t('setting.content.translationOnlyMode')"
+            @click="$emit('setTranslationOnly', !translationOnly)"
+          >
+            <PhTextAa :size="18" class="sm:w-5 sm:h-5" />
+          </button>
+          <button
+            type="button"
+            class="action-btn"
+            :aria-pressed="showTranslations"
+            :aria-label="t('setting.reading.showTranslations')"
+            :title="
+              showTranslations
+                ? t('setting.reading.hideTranslations')
+                : t('setting.reading.showTranslations')
+            "
+            @click="$emit('toggleTranslations')"
+          >
+            <PhTranslate :size="18" class="sm:w-5 sm:h-5" :weight="showTranslations ? 'fill' : 'regular'" />
+          </button>
+        </template>
         <button
           class="action-btn"
           :title="
@@ -263,7 +312,7 @@ async function copyTitle(article: Article) {
           <PhArrowClockwise :size="18" class="sm:w-5 sm:h-5" />
         </button>
         <button
-          v-if="action.id === 'obsidian' && settings.obsidian_enabled"
+          v-if="action.id === 'obsidian'"
           class="action-btn"
           :title="t('setting.plugins.obsidian.exportTo')"
           @click="$emit('exportToObsidian')"
@@ -275,7 +324,7 @@ async function copyTitle(article: Article) {
           />
         </button>
         <button
-          v-if="action.id === 'notion' && settings.notion_enabled"
+          v-if="action.id === 'notion'"
           class="action-btn"
           :title="t('setting.plugins.notion.exportTo')"
           @click="$emit('exportToNotion')"
@@ -287,7 +336,7 @@ async function copyTitle(article: Article) {
           />
         </button>
         <button
-          v-if="action.id === 'zotero' && settings.zotero_enabled"
+          v-if="action.id === 'zotero'"
           class="action-btn"
           :title="t('setting.plugins.zotero.exportTo')"
           @click="$emit('exportToZotero')"
@@ -299,7 +348,7 @@ async function copyTitle(article: Article) {
           />
         </button>
         <button
-          v-if="action.id === 'siyuan' && settings.siyuan_enabled"
+          v-if="action.id === 'siyuan'"
           class="action-btn disabled:opacity-50 disabled:cursor-wait"
           :title="t('setting.plugins.siyuan.exportTo')"
           :disabled="isExportingToSiYuan"
@@ -310,7 +359,9 @@ async function copyTitle(article: Article) {
         </button>
       </template>
       <button
+        ref="toolbarSettingsButton"
         class="action-btn"
+        aria-haspopup="dialog"
         :title="t('article.toolbar.customize')"
         :aria-label="t('article.toolbar.customize')"
         @click="showToolbarSettings = true"
@@ -320,7 +371,12 @@ async function copyTitle(article: Article) {
     </div>
   </div>
   <Teleport to="body">
-    <ArticleToolbarSettings v-if="showToolbarSettings" @close="showToolbarSettings = false" />
+    <ArticleToolbarSettings
+      v-if="showToolbarSettings"
+      :available-actions="availableActionIds"
+      :show-content="showContent"
+      @close="closeToolbarSettings"
+    />
   </Teleport>
 </template>
 

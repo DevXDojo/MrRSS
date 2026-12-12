@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onBeforeUnmount, computed, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhSpinnerGap, PhArticleNyTimes, PhArrowUp } from '@phosphor-icons/vue';
+import { PhSpinnerGap, PhArrowUp, PhArrowElbowDownRight } from '@phosphor-icons/vue';
 import type { Article } from '@/types/models';
 import ArticleTitle from './parts/ArticleTitle.vue';
 import ArticleSummary from './parts/ArticleSummary.vue';
 import ArticleBody from './parts/ArticleBody.vue';
+import RelatedArticles from './parts/RelatedArticles.vue';
 import FloatingToc from './parts/FloatingToc.vue';
 import AudioPlayer from './parts/AudioPlayer.vue';
 import VideoPlayer from './parts/VideoPlayer.vue';
@@ -25,6 +26,7 @@ import { useSettings } from '@/composables/core/useSettings';
 import { useAppStore } from '@/stores/app';
 import { openInBrowser } from '@/utils/browser';
 import { withLazyImages } from '@/utils/lazyImages';
+import { getProxiedMediaUrl } from '@/utils/mediaProxy';
 import { wrapOrphanedTextNodes } from '@/utils/translationParagraphs';
 import { useArticleSelectionMenu } from '@/composables/article/useArticleSelectionMenu';
 import { useFullArticle } from '@/composables/article/useFullArticle';
@@ -50,22 +52,38 @@ interface TranslationResult {
   alreadyTarget?: boolean;
 }
 
+interface ArticleTranslationBatch {
+  entries: { element: HTMLElement; text: string }[];
+  heading: string;
+  previous: string;
+  results?: Map<HTMLElement, TranslationResult> | null;
+}
+
+interface ContentTranslationOptions {
+  force?: boolean;
+  interactive?: boolean;
+  paragraph?: HTMLElement;
+}
+
 interface Props {
   article: Article;
   articleContent: string;
   isLoadingContent: boolean;
   attachImageEventListeners?: () => void;
   showTranslations?: boolean;
+  translationOnlyOverride?: boolean;
   showContent?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   showTranslations: true,
+  translationOnlyOverride: undefined,
   attachImageEventListeners: undefined,
   showContent: true,
 });
 
 const emit = defineEmits<{
+  related: [article: Article];
   retryLoadContent: [];
   previous: [];
   next: [];
@@ -173,11 +191,36 @@ const showFullTextButton = computed(() => {
   );
 });
 
+const fullTextHost = computed(() => {
+  if (!props.article.url) return '';
+  try {
+    const url = new URL(props.article.url);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.hostname : '';
+  } catch {
+    return '';
+  }
+});
+
+const audioCoverUrl = computed(() => {
+  const { audio_url, image_url, url } = props.article;
+  if (!audio_url || !image_url) return '';
+  try {
+    const source = url ? new URL(url) : undefined;
+    const cover = new URL(image_url, source);
+    if (!['http:', 'https:'].includes(cover.protocol) || cover.username || cover.password) return '';
+    return appSettings.value.media_cache_enabled
+      ? getProxiedMediaUrl(cover.href, source && !source.username && !source.password ? source.href : undefined)
+      : cover.href;
+  } catch {
+    return '';
+  }
+});
+
 // Computed for the content to display (full article if available, otherwise RSS content)
 // Images get native lazy-loading hints so offscreen article images are not
 // fetched and decoded until they approach the viewport.
 const displayContent = computed(() => {
-  return withLazyImages(fullArticleContent.value || props.articleContent);
+  return withLazyImages(fullArticleContent.value || props.articleContent, props.article.video_url);
 });
 
 // Use composables for summary and translation
@@ -201,7 +244,27 @@ const summaryTriggerMode = computed(() => summarySettings.value.triggerMode);
 const manualTranslation = computed(() => translationSettings.value.triggerMode === 'manual');
 let titleTranslationRequestId = 0;
 const translationEnabled = computed(() => translationSettings.value.enabled);
+const titleTranslationEnabled = computed(
+  () => translationEnabled.value && !appSettings.value.translation_skip_title
+);
+const translationOnlyMode = computed(
+  () =>
+    translationEnabled.value &&
+    props.showTranslations &&
+    (props.translationOnlyOverride ?? appSettings.value.translation_only_mode)
+);
 const targetLanguage = computed(() => translationSettings.value.targetLang);
+const relatedTitleTranslation = computed(() =>
+  titleTranslationEnabled.value
+    ? {
+        visible: props.showTranslations,
+        translationOnly: translationOnlyMode.value,
+        manual: manualTranslation.value,
+        targetLanguage: targetLanguage.value,
+        provider: translationSettings.value.provider,
+      }
+    : undefined
+);
 
 // Current article summary
 const summaryResult = ref<SummaryResult | null>(null);
@@ -335,7 +398,8 @@ async function loadSettings() {
 async function translateText(
   text: string,
   force: boolean = false,
-  requestIsCurrent: () => boolean = () => true
+  requestIsCurrent: () => boolean = () => true,
+  interactive = force
 ): Promise<TranslationResult> {
   if (!text || !translationEnabled.value) {
     return { text: '', html: '', failed: false };
@@ -368,13 +432,69 @@ async function translateText(
           data.reason === 'already_target_language',
       };
     } else {
-      if (force && requestIsCurrent())
+      if (interactive && requestIsCurrent())
         notifyTranslationError(t('common.errors.translatingContent'));
     }
   } catch {
-    if (force && requestIsCurrent()) notifyTranslationError(t('common.errors.translating'));
+    if (interactive && requestIsCurrent()) notifyTranslationError(t('common.errors.translating'));
   }
   return { text: '', html: '', failed: true };
+}
+
+function clipTranslationContext(text: string, length: number): string {
+  return Array.from(text.replace(/\s+/g, ' ').trim()).slice(0, length).join('');
+}
+
+async function translateBatch(
+  batch: ArticleTranslationBatch,
+  previousTranslation: string,
+  force: boolean,
+  requestIsCurrent: () => boolean
+): Promise<Map<HTMLElement, TranslationResult> | null> {
+  try {
+    const response = await requestTranslation(
+      '/api/articles/translate-text',
+      {
+        segments: batch.entries.map(({ text }) => text),
+        target_language: targetLanguage.value,
+        force,
+        article_context: {
+          title: clipTranslationContext(props.article.title, 220),
+          heading: batch.heading,
+          previous: batch.previous,
+          previous_translation: clipTranslationContext(previousTranslation, 180),
+        },
+      },
+      requestIsCurrent
+    );
+    if (!requestIsCurrent() || response.status === 204) return new Map();
+    if (!response.ok) return new Map();
+    const data: {
+      use_single?: boolean;
+      segments?: { translated_text: string; failed?: boolean; already_target_language?: boolean }[];
+    } = await response.json();
+    if (data.use_single) return null;
+    return new Map(
+      batch.entries.flatMap(({ element }, index) => {
+        const result = data.segments?.[index];
+        return result
+          ? [
+              [
+                element,
+                {
+                  text: result.translated_text,
+                  html: '',
+                  failed: result.failed === true,
+                  alreadyTarget: result.already_target_language,
+                },
+              ] as const,
+            ]
+          : [];
+      })
+    );
+  } catch {
+    return new Map();
+  }
 }
 
 function clearTranslatedSummary() {
@@ -422,16 +542,34 @@ async function forceTranslateContent() {
 
   lastTranslatedArticleId.value = null;
   lastTranslatedContentHash.value = '';
-  await translateContentParagraphs(displayContent.value, true);
+  await translateContentParagraphs(displayContent.value, { force: true });
+}
+
+const isTranslatingArticle = computed(() => isTranslatingTitle.value || isTranslatingContent.value);
+const canTranslateEntireArticle = computed(
+  () => Boolean(displayContent.value) && !props.isLoadingContent && !isTranslatingArticle.value
+);
+
+async function translateEntireArticle() {
+  if (!canTranslateEntireArticle.value || !translationEnabled.value) return;
+  await Promise.all([
+    translateTitle(props.article, { interactive: true }),
+    translateContentParagraphs(displayContent.value, { interactive: true }),
+  ]);
 }
 
 const { fullArticleContent, isFetchingFullArticle, fetchFullArticle } = useFullArticle({
   article: () => props.article,
+  rssContent: () => props.articleContent,
   enabled: () => appSettings.value.full_text_fetch_enabled,
   automatic: () => shouldAutoExpandContent.value,
   loading: () => props.isLoadingContent,
   onSuccess: () => window.showToast(t('article.action.fullArticleFetched'), 'success'),
   onError: () => window.showToast(t('common.errors.fetchingFullArticle'), 'error'),
+  onAutomaticFallback: () => {
+    if (shouldWaitForFullContentBeforeSummary.value && props.articleContent)
+      void generateSummary(props.article);
+  },
   onContent: async (content) => {
     const article = props.article;
     if (shouldWaitForFullContentBeforeSummary.value) void generateSummary(article);
@@ -450,7 +588,14 @@ async function enterReadingMode() {
   if (!fullArticleContent.value) await fetchFullArticle();
 }
 
-defineExpose({ enterReadingMode, isFetchingFullArticle });
+defineExpose({
+  enterReadingMode,
+  isFetchingFullArticle,
+  translateEntireArticle,
+  canTranslateEntireArticle,
+  isTranslatingArticle,
+  translationOnlyMode,
+});
 
 // Generate summary for the current article
 async function generateSummary(article: Article, force: boolean = false) {
@@ -503,24 +648,33 @@ const shouldWaitForFullContentBeforeSummary = computed(() => {
   if (!shouldAutoGen) return false;
 
   // If summary is auto-generated and auto-expand content is enabled, wait for full content
-  return shouldAutoExpandContent.value;
+  return appSettings.value.full_text_fetch_enabled && shouldAutoExpandContent.value;
 });
 
 // Translate title
-async function translateTitle(article: Article, force = false) {
+async function translateTitle(article: Article, { force = false, interactive = force } = {}) {
   const requestId = ++titleTranslationRequestId;
   isTranslatingTitle.value = false;
-  if (!translationEnabled.value || !article?.title || (manualTranslation.value && !force)) return;
+  if (!titleTranslationEnabled.value || !article?.title || (manualTranslation.value && !interactive))
+    return;
   const requestIsCurrent = () =>
     requestId === titleTranslationRequestId &&
     props.article?.id === article.id &&
-    translationEnabled.value;
+    titleTranslationEnabled.value;
   isTranslatingTitle.value = true;
-  const translation = await translateText(article.title, force, requestIsCurrent);
+  const translation = await translateText(article.title, force, requestIsCurrent, interactive);
   if (!requestIsCurrent()) return;
   translatedTitle.value = translation.text;
   isTranslatingTitle.value = false;
 }
+
+watch(
+  () => appSettings.value.translation_skip_title,
+  () => {
+    if (!titleTranslationEnabled.value) translatedTitle.value = '';
+    void translateTitle(props.article);
+  }
+);
 
 // Simple hash function for content (for detecting content changes)
 function simpleHash(str: string): string {
@@ -536,14 +690,13 @@ function simpleHash(str: string): string {
 // Translate content paragraphs while preserving inline elements (formulas, code, images)
 async function translateContentParagraphs(
   content: string,
-  force: boolean = false,
-  paragraph?: HTMLElement
+  { force = false, interactive = force, paragraph }: ContentTranslationOptions = {}
 ): Promise<boolean> {
   if (!translationEnabled.value || !content) {
     return true;
   }
 
-  if (manualTranslation.value && !force) {
+  if (manualTranslation.value && !interactive) {
     await nextTick();
     const prose = articleScrollContainer.value?.querySelector('.prose-content');
     if (prose) wrapOrphanedTextNodes(prose);
@@ -556,7 +709,7 @@ async function translateContentParagraphs(
   // Prevent duplicate translations for the same content
   // Check both article ID and content hash to handle RSS content vs full content
   if (
-    !force &&
+    !interactive &&
     !paragraph &&
     lastTranslatedArticleId.value === props.article?.id &&
     lastTranslatedContentHash.value === contentHash
@@ -639,21 +792,72 @@ async function translateContentParagraphs(
   // First, get all elements and sort them by depth (shallowest first)
   const allElements = paragraph
     ? [paragraph]
-    : Array.from(proseContainer.querySelectorAll(textTags.join(',')));
+    : Array.from(proseContainer.querySelectorAll<HTMLElement>(textTags.join(',')));
+
+  const useContextualTranslation = translationSettings.value.provider === 'ai';
+  const batchFor = new Map<Element, ArticleTranslationBatch>();
+  const prepared = new Map<Element, ReturnType<typeof extractTextWithPlaceholders>>();
+  let previousTranslation = '';
+  function isTechnicalContent(element: HTMLElement): boolean {
+    return (
+      !!element.closest('pre,kbd') ||
+      element.tagName === 'CODE' ||
+      element.matches('.katex,.katex-display,.katex-inline') ||
+      hasOnlyPreservedContent(element)
+    );
+  }
+
+  if (useContextualTranslation) {
+    // Collect in article order before inserting translations into the DOM.
+    let heading = '';
+    if (paragraph) {
+      for (const title of proseContainer.querySelectorAll('h1,h2,h3,h4,h5,h6')) {
+        if (!(title.compareDocumentPosition(paragraph) & Node.DOCUMENT_POSITION_FOLLOWING)) break;
+        heading = clipTranslationContext(title.textContent || '', 160);
+      }
+    }
+    let previous = '';
+    let batch: ArticleTranslationBatch | undefined;
+    let batchSize = 0;
+    for (const element of allElements) {
+      if (/^H[1-6]$/.test(element.tagName)) {
+        heading = clipTranslationContext(element.textContent || '', 160);
+        batch = undefined;
+      }
+      if (isTechnicalContent(element)) continue;
+      const source = extractTextWithPlaceholders(element);
+      if (source.text.length < 2) continue;
+      prepared.set(element, source);
+      const size = Array.from(source.text).length;
+      if (size > 2450) {
+        batch = undefined;
+      } else {
+        if (!batch || batch.entries.length === 8 || batchSize + size > 2450) {
+          batch = { entries: [], heading, previous };
+          batchSize = 0;
+        }
+        batch.entries.push({ element, text: source.text });
+        batchSize += size;
+        batchFor.set(element, batch);
+      }
+      previous = clipTranslationContext(source.text, 180);
+    }
+  }
 
   // Sort by depth (number of ancestors) to process outermost elements first
-  allElements.sort((a, b) => {
-    const getDepth = (el: Element): number => {
-      let depth = 0;
-      let parent = el.parentElement;
-      while (parent && parent !== proseContainer) {
-        depth++;
-        parent = parent.parentElement;
-      }
-      return depth;
-    };
-    return getDepth(a) - getDepth(b);
-  });
+  if (!useContextualTranslation)
+    allElements.sort((a, b) => {
+      const getDepth = (el: Element): number => {
+        let depth = 0;
+        let parent = el.parentElement;
+        while (parent && parent !== proseContainer) {
+          depth++;
+          parent = parent.parentElement;
+        }
+        return depth;
+      };
+      return getDepth(a) - getDepth(b);
+    });
 
   // Helper function to check if an element can contain nested translatable content
   const canContainNestedTranslatableElements = (el: HTMLElement): boolean => {
@@ -667,9 +871,7 @@ async function translateContentParagraphs(
     return Array.from(el.children).filter((child) => textTags.includes(child.tagName));
   };
 
-  for (const el of allElements) {
-    const htmlEl = el as HTMLElement;
-
+  for (const htmlEl of allElements) {
     // Skip if inside a translation element
     if (htmlEl.closest('.translation-text')) continue;
 
@@ -703,41 +905,37 @@ async function translateContentParagraphs(
     if (hasTranslatedAncestor) continue;
 
     // Skip elements that are entirely technical content (no translatable text)
-    if (
-      htmlEl.closest('pre') ||
-      htmlEl.tagName === 'CODE' ||
-      htmlEl.closest('kbd') ||
-      htmlEl.classList.contains('katex') ||
-      htmlEl.classList.contains('katex-display') ||
-      htmlEl.classList.contains('katex-inline')
-    ) {
-      continue;
-    }
-
-    // Skip elements that only contain preserved content (no translatable text)
-    if (hasOnlyPreservedContent(htmlEl)) {
-      continue;
-    }
+    if (isTechnicalContent(htmlEl)) continue;
 
     // Extract text with placeholders for inline elements (formulas, code, images) and hyperlinks
     const {
       text: textWithPlaceholders,
       preservedElements,
       hyperlinks,
-    } = extractTextWithPlaceholders(htmlEl);
+    } = prepared.get(htmlEl) || extractTextWithPlaceholders(htmlEl);
 
     if (!textWithPlaceholders || textWithPlaceholders.length < 2) continue;
 
     // Translate the text (with placeholders and link markers)
-    const translation = await translateText(textWithPlaceholders, force, requestIsCurrent);
+    const batch = batchFor.get(htmlEl);
+    if (batch && batch.results === undefined) {
+      batch.results = await translateBatch(batch, previousTranslation, force, requestIsCurrent);
+    }
+    const translation = batch?.results
+      ? (batch.results.get(htmlEl) ?? { text: '', html: '', failed: true })
+      : await translateText(textWithPlaceholders, force, requestIsCurrent, interactive);
     if (!requestIsCurrent()) return false;
     checkedParagraphs++;
     if (translation.alreadyTarget) alreadyTargetParagraphs++;
     if (translation.failed) {
       translationFailed = true;
+      previousTranslation = '';
+      if (batch?.results && interactive)
+        notifyTranslationError(t('common.errors.translatingContent'));
       continue;
     }
     const translatedText = translation.text;
+    previousTranslation = translatedText;
 
     // Skip if translation is same as original or empty
     if (!translatedText || translatedText === textWithPlaceholders) {
@@ -881,7 +1079,7 @@ function handleContainerClick(event: MouseEvent) {
       event.preventDefault();
       event.stopPropagation();
       if (!isTranslatingContent.value)
-        void translateContentParagraphs(displayContent.value, true, paragraph);
+        void translateContentParagraphs(displayContent.value, { force: true, paragraph });
       return;
     }
   }
@@ -1213,153 +1411,200 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="relative flex-1 overflow-hidden bg-bg-primary">
-    <div
-      class="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 bg-border/40"
-      role="progressbar"
-      :aria-label="t('article.content.readingProgress')"
-      aria-valuemin="0"
-      aria-valuemax="100"
-      :aria-valuenow="Math.round(readingProgress)"
-    >
-      <div
-        class="h-full bg-accent transition-[width] duration-100 ease-out"
-        :style="{ width: `${readingProgress}%` }"
-      ></div>
-    </div>
-    <div
-      ref="articleScrollContainer"
-      data-article-content
-      class="h-full overflow-y-scroll p-3 sm:p-6 scroll-smooth"
-      @click="handleContainerClick"
-      @contextmenu="onTextContextMenu"
-      @scroll="handleArticleScroll"
-      @touchstart.passive="swipe.touchstart"
-      @touchmove="swipe.touchmove"
-      @touchend="swipe.touchend"
-      @touchcancel="swipe.touchcancel"
-      @wheel="swipe.wheel"
-    >
-      <div
-        class="max-w-3xl mx-auto bg-bg-primary [container-type:inline-size]"
-        :class="{
-          'hide-translations': !showTranslations,
-          'translation-only-mode': translationSettings.translationOnlyMode,
-        }"
-      >
-        <ArticleTitle
-          :article="article"
-          :translated-title="translatedTitle"
-          :is-translating-title="isTranslatingTitle"
-          :translation-enabled="translationEnabled"
-          :translation-only-mode="translationSettings.translationOnlyMode"
-          :manual-translation="manualTranslation"
-          :translation-skipped="translationSkipped"
-          :is-translating-content="isTranslatingContent"
-          @translate-title="translateTitle(article, true)"
-          @force-translate="forceTranslateContent"
-        />
-
-        <TranslationQueueStatus
-          v-if="
-            translationEnabled &&
-            (isTranslatingTitle || isTranslatingContent || isTranslatingSummary)
-          "
-          class="mb-4"
-        />
-
-        <p v-if="translationEnabled && manualTranslation" class="text-xs text-text-secondary mb-4">
-          {{ t('article.translation.manualHint') }}
-        </p>
-
-        <!-- Audio Player (if article has audio) -->
-        <AudioPlayer
-          v-if="article.audio_url"
-          :audio-url="article.audio_url"
-          :article-title="article.title"
-        />
-
-        <!-- Video Player (if article has video) -->
-        <VideoPlayer
-          v-if="article.video_url"
-          :video-url="article.video_url"
-          :article-title="article.title"
-        />
-
-        <ArticleSummary
-          v-if="summaryEnabled"
-          :summary-result="summaryResult"
-          :is-loading-summary="isLoadingSummary"
-          :translated-summary="translatedSummary"
-          :is-translating-summary="isTranslatingSummary"
-          :translation-enabled="translationEnabled"
-          :summary-provider="summaryProvider"
-          :summary-trigger-mode="summaryTriggerMode"
-          :is-loading-content="props.isLoadingContent"
-          @generate-summary="generateSummary(props.article, true)"
-        />
-
-        <ArticleBody
-          :article-content="displayContent"
-          :is-translating-content="isTranslatingContent"
-          :has-media-content="!!(article.audio_url || article.video_url)"
-          :is-loading-content="isLoadingContent"
-          @retry-load="handleRetryLoad"
-        />
-
-        <!-- Full-text fetch button -->
-        <div v-if="showFullTextButton" class="flex justify-center mt-4 mb-4">
-          <button
-            :disabled="isFetchingFullArticle"
-            class="btn-secondary-compact flex items-center gap-2"
-            @click="() => fetchFullArticle()"
-          >
-            <PhSpinnerGap v-if="isFetchingFullArticle" :size="14" class="animate-spin" />
-            <PhArticleNyTimes v-else :size="14" />
-            <span>{{
-              isFetchingFullArticle
-                ? t('article.action.fetchingFullArticle')
-                : t('article.action.fetchFullArticle')
-            }}</span>
-          </button>
+  <div class="article-reader relative min-h-0 flex-1 overflow-hidden bg-bg-primary">
+    <div class="reader-stage">
+      <FloatingToc
+        :auto-dock="showFloatingToc"
+        :article-id="article.id"
+        :scroll-container="articleScrollContainer"
+        :show-translations="showTranslations"
+        :translation-only="translationOnlyMode"
+      />
+      <div class="reader-column">
+        <div
+          class="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 bg-border/40"
+          role="progressbar"
+          :aria-label="t('article.content.readingProgress')"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          :aria-valuenow="Math.round(readingProgress)"
+        >
+          <div
+            class="h-full bg-accent transition-[width] duration-100 ease-out"
+            :style="{ width: `${readingProgress}%` }"
+          ></div>
         </div>
+        <div
+          ref="articleScrollContainer"
+          data-article-content
+          class="h-full overflow-y-auto p-3 sm:p-6 scroll-smooth motion-reduce:scroll-auto"
+          @click="handleContainerClick"
+          @contextmenu="onTextContextMenu"
+          @scroll="handleArticleScroll"
+          @touchstart.passive="swipe.touchstart"
+          @touchmove="swipe.touchmove"
+          @touchend="swipe.touchend"
+          @touchcancel="swipe.touchcancel"
+          @wheel="swipe.wheel"
+        >
+          <article
+            class="max-w-3xl mx-auto [container-type:inline-size]"
+            :class="{
+              'hide-translations': !showTranslations,
+              'translation-only-mode': translationOnlyMode,
+            }"
+          >
+            <ArticleTitle
+              :article="article"
+              :translated-title="showTranslations && titleTranslationEnabled ? translatedTitle : ''"
+              :is-translating-title="showTranslations && isTranslatingTitle"
+              :translation-enabled="translationEnabled"
+              :translation-only-mode="translationOnlyMode"
+              :translate-title-enabled="titleTranslationEnabled"
+              :manual-translation="manualTranslation"
+              :translation-skipped="translationSkipped"
+              :is-translating-content="isTranslatingContent"
+              @translate-title="translateTitle(article, { force: true })"
+              @force-translate="forceTranslateContent"
+            />
+
+            <TranslationQueueStatus
+              v-if="
+                translationEnabled &&
+                (isTranslatingTitle || isTranslatingContent || isTranslatingSummary)
+              "
+              class="mb-4"
+            />
+
+            <p v-if="translationEnabled && manualTranslation" class="text-xs text-text-secondary mb-4">
+              {{ t('article.translation.manualHint') }}
+            </p>
+
+            <div v-if="article.audio_url || article.video_url" class="mb-4 space-y-3">
+              <AudioPlayer
+                v-if="article.audio_url"
+                :audio-url="article.audio_url"
+                :article-title="article.title"
+                :cover-url="audioCoverUrl"
+                :source-title="article.feed_title || store.feedMap.get(article.feed_id)?.title"
+              />
+              <VideoPlayer
+                v-if="article.video_url"
+                :key="article.id"
+                :video-url="article.video_url"
+                :article-title="article.title"
+              />
+            </div>
+
+            <ArticleSummary
+              v-if="summaryEnabled"
+              :summary-result="summaryResult"
+              :is-loading-summary="isLoadingSummary"
+              :translated-summary="translatedSummary"
+              :is-translating-summary="isTranslatingSummary"
+              :translation-enabled="translationEnabled && showTranslations"
+              :translation-only-mode="translationOnlyMode"
+              :summary-provider="summaryProvider"
+              :summary-trigger-mode="summaryTriggerMode"
+              :is-loading-content="props.isLoadingContent"
+              @generate-summary="generateSummary(props.article, true)"
+            />
+
+            <ArticleBody
+              :article-content="displayContent"
+              :is-translating-content="isTranslatingContent"
+              :has-media-content="!!(article.audio_url || article.video_url)"
+              :is-loading-content="isLoadingContent"
+              @retry-load="handleRetryLoad"
+            />
+
+            <footer
+              v-if="showFullTextButton || !isLoadingContent"
+              class="article-ending"
+              @keydown.enter.stop
+              @keydown.space.stop
+            >
+              <div
+                v-if="showFullTextButton"
+                class="full-text-action mt-5 flex items-center gap-2"
+              >
+                <span
+                  class="grid size-7 shrink-0 place-items-center rounded-es-md border-s border-b border-border text-accent"
+                  aria-hidden="true"
+                >
+                  <PhArrowElbowDownRight :size="14" />
+                </span>
+                <div class="flex min-w-0 items-baseline gap-2">
+                  <button
+                    type="button"
+                    :disabled="isFetchingFullArticle"
+                    :aria-busy="isFetchingFullArticle"
+                    class="inline-flex min-h-8 min-w-0 shrink-0 items-center gap-1 rounded-sm text-sm font-medium text-accent enabled:hover:underline disabled:cursor-wait disabled:text-text-secondary"
+                    @click="fetchFullArticle()"
+                  >
+                    {{
+                      isFetchingFullArticle
+                        ? t('article.action.fetchingFullArticle')
+                        : t('article.action.fetchFullArticle')
+                    }}
+                    <PhSpinnerGap
+                      v-if="isFetchingFullArticle"
+                      :size="14"
+                      class="shrink-0 motion-safe:animate-spin"
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <bdi
+                    v-if="fullTextHost"
+                    class="truncate text-xs text-text-secondary"
+                    :title="fullTextHost"
+                  >
+                    {{ fullTextHost }}
+                  </bdi>
+                </div>
+                <span class="hidden h-px min-w-5 flex-1 bg-border @sm:block" aria-hidden="true"></span>
+              </div>
+              <RelatedArticles
+                v-if="!isLoadingContent"
+                :key="article.id"
+                :article-id="article.id"
+                :title-translation="relatedTitleTranslation"
+                @open="emit('related', $event)"
+              />
+            </footer>
+          </article>
+        </div>
+
+        <Transition
+          enter-active-class="transition duration-200 ease-out"
+          enter-from-class="translate-y-2 opacity-0"
+          enter-to-class="translate-y-0 opacity-100"
+          leave-active-class="transition duration-150 ease-in"
+          leave-from-class="translate-y-0 opacity-100"
+          leave-to-class="translate-y-2 opacity-0"
+        >
+          <button
+            v-if="showBackToTop"
+            class="absolute bottom-6 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-bg-secondary/95 text-text-secondary shadow-lg backdrop-blur-sm transition-colors hover:bg-bg-tertiary hover:text-text-primary"
+            :class="showChatButton && !isChatPanelOpen ? 'right-24' : 'right-6'"
+            :title="t('article.action.backToTop')"
+            :aria-label="t('article.action.backToTop')"
+            @click="scrollToArticleTop"
+          >
+            <PhArrowUp :size="20" />
+          </button>
+        </Transition>
+
+        <!-- Chat Button (shown when content is loaded and chat is enabled) -->
+        <ArticleChatButton v-if="showChatButton && !isChatPanelOpen" @click="isChatPanelOpen = true" />
       </div>
     </div>
-
-    <FloatingToc
-      :enabled="showFloatingToc"
-      :article-id="article.id"
-      :scroll-container="articleScrollContainer"
-    />
-
-    <Transition
-      enter-active-class="transition duration-200 ease-out"
-      enter-from-class="translate-y-2 opacity-0"
-      enter-to-class="translate-y-0 opacity-100"
-      leave-active-class="transition duration-150 ease-in"
-      leave-from-class="translate-y-0 opacity-100"
-      leave-to-class="translate-y-2 opacity-0"
-    >
-      <button
-        v-if="showBackToTop"
-        class="absolute bottom-6 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-bg-secondary/95 text-text-secondary shadow-lg backdrop-blur-sm transition-colors hover:bg-bg-tertiary hover:text-text-primary"
-        :class="showChatButton && !isChatPanelOpen ? 'right-24' : 'right-6'"
-        :title="t('article.action.backToTop')"
-        :aria-label="t('article.action.backToTop')"
-        @click="scrollToArticleTop"
-      >
-        <PhArrowUp :size="20" />
-      </button>
-    </Transition>
-
-    <!-- Chat Button (shown when content is loaded and chat is enabled) -->
-    <ArticleChatButton v-if="showChatButton && !isChatPanelOpen" @click="isChatPanelOpen = true" />
 
     <!-- Chat Panel -->
     <ArticleChatPanel
       v-if="isChatPanelOpen"
       :article="article"
-      :article-content="articleContent"
+      :article-content="fullArticleContent || articleContent"
       :settings="{
         ai_chat_enabled: appSettings.ai_chat_enabled,
         ai_chat_profile_id: appSettings.ai_chat_profile_id,
@@ -1372,20 +1617,34 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-@reference "../../style.css";
-.btn-secondary {
-  @apply bg-bg-tertiary border border-border text-text-primary px-3 sm:px-4 py-1.5 sm:py-2 rounded-md cursor-pointer flex items-center gap-1.5 sm:gap-2 font-medium hover:bg-bg-secondary transition-colors;
+.article-reader {
+  container: reader / inline-size;
 }
 
-.btn-secondary-compact {
-  @apply border border-border px-3 py-1.5 rounded-md cursor-pointer flex items-center gap-2 text-sm font-normal transition-all duration-200;
-  background-color: var(--bg-tertiary);
-  color: var(--text-secondary);
-  opacity: 0.6;
+.reader-stage {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  height: 100%;
 }
 
-.btn-secondary-compact:hover {
-  opacity: 1;
-  color: var(--text-primary);
+.reader-column {
+  grid-area: 2 / 1;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.article-ending:has(> .full-text-action, > section) {
+  padding-block-end: 3.25rem;
+}
+
+@container reader (min-width: 46rem) {
+  .reader-stage:has(> .article-outline.auto-dock) {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto;
+  }
+
+  .reader-stage:has(> .article-outline.auto-dock) .reader-column {
+    grid-area: 1 / 1;
+  }
 }
 </style>

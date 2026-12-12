@@ -56,7 +56,7 @@ function handleUpdate(value: string | number): void {
       :searchable="true"
       @update:model-value="handleUpdate"
     />
-    <button class="btn-danger-icon" :title="t('setting.rule.removeAction')" @click="emit('remove')">
+    <button type="button" class="setting-icon-action setting-icon-action-danger" :title="t('setting.rule.removeAction')" :aria-label="t('setting.rule.removeAction')" @click="emit('remove')">
       <PhTrash :size="16" />
     </button>
   </div>
@@ -65,10 +65,10 @@ function handleUpdate(value: string | number): void {
 <style scoped>
 @reference "../../../style.css";
 .action-row {
-  @apply flex items-center gap-2 p-2 bg-bg-secondary border border-border rounded-lg;
-}
-
-.btn-danger-icon {
-  @apply p-2 rounded-lg text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer;
+  @apply grid min-w-0 items-center gap-2;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 0.625rem 0.75rem;
+  border-inline-start: 2px solid var(--overlay-line);
+  background: var(--overlay-inset);
 }
 </style>

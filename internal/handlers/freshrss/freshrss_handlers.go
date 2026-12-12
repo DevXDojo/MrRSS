@@ -21,16 +21,17 @@ func requestProvider(r *http.Request) string {
 }
 
 // HandleSyncFeed syncs articles for a single FreshRSS feed
-// @Summary      Sync single FreshRSS feed
-// @Description  Synchronize articles for a specific FreshRSS feed/stream
-// @Tags         freshrss
+// @Summary      Sync a single feed
+// @Description  Synchronize a feed with the reader service selected by the URL.
+// @Tags         freshrss,miniflux
 // @Accept       json
 // @Produce      json
-// @Param        stream_id  query     string  true  "FreshRSS stream ID"
+// @Param        stream_id  query     string  true  "Reader stream ID"
 // @Success      200  {object}  map[string]interface{}  "Sync started status (status, message)"
-// @Failure      400  {object}  map[string]string  "Bad request (FreshRSS disabled or stream_id missing)"
-// @Failure      500  {object}  map[string]string  "Internal server error"
+// @Failure      400  {object}  map[string]string  "Reader disabled, incomplete settings or missing stream ID"
+// @Failure      409  {object}  map[string]string  "Sync already running"
 // @Router       /freshrss/sync-feed [post]
+// @Router       /miniflux/sync-feed [post]
 func HandleSyncFeed(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.Error(w, nil, http.StatusMethodNotAllowed)
@@ -62,15 +63,16 @@ func HandleSyncFeed(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 }
 
 // HandleSync performs bidirectional synchronization with FreshRSS server
-// @Summary      Sync with FreshRSS
-// @Description  Perform bidirectional synchronization with FreshRSS server (pull and push changes)
-// @Tags         freshrss
+// @Summary      Sync subscriptions and article state
+// @Description  Pull and push changes with the reader service selected by the URL.
+// @Tags         freshrss,miniflux
 // @Accept       json
 // @Produce      json
 // @Success      200  {object}  map[string]interface{}  "Sync started status (status, message)"
-// @Failure      400  {object}  map[string]string  "Bad request (FreshRSS disabled or incomplete settings)"
-// @Failure      500  {object}  map[string]string  "Internal server error"
+// @Failure      400  {object}  map[string]string  "Reader disabled or incomplete settings"
+// @Failure      409  {object}  map[string]string  "Sync already running"
 // @Router       /freshrss/sync [post]
+// @Router       /miniflux/sync [post]
 func HandleSync(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	log.Printf("[HandleSync] Sync request received")
 	if r.Method != http.MethodPost {
@@ -96,36 +98,38 @@ func HandleSync(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 }
 
 // HandleSyncStatus returns the current sync status
-// @Summary      Get FreshRSS sync status
-// @Description  Get the current synchronization status with FreshRSS
-// @Tags         freshrss
+// @Summary      Get reader sync status
+// @Description  Get the synchronization status of the reader service selected by the URL.
+// @Tags         freshrss,miniflux
 // @Accept       json
 // @Produce      json
-// @Success      200  {object}  map[string]interface{}  "Sync status (pending_changes, failed_items, last_sync_time)"
+// @Success      200  {object}  map[string]interface{}  "Sync status (pending_changes, failed_items, last_sync_time, last_error, is_syncing)"
 // @Router       /freshrss/status [get]
+// @Router       /miniflux/status [get]
 func HandleSyncStatus(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		response.Error(w, nil, http.StatusMethodNotAllowed)
 		return
 	}
 
+	provider := requestProvider(r)
 	// Get pending count
-	pendingCount, err := h.DB.GetPendingSyncCount(requestProvider(r))
+	pendingCount, err := h.DB.GetPendingSyncCount(provider)
 	if err != nil {
 		log.Printf("Error getting pending sync count: %v", err)
 		pendingCount = 0
 	}
 
 	// Get failed items
-	failedItems, err := h.DB.GetFailedSyncItems(10, requestProvider(r))
+	failedItems, err := h.DB.GetFailedSyncItems(10, provider)
 	if err != nil {
 		log.Printf("Error getting failed sync items: %v", err)
 		failedItems = nil
 	}
 
 	// Get last sync time from settings
-	lastSyncStr, _ := h.DB.GetSetting(requestProvider(r) + "_last_sync_time")
-	provider := requestProvider(r)
+	lastSyncStr, _ := h.DB.GetSetting(provider + "_last_sync_time")
+	lastError, _ := h.DB.GetSetting(provider + "_last_sync_error")
 	var lastSyncTime *time.Time
 	if lastSyncStr != "" {
 		if ts, err := time.Parse(time.RFC3339, lastSyncStr); err == nil {
@@ -137,6 +141,7 @@ func HandleSyncStatus(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 		"pending_changes": pendingCount,
 		"failed_items":    len(failedItems),
 		"last_sync_time":  lastSyncTime,
+		"last_error":      lastError,
 		"is_syncing":      freshrss.IsSyncRunning(h.DB, provider),
 	})
 }

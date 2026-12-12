@@ -118,22 +118,28 @@ export function useArticleActions(
       });
     }
 
-    // Add remaining menu items
+    // Only add "Open in Browser" option if not in external mode
+    if (effectiveMode !== 'external') {
+      menuItems.push({
+        label: t('article.action.openInBrowser'),
+        action: 'openBrowser',
+        icon: 'ph-arrow-square-out',
+      });
+    }
+
+    menuItems.push({
+      label: t('article.action.goToFeed'),
+      action: 'goToFeed',
+      icon: 'ph-rss-simple',
+    });
+    if (store.feedMap.has(article.feed_id)) {
+      menuItems.push({
+        label: t('modal.feed.editSubscription'),
+        action: 'editFeed',
+        icon: 'ph-pencil',
+      });
+    }
     menuItems.push(
-      {
-        label: t('article.action.goToFeed'),
-        action: 'goToFeed',
-        icon: 'ph-rss-simple',
-      },
-      { separator: true },
-      {
-        label: article.is_hidden
-          ? t('article.action.unhideArticle')
-          : t('article.action.hideArticle'),
-        action: 'toggleHide',
-        icon: article.is_hidden ? 'ph-eye' : 'ph-eye-slash',
-        danger: !article.is_hidden,
-      },
       { separator: true },
       {
         label: t('common.contextMenu.copyTitle'),
@@ -146,18 +152,6 @@ export function useArticleActions(
         icon: 'ph-link-simple',
       }
     );
-
-    // Only add "Open in Browser" option if not in external mode
-    if (effectiveMode !== 'external') {
-      menuItems.push(
-        { separator: true },
-        {
-          label: t('article.action.openInBrowser'),
-          action: 'openBrowser',
-          icon: 'ph-arrow-square-out',
-        }
-      );
-    }
 
     // Add export options based on enabled plugins
     const exportItems = [];
@@ -192,12 +186,25 @@ export function useArticleActions(
       menuItems.push({ separator: true }, ...exportItems);
     }
 
+    menuItems.push(
+      { separator: true },
+      {
+        label: article.is_hidden
+          ? t('article.action.unhideArticle')
+          : t('article.action.hideArticle'),
+        action: 'toggleHide',
+        icon: article.is_hidden ? 'ph-eye' : 'ph-eye-slash',
+        danger: !article.is_hidden,
+      }
+    );
+
     window.dispatchEvent(
       new CustomEvent('open-context-menu', {
         detail: {
           x: e.clientX,
           y: e.clientY,
           items: menuItems,
+          subject: article.translated_title || article.title,
           data: article,
           callback: (action: string, article: Article) =>
             handleArticleAction(action, article, onReadStatusChange),
@@ -214,6 +221,11 @@ export function useArticleActions(
   ): Promise<void> {
     if (action === 'goToFeed') {
       store.selectFeedInArticleList(article.feed_id, article.id);
+      return;
+    }
+    if (action === 'editFeed') {
+      const feed = store.feedMap.get(article.feed_id);
+      if (feed) window.dispatchEvent(new CustomEvent('show-edit-feed', { detail: feed }));
       return;
     }
     if (action === 'toggleRead') {

@@ -415,6 +415,7 @@ export function useSidebar() {
           y: e.clientY,
           items,
           data: feed,
+          subject: feed.title,
           callback: handleFeedAction,
         },
       })
@@ -438,13 +439,12 @@ export function useSidebar() {
         });
         if (!confirmed) return;
       }
-      // Use the category parameter for the API call
       const category = categoryName === 'uncategorized' ? '' : categoryName;
-      await fetch(`/api/articles/mark-all-read?category=${encodeURIComponent(category)}`, {
-        method: 'POST',
-      });
-      store.fetchUnreadCounts();
-      window.showToast(t('article.action.markedAllAsRead'), 'success');
+      if (await store.markAllAsRead(undefined, category)) {
+        window.showToast(t('article.action.markedAllAsRead'), 'success');
+      } else {
+        window.showToast(t('article.action.batchReadUpdateFailed'), 'error');
+      }
     } else if (action === 'dissolve' || action === 'unsubscribeCategory') {
       const category = categoryName === 'uncategorized' ? '' : categoryName;
       const feeds = store.feeds.filter(
@@ -467,7 +467,7 @@ export function useSidebar() {
             : 'sidebar.categoryActions.unsubscribeConfirm',
           { name: categoryName, count: feeds.length }
         ),
-        confirmText: t('common.action.confirm'),
+        confirmText: t(dissolve ? 'sidebar.categoryActions.dissolve' : 'common.action.unsubscribe'),
         cancelText: t('common.action.cancel'),
         isDanger: !dissolve,
       });
@@ -588,6 +588,7 @@ export function useSidebar() {
           y: e.clientY,
           items: items,
           data: categoryName,
+          subject: categoryName === 'uncategorized' ? t('sidebar.feedList.uncategorized') : categoryName,
           callback: handleCategoryAction,
         },
       })

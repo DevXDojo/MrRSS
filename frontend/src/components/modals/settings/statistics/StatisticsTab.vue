@@ -1,26 +1,14 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from 'vue';
+import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import {
-  PhChartBar,
-  PhArrowCounterClockwise,
-  PhCalendar,
-  PhEye,
-  PhStar,
-  PhReadCvLogo,
-  PhCaretRight,
-  PhCaretLeft,
-  PhFlagPennant,
-  PhChats,
-  PhCalendarDots,
-  PhCalendarPlus,
-  PhCalendarX,
-  PhCalendarStar,
-} from '@phosphor-icons/vue';
+import { PhArrowCounterClockwise, PhCaretLeft, PhCaretRight } from '@phosphor-icons/vue';
 import { ButtonControl } from '@/components/settings';
 import BaseSelect from '@/components/common/BaseSelect.vue';
+import BaseDatePicker from '@/components/common/BaseDatePicker.vue';
+import { formatCalendarDate } from '@/utils/date';
+import ReadingTrend from './ReadingTrend.vue';
 
-const { t } = useI18n();
+const { t, n } = useI18n();
 
 type Period = 'week' | 'month' | 'year' | 'all' | 'custom';
 
@@ -39,7 +27,7 @@ interface StatSummary {
 const selectedPeriod = ref<Period>('week');
 const currentOffset = ref(0);
 const loading = ref(false);
-const error = ref<string>();
+const failed = ref(false);
 const stats = ref<StatSummary>();
 const isResetting = ref(false);
 
@@ -57,17 +45,20 @@ watch(
 );
 
 // Custom date range
-const customStartDate = ref('');
-const customEndDate = ref('');
+const today = new Date();
+const customEndDate = ref(formatCalendarDate(today, '', 'yyyy-mm-dd'));
+const customStartDate = ref(`${customEndDate.value.slice(0, 7)}-01`);
+const hasCustomRange = computed(() => Boolean(customStartDate.value && customEndDate.value));
+let statisticsRequest: AbortController | undefined;
 
 // All stat types to display (even if zero)
 const allStatTypes = [
-  'feed_refresh',
   'article_read',
   'article_view',
+  'article_favorite',
+  'feed_refresh',
   'ai_chat',
   'ai_summary',
-  'article_favorite',
 ] as const;
 
 // Use computed for statLabels to avoid top-level t() calls
@@ -80,30 +71,14 @@ const statLabels = computed<Record<string, string>>(() => ({
   article_favorite: t('setting.statistic.articlesFavorited'),
 }));
 
-const statIcons: Record<string, any> = {
-  feed_refresh: PhArrowCounterClockwise,
-  article_read: PhReadCvLogo,
-  article_view: PhEye,
-  ai_chat: PhChats,
-  ai_summary: PhFlagPennant,
-  article_favorite: PhStar,
-};
-
-const statColors: Record<string, string> = {
-  feed_refresh: 'var(--accent-color)',
-  article_read: 'var(--accent-color)',
-  article_view: 'var(--accent-color)',
-  ai_chat: 'var(--accent-color)',
-  ai_summary: 'var(--accent-color)',
-  article_favorite: 'var(--accent-color)',
-};
-
-// Use computed for intervalOptions to avoid top-level t() calls
 const intervalOptions = computed(() => [
-  { value: 'week' as Period, label: t('setting.statistic.byWeek'), icon: PhCalendar },
-  { value: 'month' as Period, label: t('setting.statistic.byMonth'), icon: PhCalendar },
-  { value: 'year' as Period, label: t('setting.statistic.byYear'), icon: PhCalendar },
+  { value: 'week', label: t('setting.statistic.byWeek') },
+  { value: 'month', label: t('setting.statistic.byMonth') },
+  { value: 'year', label: t('setting.statistic.byYear') },
 ]);
+
+// Whether the fixed-interval group is the active period
+const isIntervalPeriod = computed(() => ['week', 'month', 'year'].includes(selectedPeriod.value));
 
 const totalStats = computed(() => {
   const currentStats = stats.value;
@@ -112,9 +87,7 @@ const totalStats = computed(() => {
   return allStatTypes.map((key) => ({
     key,
     label: statLabels.value[key] || key,
-    value: currentStats.totals[key] || 0,
-    icon: statIcons[key] || PhChartBar,
-    color: statColors[key] || '#6b7280',
+    value: currentStats.totals[key] ?? 0,
   }));
 });
 
@@ -129,8 +102,15 @@ const showNavigation = computed(
 const displayLabel = computed(() => stats.value?.display_label || '');
 
 async function fetchStatistics() {
+  statisticsRequest?.abort();
+  if (selectedPeriod.value === 'custom' && !hasCustomRange.value) {
+    loading.value = false;
+    return;
+  }
+  const request = new AbortController();
+  statisticsRequest = request;
   loading.value = true;
-  error.value = undefined;
+  failed.value = false;
 
   try {
     let url = `/api/statistics?period=${selectedPeriod.value}`;
@@ -141,14 +121,16 @@ async function fetchStatistics() {
       url += `&start_date=${customStartDate.value}&end_date=${customEndDate.value}`;
     }
 
-    const response = await fetch(url);
+    const response = await fetch(url, { signal: request.signal });
     if (!response.ok) throw new Error('Failed to fetch statistics');
-    stats.value = await response.json();
+    const result: StatSummary = await response.json();
+    if (!request.signal.aborted) stats.value = result;
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Unknown error';
+    if (request.signal.aborted) return;
+    failed.value = true;
     console.error('Error fetching statistics:', e);
   } finally {
-    loading.value = false;
+    if (!request.signal.aborted) loading.value = false;
   }
 }
 
@@ -206,198 +188,305 @@ async function resetStatistics() {
   }
 }
 
-onMounted(async () => {
-  await fetchStatistics();
-
-  // Set default custom dates to today
-  const today = new Date();
-  customEndDate.value = today.toISOString().split('T')[0];
-  customStartDate.value = new Date(today.getFullYear(), today.getMonth(), 1)
-    .toISOString()
-    .split('T')[0];
-});
+onMounted(fetchStatistics);
+onBeforeUnmount(() => statisticsRequest?.abort());
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
-    <div class="flex items-center justify-between mb-3">
-      <div class="flex items-center gap-2 sm:gap-3">
-        <PhChartBar :size="20" class="text-text-secondary sm:w-6 sm:h-6" />
-        <div>
-          <h3 class="font-semibold text-sm sm:text-base">
-            {{ t('setting.statistic.statistics') }}
-          </h3>
-          <p class="text-xs text-text-secondary hidden sm:block">
-            {{ t('setting.statistic.description') }}
-          </p>
-        </div>
-      </div>
-      <ButtonControl
-        :label="t('setting.statistic.resetToDefault')"
-        :icon="PhArrowCounterClockwise"
+  <section class="statistics-page" data-setting-id="setting.statistic.statistics">
+    <header class="statistics-heading">
+      <h2>{{ t('setting.statistic.statistics') }}</h2>
+      <button
+        type="button"
+        class="statistics-reset"
+        data-setting-id="setting.statistic.resetToDefault"
         :disabled="isResetting"
-        type="secondary"
         @click="resetStatistics"
-      />
-    </div>
+      >
+        <PhArrowCounterClockwise :size="15" aria-hidden="true" />
+        {{ t('setting.statistic.resetToDefault') }}
+      </button>
+    </header>
 
-    <!-- Period Selector -->
-    <div class="flex flex-col gap-1.5">
-      <div class="flex flex-wrap gap-1.5">
-        <!-- All Time -->
+    <div class="statistics-toolbar">
+      <div class="statistics-periods">
+        <div class="statistics-interval" :class="{ 'period-active': isIntervalPeriod }">
+          <button
+            type="button"
+            :aria-pressed="isIntervalPeriod"
+            data-setting-id="statisticInterval"
+            @click="handleIntervalClick"
+          >
+            {{ t('setting.feed.fixedInterval') }}
+          </button>
+          <BaseSelect
+            class="statistics-interval-select"
+            dropdown-class="select-dropdown-neutral"
+            :model-value="selectedInterval"
+            :options="intervalOptions"
+            :aria-label="t('setting.feed.fixedInterval')"
+            width="w-auto"
+            size="xs"
+            @update:model-value="onIntervalChange"
+          />
+        </div>
+
         <button
-          :class="[
-            'period-btn',
-            selectedPeriod === 'all' ? 'period-btn-active' : 'period-btn-inactive',
-          ]"
+          type="button"
+          :class="{ 'period-active': selectedPeriod === 'all' }"
+          :aria-pressed="selectedPeriod === 'all'"
+          data-setting-id="setting.statistic.allTime"
           @click="setPeriod('all')"
         >
-          <PhCalendarStar :size="16" />
           {{ t('setting.statistic.allTime') }}
         </button>
 
-        <!-- Fixed Interval with Dropdown -->
-        <div
-          :class="[
-            'flex items-center justify-between p-0 overflow-visible border rounded-lg cursor-pointer text-xs font-medium transition-all',
-            ['week', 'month', 'year'].includes(selectedPeriod)
-              ? 'period-btn-active'
-              : 'period-btn-inactive',
-          ]"
-          @click="handleIntervalClick"
-        >
-          <div class="flex items-center gap-1.5 px-3 py-2 flex-1">
-            <PhCalendar :size="16" />
-            <span class="text-xs font-medium">{{ t('setting.feed.fixedInterval') }}</span>
-          </div>
-          <div class="flex items-center border-l border-border" @click.stop>
-            <BaseSelect
-              :model-value="selectedInterval"
-              :options="intervalOptions"
-              width="w-28"
-              size="xs"
-              @update:model-value="onIntervalChange"
-            />
-          </div>
-        </div>
-
-        <!-- Custom Range -->
         <button
-          :class="[
-            'period-btn',
-            selectedPeriod === 'custom' ? 'period-btn-active' : 'period-btn-inactive',
-          ]"
+          type="button"
+          :class="{ 'period-active': showCustomDatePickers }"
+          :aria-pressed="showCustomDatePickers"
+          data-setting-id="setting.statistic.customRange"
           @click="setPeriod('custom')"
         >
-          <PhCalendarDots :size="16" />
           {{ t('setting.statistic.customRange') }}
+        </button>
+      </div>
+
+      <div v-if="showNavigation" class="statistics-navigation">
+        <button
+          type="button"
+          class="setting-icon-action"
+          :aria-label="t('setting.statistic.previousPeriod')"
+          :disabled="!stats?.has_previous || loading"
+          @click="navigatePeriod(-1)"
+        >
+          <PhCaretLeft :size="15" />
+        </button>
+        <span>{{ displayLabel }}</span>
+        <button
+          type="button"
+          class="setting-icon-action"
+          :aria-label="t('setting.statistic.nextPeriod')"
+          :disabled="!stats?.has_next || loading"
+          @click="navigatePeriod(1)"
+        >
+          <PhCaretRight :size="15" />
         </button>
       </div>
     </div>
 
-    <!-- Custom Date Range Pickers -->
-    <div
-      v-if="showCustomDatePickers"
-      class="flex flex-wrap gap-3 p-3 bg-bg-secondary rounded-lg items-end"
-    >
-      <div class="flex flex-col gap-1.5 flex-1 min-w-[150px]">
-        <label class="flex items-center gap-1.5 text-xs text-text-primary font-medium">
-          <PhCalendarPlus :size="16" />
-          {{ t('setting.statistic.startDate') }}:
-        </label>
-        <input v-model="customStartDate" type="date" class="date-input" @change="fetchStatistics" />
+    <div v-if="showCustomDatePickers" class="statistics-dates">
+      <div data-setting-id="setting.statistic.startDate">
+        <span>{{ t('setting.statistic.startDate') }}</span>
+        <BaseDatePicker
+          v-model="customStartDate"
+          :max="customEndDate"
+          :placeholder="t('common.datePicker.placeholder')"
+          :aria-label="t('setting.statistic.startDate')"
+          @change="fetchStatistics"
+        />
       </div>
-      <div class="flex flex-col gap-1.5 flex-1 min-w-[150px]">
-        <label class="flex items-center gap-1.5 text-xs text-text-primary font-medium">
-          <PhCalendarX :size="16" />
-          {{ t('setting.statistic.endDate') }}:
-        </label>
-        <input v-model="customEndDate" type="date" class="date-input" @change="fetchStatistics" />
+      <div data-setting-id="setting.statistic.endDate">
+        <span>{{ t('setting.statistic.endDate') }}</span>
+        <BaseDatePicker
+          v-model="customEndDate"
+          :min="customStartDate"
+          :placeholder="t('common.datePicker.placeholder')"
+          :aria-label="t('setting.statistic.endDate')"
+          @change="fetchStatistics"
+        />
       </div>
-      <button
-        class="px-4 py-2 bg-accent text-white border-none rounded-md font-medium cursor-pointer transition-all hover:opacity-90 hover:-translate-y-px h-9"
+      <ButtonControl
+        data-setting-id="common.form.apply"
+        type="primary"
+        :label="t('common.form.apply')"
+        :disabled="!hasCustomRange"
         @click="fetchStatistics"
-      >
-        {{ t('common.form.apply') }}
-      </button>
+      />
     </div>
 
-    <!-- Navigation -->
-    <div
-      v-if="showNavigation"
-      class="flex items-center justify-center gap-1.5 p-2 bg-bg-secondary rounded-lg"
-    >
-      <button
-        class="nav-btn"
-        :disabled="!stats?.has_previous || loading"
-        @click="navigatePeriod(-1)"
-      >
-        <PhCaretLeft :size="20" />
-      </button>
-      <div class="text-xs font-semibold text-text-primary min-w-[180px] text-center">
-        {{ displayLabel }}
-      </div>
-      <button class="nav-btn" :disabled="!stats?.has_next || loading" @click="navigatePeriod(1)">
-        <PhCaretRight :size="20" />
-      </button>
-    </div>
-
-    <!-- Error State -->
-    <div v-if="error" class="flex items-center justify-center p-8 gap-4">
-      <p class="text-red-500">{{ t('common.error') }}: {{ error }}</p>
-    </div>
-
-    <!-- Statistics Display -->
-    <div v-else class="flex flex-col gap-6">
-      <div class="grid grid-cols-3 gap-3">
-        <div v-for="stat in totalStats" :key="stat.key" class="stat-card">
-          <div class="stat-icon-wrapper">
-            <component :is="stat.icon" :size="28" class="text-text-tertiary" />
+    <div class="statistics-body" :aria-busy="loading">
+      <p v-if="loading" class="text-sm text-text-secondary" role="status">
+        {{ t('common.state.loading') }}
+      </p>
+      <p v-else-if="failed" class="text-sm text-text-secondary" role="alert">
+        {{ t('setting.statistic.loadFailed') }}
+      </p>
+      <template v-else-if="stats">
+        <dl class="statistics-totals">
+          <div
+            v-for="stat in totalStats"
+            :key="stat.key"
+            :data-setting-id="'statistic.' + stat.key"
+          >
+            <dt>{{ stat.label }}</dt>
+            <dd>{{ n(stat.value) }}</dd>
           </div>
-          <div class="flex flex-col gap-1 flex-1">
-            <p class="text-xs font-semibold uppercase tracking-wider m-0 text-text-secondary">
-              {{ stat.label }}
-            </p>
-            <p class="text-[1.75rem] font-bold text-accent m-0 leading-none">{{ stat.value }}</p>
-          </div>
-        </div>
-      </div>
+        </dl>
+        <ReadingTrend
+          v-if="stats.start_date && stats.end_date"
+          :start-date="stats.start_date"
+          :end-date="stats.end_date"
+          :daily-data="stats.daily_data"
+        />
+      </template>
     </div>
-  </div>
+  </section>
 </template>
 
 <style scoped>
-@reference "../../../../style.css";
-.period-btn {
-  @apply flex items-center gap-1.5 px-3 py-2 border rounded-lg cursor-pointer text-xs font-medium transition-all;
+.statistics-heading,
+.statistics-toolbar,
+.statistics-periods,
+.statistics-navigation,
+.statistics-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
 }
 
-.period-btn-active {
-  @apply bg-accent text-white border-accent hover:border-accent;
+.statistics-heading {
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-block-end: 1.25rem;
 }
 
-.period-btn-inactive {
-  @apply border-border bg-bg-secondary text-text-primary hover:border-accent;
+.statistics-heading h2 {
+  color: var(--text-primary);
+  font: 700 calc(1.875rem * var(--ui-font-scale)) / 1.2 var(--ui-font-family);
 }
 
-.date-input {
-  @apply px-3 py-2 border border-border rounded-md bg-bg-primary text-text-primary text-xs transition-colors focus:outline-none focus:border-accent;
+.statistics-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: var(--ui-control-height);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
 }
 
-.nav-btn {
-  @apply flex items-center justify-center w-7 h-7 border border-border bg-bg-primary text-text-secondary rounded-md cursor-pointer transition-all hover:bg-accent hover:text-white hover:border-accent disabled:opacity-40 disabled:cursor-not-allowed;
+.statistics-reset:disabled {
+  opacity: 0.55;
 }
 
-.stat-card {
-  @apply relative flex items-center gap-3 px-4 py-3 bg-bg-secondary border-2 border-border rounded-lg transition-all hover:shadow-sm;
+.statistics-reset:not(:disabled):hover,
+.statistics-periods button:hover {
+  color: var(--accent-color);
 }
 
-.stat-card:hover {
-  border-color: color-mix(in srgb, var(--accent-color) 50%, transparent);
+.statistics-toolbar {
+  justify-content: space-between;
+  gap: 0.125rem 1rem;
+  border-bottom: 1px solid var(--border-color);
 }
 
-.stat-icon-wrapper {
-  @apply flex items-center justify-center w-12 h-12 rounded-lg flex-shrink-0;
-  background-color: color-mix(in srgb, var(--bg-tertiary) 50%, transparent);
+.statistics-periods {
+  gap: 0 1rem;
+}
+
+.statistics-periods > button,
+.statistics-interval {
+  border-bottom: 2px solid transparent;
+  color: var(--text-secondary);
+}
+
+.statistics-periods button {
+  min-height: var(--ui-control-height);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  text-align: start;
+}
+
+.statistics-periods .period-active {
+  border-color: var(--accent-color);
+  color: var(--text-primary);
+}
+
+.statistics-interval {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.statistics-interval-select :deep(.select-trigger) {
+  min-height: var(--ui-control-height);
+  padding-inline: 0.25rem;
+  border: 0;
+  background-color: transparent;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.statistics-interval-select :deep(.select-trigger:hover) {
+  color: var(--accent-color);
+}
+
+.statistics-navigation {
+  flex-wrap: nowrap;
+  gap: 0.125rem;
+  margin-inline-start: auto;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.statistics-dates {
+  align-items: flex-end;
+  gap: 0.75rem;
+  padding-block-start: 1rem;
+}
+
+.statistics-dates > div {
+  display: grid;
+  flex: 1 1 8rem;
+  max-width: 14rem;
+  gap: 0.375rem;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.statistics-body {
+  padding-block-start: 1.25rem;
+}
+
+.statistics-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--border-color);
+  padding-block-end: 0.25rem;
+}
+
+.statistics-body :deep(.reading-trend) {
+  margin-block-start: 1.25rem;
+}
+
+.statistics-totals > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  min-width: 0;
+  gap: 0.125rem;
+  padding: 0.75rem;
+  border-block-end: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  overflow-wrap: anywhere;
+}
+
+.statistics-totals dt {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.statistics-totals dd {
+  color: var(--text-primary);
+  font: 700 calc(1.7rem * var(--ui-font-scale)) / 1.15 var(--ui-font-family);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+@container settings-pane (max-width: 23rem) {
+  .statistics-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>

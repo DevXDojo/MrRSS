@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhLink, PhUser, PhKey, PhArrowClockwise, PhCloudCheck } from '@phosphor-icons/vue';
+import { PhArrowClockwise } from '@phosphor-icons/vue';
 import type { SettingsData } from '@/types/settings';
+import type { ReaderSyncStatus } from '@/types/models';
 import { useAppStore } from '@/stores/app';
-import { NestedSettingsContainer, SubSettingItem, InputControl } from '@/components/settings';
+import { NestedSettingsContainer, NumberControl, SettingItem, SubSettingItem, InputControl, ToggleControl } from '@/components/settings';
 import ReaderProviderIcon from '@/components/common/ReaderProviderIcon.vue';
 
 const props = defineProps<{ settings: SettingsData; provider: 'freshrss' | 'miniflux' }>();
@@ -12,7 +13,8 @@ const emit = defineEmits<{ 'update:settings': [settings: SettingsData] }>();
 const { t } = useI18n();
 const store = useAppStore();
 const name = computed(() => (props.provider === 'miniflux' ? 'Miniflux' : 'FreshRSS'));
-type Field = 'enabled' | 'server_url' | 'username' | 'api_password' | 'auto_sync_interval' | 'sync_on_startup';
+type Field =
+  'enabled' | 'server_url' | 'username' | 'api_password' | 'auto_sync_interval' | 'sync_on_startup';
 function key(field: Field) {
   return `${props.provider}_${field}` as const;
 }
@@ -35,8 +37,11 @@ async function toggle(event: Event) {
   }
   update('enabled', target.checked);
 }
-const syncing = ref(false);
+const requestingSync = ref(false);
+const statusSyncing = ref(false);
+const syncing = computed(() => requestingSync.value || statusSyncing.value);
 const lastSync = ref<string | null>(null);
+const lastError = ref<ReaderSyncStatus['last_error']>('');
 const controller = new AbortController();
 let poll: ReturnType<typeof setInterval> | undefined;
 let fetchingStatus = false;
@@ -45,7 +50,12 @@ async function status() {
   fetchingStatus = true;
   try {
     const res = await fetch(`/api/${props.provider}/status`, { signal: controller.signal });
-    if (res.ok) lastSync.value = (await res.json()).last_sync_time;
+    if (res.ok) {
+      const data: ReaderSyncStatus = await res.json();
+      lastSync.value = data.last_sync_time;
+      lastError.value = data.last_error || '';
+      statusSyncing.value = data.is_syncing === true;
+    }
   } catch {
     /* Polling resumes on the next interval. */
   } finally {
@@ -54,7 +64,7 @@ async function status() {
 }
 async function syncNow() {
   if (syncing.value) return;
-  syncing.value = true;
+  requestingSync.value = true;
   try {
     // Persist this integration's current values before starting sync, even if autosave is pending.
     const body = Object.fromEntries(
@@ -77,10 +87,11 @@ async function syncNow() {
     });
     if (!res.ok) throw new Error();
     window.showToast(t('setting.freshrss.syncStarted'), 'success');
+    await status();
   } catch {
     if (!controller.signal.aborted) window.showToast(t('setting.freshrss.syncFailed'), 'error');
   } finally {
-    syncing.value = false;
+    requestingSync.value = false;
   }
 }
 onMounted(() => {
@@ -95,47 +106,36 @@ onBeforeUnmount(() => {
 
 <template>
   <div>
-    <div
-      class="flex items-center justify-between gap-3 rounded-lg border border-border bg-bg-secondary p-2 sm:items-start sm:gap-4 sm:p-3"
+    <SettingItem
+      :data-setting-id="provider + 'Integration'"
+      :title="t('setting.freshrss.integration', { name })"
     >
-      <div class="flex min-w-0 flex-1 items-start gap-2 sm:gap-3">
-        <ReaderProviderIcon :provider="provider" class="mt-0.5 h-5 w-5 shrink-0 sm:h-6 sm:w-6" />
-        <div>
-          <div class="text-sm font-medium sm:mb-1 sm:text-base">
-            {{ t('setting.freshrss.integration', { name }) }}
-          </div>
-          <div class="text-xs text-text-secondary">
-            {{ t('setting.freshrss.integrationDesc', { name }) }}
-          </div>
-        </div>
-      </div>
-      <input
-        type="checkbox"
-        class="toggle"
-        :checked="enabled"
+      <template #icon>
+        <ReaderProviderIcon :provider="provider" class="setting-row-logo" />
+      </template>
+      <ToggleControl
+        :model-value="enabled"
         :aria-label="t('setting.freshrss.integration', { name })"
         @change="toggle"
       />
-    </div>
+    </SettingItem>
     <NestedSettingsContainer v-if="enabled">
       <SubSettingItem
-        :icon="PhLink"
-        :title="t('setting.freshrss.serverUrl')"
+        :data-setting-id="provider + '.serverUrl'" :title="t('setting.freshrss.serverUrl')"
         :description="t('setting.freshrss.serverUrlDesc')"
+        layout="editor"
         required
       >
         <InputControl
           type="url"
           :model-value="settings[`${provider}_server_url`]"
           :placeholder="`https://${provider}.example.com`"
-          width="md"
+          width="w-full"
           @update:model-value="update('server_url', $event)"
         />
       </SubSettingItem>
       <SubSettingItem
-        :icon="PhUser"
-        :title="t('setting.freshrss.username')"
-        :description="t('setting.freshrss.usernameDesc')"
+        :data-setting-id="provider + '.username'" :title="t('setting.freshrss.username')"
         required
       >
         <InputControl
@@ -146,8 +146,7 @@ onBeforeUnmount(() => {
         />
       </SubSettingItem>
       <SubSettingItem
-        :icon="PhKey"
-        :title="t('setting.freshrss.apiPassword')"
+        :data-setting-id="provider + '.apiPassword'" :title="t('setting.freshrss.apiPassword')"
         :description="t('setting.freshrss.apiPasswordDesc')"
       >
         <InputControl
@@ -158,12 +157,18 @@ onBeforeUnmount(() => {
           @update:model-value="update('api_password', $event)"
         />
       </SubSettingItem>
-      <SubSettingItem :icon="PhCloudCheck" :title="t('setting.freshrss.syncNow')">
+      <SubSettingItem :data-setting-id="provider + '.syncNow'" :title="t('setting.freshrss.syncNow')" :description="t('setting.freshrss.syncNowDesc')">
+        <template #meta>
+          {{ t('setting.freshrss.lastSync') }}:
+          {{ lastSync ? new Date(lastSync).toLocaleString() : t('setting.freshrss.never') }}
+        </template>
         <template #extraInfo>
-          {{ t('setting.freshrss.syncNowDesc') }}
-          <div class="mt-1 text-xs text-text-secondary">
-            {{ t('setting.freshrss.lastSync') }}:
-            {{ lastSync ? new Date(lastSync).toLocaleString() : t('setting.freshrss.never') }}
+          <div
+            v-if="lastError && !syncing"
+            class="mt-1 text-xs text-red-600 dark:text-red-400"
+            role="status"
+          >
+            {{ t(`setting.freshrss.syncErrors.${lastError}`) }}
           </div>
         </template>
         <button class="btn-secondary" :disabled="syncing" @click="syncNow">
@@ -171,34 +176,28 @@ onBeforeUnmount(() => {
           {{ t(syncing ? 'setting.freshrss.syncing' : 'setting.freshrss.sync') }}
         </button>
       </SubSettingItem>
-      <SubSettingItem :title="t('setting.freshrss.autoSyncInterval')" :description="t('setting.freshrss.autoSyncIntervalDesc')">
-        <InputControl type="number" :min="0" :max="525600"
+      <SubSettingItem
+        :data-setting-id="provider + '.autoSyncInterval'" :title="t('setting.freshrss.autoSyncInterval')"
+        :description="t('setting.freshrss.autoSyncIntervalDesc')"
+      >
+        <NumberControl
+          :min="0"
+          :max="525600"
           :model-value="settings[`${provider}_auto_sync_interval`]"
-          @update:model-value="update('auto_sync_interval', Math.min(525600, Math.max(0, Number($event) || 0)))" />
+          :suffix="t('common.time.minutes')"
+          update-on-input
+          @update:model-value="
+            update('auto_sync_interval', Math.min(525600, Math.max(0, Number($event) || 0)))
+          "
+        />
       </SubSettingItem>
-      <SubSettingItem :title="t('setting.freshrss.syncOnStartup')">
-        <input type="checkbox" class="toggle"
-          :checked="settings[`${provider}_sync_on_startup`]"
+      <SubSettingItem :data-setting-id="provider + '.syncOnStartup'" :title="t('setting.freshrss.syncOnStartup')">
+        <ToggleControl
+          :model-value="settings[`${provider}_sync_on_startup`]"
           :aria-label="t('setting.freshrss.syncOnStartup')"
-          @change="update('sync_on_startup', ($event.target as HTMLInputElement).checked)" />
+          @update:model-value="update('sync_on_startup', $event)"
+        />
       </SubSettingItem>
     </NestedSettingsContainer>
   </div>
 </template>
-
-<style scoped>
-@reference "../../../../style.css";
-.toggle {
-  @apply w-10 h-5 appearance-none bg-bg-tertiary rounded-full relative cursor-pointer border border-border transition-colors checked:bg-accent checked:border-accent shrink-0;
-}
-.toggle::after {
-  content: '';
-  @apply absolute top-0.5 left-0.5 w-3.5 h-3.5 bg-white rounded-full shadow-sm transition-transform;
-}
-.toggle:checked::after {
-  transform: translateX(20px);
-}
-.btn-secondary {
-  @apply bg-bg-tertiary border border-border text-text-primary px-3 sm:px-4 py-1.5 sm:py-2 rounded-md cursor-pointer flex items-center gap-1.5 sm:gap-2 font-medium hover:bg-bg-secondary transition-colors disabled:opacity-50 disabled:cursor-wait;
-}
-</style>

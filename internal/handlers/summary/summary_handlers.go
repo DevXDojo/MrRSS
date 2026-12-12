@@ -138,11 +138,6 @@ func HandleSummarizeArticle(h *core.Handler, w http.ResponseWriter, r *http.Requ
 			usedFallback = true
 		} else {
 			// Use AI summarization
-			// Apply rate limiting for AI requests
-			if err := h.AITracker.WaitForRateLimitContext(r.Context()); err != nil {
-				return
-			}
-
 			// Try to get AI config from ProfileProvider first
 			var apiKey, endpoint, model, customHeaders string
 			hasProfile := false
@@ -176,6 +171,7 @@ func HandleSummarizeArticle(h *core.Handler, w http.ResponseWriter, r *http.Requ
 			language, _ := h.DB.GetSetting("language")
 
 			aiSummarizer := summary.NewAISummarizerWithDB(apiKey, endpoint, model, h.DB)
+			aiSummarizer.Usage = h.AITracker
 			defer aiSummarizer.Close()
 			if systemPrompt != "" {
 				aiSummarizer.SetSystemPrompt(systemPrompt)
@@ -191,6 +187,7 @@ func HandleSummarizeArticle(h *core.Handler, w http.ResponseWriter, r *http.Requ
 				return
 			}
 			if err != nil {
+				limitReached = h.AITracker.IsLimitReached()
 				publicErr := ai.ClassifyUserFacingError(err)
 				log.Printf("AI summary failed code=%s status=%d; using local fallback", publicErr.Code, publicErr.HTTPStatus)
 				// Fallback to local algorithm on any AI error
@@ -199,10 +196,9 @@ func HandleSummarizeArticle(h *core.Handler, w http.ResponseWriter, r *http.Requ
 				usedFallback = true
 			} else {
 				result = aiResult
-				// Track AI usage only on success
-				h.AITracker.TrackSummary(content, result.Summary)
-				// Track statistics
-				_ = h.DB.IncrementStat("ai_summary")
+				if !result.IsTooShort {
+					_ = h.DB.IncrementStat("ai_summary")
+				}
 			}
 		}
 	} else {

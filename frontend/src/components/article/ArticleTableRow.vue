@@ -17,7 +17,7 @@ const props = defineProps<{
   selected?: boolean;
 }>();
 const emit = defineEmits<{
-  click: [];
+  click: [event: MouseEvent];
   contextmenu: [event: MouseEvent];
   observeElement: [element: Element | null];
   hoverMarkAsRead: [id: number];
@@ -31,7 +31,10 @@ const hover = useArticleHoverRead(
   () => props.disabled === true || props.selectionMode === true
 );
 const hasTranslation = computed(
-  () => props.article.translated_title && props.article.translated_title !== props.article.title
+  () =>
+    !settings.value.translation_skip_title &&
+    props.article.translated_title &&
+    props.article.translated_title !== props.article.title
 );
 </script>
 
@@ -45,7 +48,7 @@ const hasTranslation = computed(
       selected ? 'bg-accent/10 outline outline-1 -outline-offset-1 outline-accent/50' : '',
       article.is_read ? 'text-text-secondary' : 'text-text-primary font-medium',
     ]"
-    @click="emit('click')"
+    @click="emit('click', $event)"
     @contextmenu="emit('contextmenu', $event)"
     @mouseenter="hover.enter"
     @mouseleave="hover.leave"
@@ -56,7 +59,7 @@ const hasTranslation = computed(
         class="flex w-full items-center gap-2 truncate text-left focus-visible:outline-2 focus-visible:outline-accent"
         :title="article.title"
         :aria-current="isActive ? 'true' : undefined"
-        @click.stop="emit('click')"
+        @click.stop="emit('click', $event)"
       >
         <span v-if="selectionMode" class="shrink-0 text-accent" aria-hidden="true">
           <PhCheckSquare v-if="selected" :size="17" weight="fill" />

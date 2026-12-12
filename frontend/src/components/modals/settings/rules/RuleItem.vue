@@ -9,6 +9,7 @@ import {
   PhTrash,
 } from '@phosphor-icons/vue';
 import type { Condition } from '@/composables/rules/useRuleOptions';
+import { ToggleControl } from '@/components/settings';
 
 const { t } = useI18n();
 
@@ -27,6 +28,7 @@ interface Props {
   isDragging?: boolean;
   isDragOver?: boolean;
   isDropBefore?: boolean;
+  disabled?: boolean;
 }
 
 defineProps<Props>();
@@ -34,7 +36,7 @@ defineProps<Props>();
 const emit = defineEmits<{
   'toggle-enabled': [];
   apply: [];
-  edit: [];
+  edit: [event: MouseEvent];
   delete: [];
   'drag-start': [event: DragEvent];
   'drag-end': [];
@@ -126,68 +128,67 @@ function formatActions(rule: Rule): string {
       :class="{
         dragging: isDragging,
       }"
-      draggable="true"
+      :draggable="!disabled"
       @dragstart="emit('drag-start', $event)"
       @dragend="emit('drag-end')"
       @dragover="emit('drag-over', $event)"
       @dragleave="emit('drag-leave', $event)"
       @drop="emit('drop', $event)"
     >
-      <div class="flex items-start gap-2 sm:gap-4">
+      <div class="flex flex-wrap items-center gap-2">
         <!-- Drag Handle -->
         <div class="drag-handle" @mousedown.stop>
-          <PhDotsSixVertical :size="20" class="sm:w-6 sm:h-6" />
+          <PhDotsSixVertical :size="16" aria-hidden="true" />
         </div>
 
-        <!-- Toggle and Info -->
-        <div class="flex-1 flex items-start gap-2 sm:gap-3 min-w-0">
-          <input
-            type="checkbox"
-            :checked="rule.enabled"
-            class="toggle mt-1"
-            @change="emit('toggle-enabled')"
-          />
-          <div class="flex-1 min-w-0">
-            <div
-              class="font-medium mb-1 text-sm sm:text-base truncate"
-              :class="{ 'text-text-secondary': !rule.enabled }"
-            >
-              {{ rule.name || t('modal.rule.rules') + ' #' + rule.id }}
-            </div>
-            <div class="text-xs text-text-secondary flex flex-wrap items-center gap-1 sm:gap-2">
-              <span class="condition-badge">
-                <PhFunnel :size="12" />
-                {{ formatCondition(rule) }}
-              </span>
-              <span class="text-text-tertiary">→</span>
-              <span class="action-badge">
-                <PhListChecks :size="12" />
-                {{ formatActions(rule) }}
-              </span>
-            </div>
+        <div class="min-w-[min(9rem,100%)] flex-1">
+          <div class="truncate text-sm font-medium" :class="{ 'text-text-secondary': !rule.enabled }">
+            {{ rule.name || t('modal.rule.rules') + ' #' + rule.id }}
+          </div>
+          <div class="flex flex-wrap items-center gap-1 text-xs text-text-secondary sm:gap-2">
+            <span class="rule-detail">
+              <PhFunnel :size="12" aria-hidden="true" />
+              {{ formatCondition(rule) }}
+            </span>
+            <span class="text-text-tertiary">→</span>
+            <span class="rule-detail">
+              <PhListChecks :size="12" aria-hidden="true" />
+              {{ formatActions(rule) }}
+            </span>
           </div>
         </div>
 
-        <!-- Action buttons -->
-        <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+        <div class="ml-auto flex items-center gap-1">
+        <ToggleControl
+          :model-value="rule.enabled"
+          :disabled="disabled"
+          :aria-label="rule.name || t('modal.rule.rules')"
+          @update:model-value="emit('toggle-enabled')"
+        />
+
           <button
-            class="action-btn"
+            type="button"
+            class="setting-icon-action"
             :disabled="isApplying"
             :title="t('setting.rule.applyRuleNow')"
+            :aria-label="t('setting.rule.applyRuleNow')"
             @click="emit('apply')"
           >
-            <PhPlay v-if="!isApplying" :size="18" class="sm:w-5 sm:h-5" />
+            <PhPlay v-if="!isApplying" :size="16" />
             <span v-else class="animate-spin text-sm">⟳</span>
           </button>
-          <button class="action-btn" :title="t('modal.rule.editRule')" @click="emit('edit')">
-            <PhPencil :size="18" class="sm:w-5 sm:h-5" />
+          <button type="button" class="setting-icon-action" :title="t('modal.rule.editRule')" :aria-label="t('modal.rule.editRule')" aria-haspopup="dialog" :disabled="disabled" @click="emit('edit', $event)">
+            <PhPencil :size="16" />
           </button>
           <button
-            class="action-btn danger"
+            type="button"
+            class="setting-icon-action setting-icon-action-danger"
             :title="t('modal.rule.deleteRule')"
+            :aria-label="t('modal.rule.deleteRule')"
+            :disabled="disabled"
             @click="emit('delete')"
           >
-            <PhTrash :size="18" class="sm:w-5 sm:h-5" />
+            <PhTrash :size="16" />
           </button>
         </div>
       </div>
@@ -205,7 +206,8 @@ function formatActions(rule: Rule): string {
 
 /* The actual rule item */
 .rule-item {
-  @apply p-2 sm:p-3 rounded-lg bg-bg-secondary border border-border transition-all;
+  @apply px-3 py-1 transition-colors hover:bg-bg-secondary;
+  min-height: var(--setting-list-row-height);
   position: relative;
   cursor: default;
   user-select: none;
@@ -213,7 +215,7 @@ function formatActions(rule: Rule): string {
 
 /* Drag handle styling */
 .drag-handle {
-  @apply text-text-secondary hover:text-text-primary cursor-grab active:cursor-grabbing shrink-0 mt-1 p-1 rounded -ml-1;
+  @apply -ml-1 shrink-0 cursor-grab rounded p-1 text-text-secondary hover:text-text-primary active:cursor-grabbing;
   transition: all 0.2s;
 }
 
@@ -232,8 +234,7 @@ function formatActions(rule: Rule): string {
 .rule-item-container.drop-target .rule-item {
   @apply border-accent;
   opacity: 1;
-  background-color: rgb(var(--accent-color) / 0.05);
-  border-color: rgb(var(--accent-color) / 0.5);
+  background-color: color-mix(in srgb, var(--accent-color) 6%, var(--bg-primary));
 }
 
 /* Drop indicator line - thick and obvious */
@@ -257,42 +258,19 @@ function formatActions(rule: Rule): string {
 .drop-indicator::after {
   content: '';
   @apply absolute left-0 right-0 h-2 rounded-full -top-[3px];
-  background-color: rgb(var(--accent-color) / 0.2);
+  background-color: color-mix(in srgb, var(--accent-color) 20%, transparent);
 }
 
 .drop-indicator.drop-bottom::after {
   @apply -bottom-[3px];
 }
 
-/* Toggle switch */
-.toggle {
-  @apply w-10 h-5 appearance-none bg-bg-tertiary rounded-full relative cursor-pointer border border-border transition-colors checked:bg-accent checked:border-accent shrink-0;
-}
-.toggle::after {
-  content: '';
-  @apply absolute top-0.5 left-0.5 w-3.5 h-3.5 bg-white rounded-full shadow-sm transition-transform;
-}
-.toggle:checked::after {
-  transform: translateX(20px);
+.rule-detail {
+  @apply inline-flex min-w-0 items-center gap-1 break-all;
 }
 
-/* Badges */
-.condition-badge,
-.action-badge {
-  @apply inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded text-[10px] sm:text-xs bg-bg-tertiary;
-}
-
-/* Action buttons */
-.action-btn {
-  @apply p-1.5 sm:p-2 rounded-lg bg-transparent border-none cursor-pointer text-text-secondary hover:bg-bg-tertiary hover:text-text-primary transition-all;
-}
-
-.action-btn.danger:hover {
-  @apply text-red-500 bg-red-500/10;
-}
-
-.action-btn:disabled {
-  @apply opacity-50 cursor-not-allowed;
+.rule-detail svg {
+  flex-shrink: 0;
 }
 
 /* Loading spinner */

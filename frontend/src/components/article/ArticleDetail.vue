@@ -2,6 +2,7 @@
 import { withShortcut } from '@/composables/ui/shortcutBindings';
 import { PhNewspaper, PhCaretLeft, PhCaretRight } from '@phosphor-icons/vue';
 import { useArticleDetail } from '@/composables/article/useArticleDetail';
+import { useArticleTranslationView } from '@/composables/article/useArticleTranslation';
 import ArticleToolbar from './ArticleToolbar.vue';
 import ArticleContent from './ArticleContent.vue';
 import ImageViewer from '../common/ImageViewer.vue';
@@ -21,6 +22,7 @@ const {
   hasPreviousArticle,
   hasNextArticle,
   close,
+  openRelatedArticle,
   toggleRead,
   toggleFavorite,
   toggleReadLater,
@@ -38,7 +40,8 @@ const {
   t,
 } = useArticleDetail();
 
-const showTranslations = ref(true);
+const { showTranslations, translationOnlyOverride, toggleTranslations, setTranslationOnly } =
+  useArticleTranslationView(() => article.value?.id);
 const showFindInPage = ref(false);
 const contentView = ref<InstanceType<typeof ArticleContent> | null>(null);
 
@@ -47,10 +50,6 @@ async function enterReadingMode() {
   showContent.value = true;
   await nextTick();
   if (id === article.value?.id) await contentView.value?.enterReadingMode();
-}
-
-function toggleTranslations() {
-  showTranslations.value = !showTranslations.value;
 }
 
 function openFindInPage() {
@@ -62,6 +61,7 @@ function closeFindInPage() {
 }
 
 function handleKeydown(e: KeyboardEvent) {
+  if (e.defaultPrevented || e.isComposing || document.querySelector('[data-modal-open="true"]')) return;
   // Open find in page with Ctrl+F or Cmd+F
   if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
     // Only if we're showing an article in content mode (not webpage view)
@@ -108,6 +108,9 @@ onBeforeUnmount(() => {
         :article="article"
         :show-content="showContent"
         :show-translations="showTranslations"
+        :translation-only="contentView?.translationOnlyMode"
+        :can-translate-entire-article="contentView?.canTranslateEntireArticle"
+        :is-translating-article="contentView?.isTranslatingArticle"
         :is-loading-content="isLoadingContent"
         :is-reading-mode-loading="contentView?.isFetchingFullArticle ?? false"
         @reading-mode="enterReadingMode"
@@ -118,10 +121,20 @@ onBeforeUnmount(() => {
         @toggle-read-later="toggleReadLater"
         @open-original="openOriginal"
         @toggle-translations="toggleTranslations"
+        @set-translation-only="setTranslationOnly"
+        @translate-entire-article="showTranslations = true; contentView?.translateEntireArticle()"
         @reload-content="reloadArticleContent"
         @export-to-obsidian="exportToObsidian"
         @export-to-notion="exportToNotion"
         @export-to-zotero="exportToZotero"
+      />
+
+      <!-- Find in Page (only shown in content mode) -->
+      <FindInPage
+        v-if="showFindInPage && showContent"
+        container-selector=".prose-content"
+        :article-id="article?.id"
+        @close="closeFindInPage"
       />
 
       <!-- Original webpage view -->
@@ -130,7 +143,8 @@ onBeforeUnmount(() => {
           :key="article.id"
           :src="`/api/webpage/proxy?url=${encodeURIComponent(article.url)}`"
           class="w-full h-full border-none"
-          sandbox="allow-scripts allow-same-origin allow-popups"
+          sandbox="allow-popups allow-popups-to-escape-sandbox"
+          referrerpolicy="no-referrer"
         ></iframe>
       </div>
 
@@ -143,8 +157,10 @@ onBeforeUnmount(() => {
         :is-loading-content="isLoadingContent"
         :attach-image-event-listeners="attachImageEventListeners"
         :show-translations="showTranslations"
+        :translation-only-override="translationOnlyOverride"
         :show-content="showContent"
         @retry-load-content="handleRetryLoadContent"
+        @related="openRelatedArticle"
         @previous="goToPreviousArticle"
         @next="goToNextArticle"
       />
@@ -190,13 +206,6 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- Find in Page (only shown in content mode) -->
-    <FindInPage
-      v-if="showFindInPage && showContent"
-      container-selector=".prose-content"
-      :article-id="article?.id"
-      @close="closeFindInPage"
-    />
 
     <!-- Image Viewer Modal -->
     <ImageViewer

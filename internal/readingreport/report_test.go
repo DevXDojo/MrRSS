@@ -1,6 +1,7 @@
 package readingreport
 
 import (
+	"MrRSS/internal/articleevidence"
 	"MrRSS/internal/models"
 	"context"
 	"errors"
@@ -74,16 +75,28 @@ func TestInvalidSelectionsAndCancellation(t *testing.T) {
 }
 
 func TestReportReferencesMustResolveToAvailableSources(t *testing.T) {
-	sources := []Source{{ID: 1, Kind: "cached"}, {ID: 2, Kind: "missing"}}
-	valid := `{"overview":"Overview","topics":[{"title":"Launch","summary":"Details","source_ids":[1]}],"reading_order":[{"source_id":1,"reason":"Primary account"}],"caveats":[]}`
+	sources := []Source{{ID: 1, Kind: "cached", Passages: []articleevidence.Block{{ID: 9, Heading: "Results", Text: "The launch is scheduled for July."}}}, {ID: 2, Kind: "missing"}}
+	valid := `{"overview":"Overview","topics":[{"title":"Launch","summary":"Details","citations":[{"source_id":1,"passage_id":9,"quote":"scheduled for July"}]}],"reading_order":[{"source_id":1,"reason":"Primary account"}],"caveats":[]}`
 	for _, content := range []string{valid, "```json\n" + valid + "\n```"} {
-		if _, err := ParseReport(content, sources); err != nil {
-			t.Fatal(err)
+		got, err := ParseReport(content, sources)
+		if err != nil || got.Topics[0].Citations[0].Heading != "Results" || got.Topics[0].SourceIDs[0] != 1 {
+			t.Fatalf("missing verified citation: %+v, %v", got, err)
 		}
 	}
-	for _, content := range []string{"", "{}", "<think>no answer</think>", strings.Replace(valid, `"source_ids":[1]`, `"source_ids":[999]`, 1), strings.Replace(valid, `"source_ids":[1]`, `"source_ids":[2]`, 1), strings.Replace(valid, `"source_ids":[1]`, `"source_ids":[]`, 1), strings.Replace(valid, `"source_id":1`, `"source_id":2`, 1)} {
+	for _, content := range []string{"", "{}", "<think>no answer</think>", strings.Replace(valid, `"passage_id":9`, `"passage_id":999`, 1), strings.Replace(valid, `scheduled for July`, `scheduled for June`, 1), strings.Replace(valid, `"source_id":1`, `"source_id":2`, 1)} {
 		if _, err := ParseReport(content, sources); err == nil {
 			t.Errorf("accepted unsupported report %s", content)
 		}
+	}
+}
+
+func TestReportSelectionRetainsRelevantLatePassages(t *testing.T) {
+	article := "<p>Introduction to the launch.</p>" + strings.Repeat("<p>"+strings.Repeat("General product information. ", 20)+"</p>", 45)
+	article += "<h2>Regional availability</h2><p>Singapore deployment starts in July.</p><p>The end of the report.</p>"
+	db := fixtureStore{articles: map[int64]*models.Article{1: {ID: 1}}, content: map[int64]string{1: article}}
+	sources, err := LoadSourcesWithFocus(context.Background(), db, []int64{1}, "Singapore deployment")
+	if err != nil || !sources[0].Truncated || sources[0].Characters > 6000 ||
+		!strings.Contains(sources[0].Content, "Singapore deployment starts in July") || !strings.Contains(sources[0].Content, "The end of the report") {
+		t.Fatalf("important passage missing: %+v, %v", sources, err)
 	}
 }

@@ -6,10 +6,7 @@ import { clearArticleContentCache } from '@/utils/articleContentCache';
 import {
   PhDatabase,
   PhBroom,
-  PhHardDrive,
-  PhCalendarX,
   PhImage,
-  PhTrash,
 } from '@phosphor-icons/vue';
 import {
   SettingGroup,
@@ -158,10 +155,11 @@ watch(
 </script>
 
 <template>
-  <SettingGroup :icon="PhDatabase" :title="t('setting.database.dataManagement')">
+  <SettingGroup data-setting-id="setting.database.dataManagement" :icon="PhDatabase" :title="t('setting.database.dataManagement')">
     <DataDirectorySettings />
     <!-- Article Cleanup -->
     <SettingWithToggle
+      data-setting-id="setting.database.autoCleanup"
       :icon="PhBroom"
       :title="t('setting.database.autoCleanup')"
       :description="t('setting.database.autoCleanupDesc')"
@@ -171,7 +169,7 @@ watch(
 
     <NestedSettingsContainer v-if="settings.auto_cleanup_enabled">
       <SubSettingItem
-        :icon="PhHardDrive"
+        data-setting-id="setting.database.maxCacheSize"
         :title="t('setting.database.maxCacheSize')"
         :description="t('setting.database.maxCacheSizeDesc')"
       >
@@ -185,7 +183,7 @@ watch(
       </SubSettingItem>
 
       <SubSettingItem
-        :icon="PhCalendarX"
+        data-setting-id="setting.database.maxArticleAge"
         :title="t('setting.database.maxArticleAge')"
         :description="t('setting.database.maxArticleAgeDesc')"
       >
@@ -199,15 +197,12 @@ watch(
       </SubSettingItem>
 
       <SubSettingItem
-        :icon="PhTrash"
+        data-setting-id="setting.database.articleContentCacheCleanup"
         :title="t('setting.database.articleContentCacheCleanup')"
-        :description="t('setting.database.articleContentCacheCleanupDesc')"
       >
-        <template #extraInfo>
-          <div class="text-xs text-text-secondary mt-1">
-            {{ t('setting.database.currentCachedArticles') }}:
-            <span class="theme-number">{{ articleCacheCount }}</span>
-          </div>
+        <template #meta>
+          {{ t('setting.database.currentCachedArticles') }}:
+          <span class="theme-number">{{ articleCacheCount.toLocaleString() }}</span>
         </template>
         <button
           :disabled="isCleaningArticleCache"
@@ -226,6 +221,7 @@ watch(
 
     <!-- Media Cache -->
     <SettingWithToggle
+      data-setting-id="setting.database.mediaCacheEnabled"
       :icon="PhImage"
       :title="t('setting.database.mediaCacheEnabled')"
       :description="t('setting.database.mediaCacheEnabledDesc')"
@@ -235,9 +231,8 @@ watch(
 
     <NestedSettingsContainer v-if="settings.media_cache_enabled">
       <SubSettingItem
-        :icon="PhHardDrive"
+        data-setting-id="setting.database.mediaCacheMaxSize"
         :title="t('setting.database.mediaCacheMaxSize')"
-        :description="t('setting.database.mediaCacheMaxSizeDesc')"
       >
         <NumberControl
           :model-value="settings.media_cache_max_size_mb"
@@ -249,9 +244,8 @@ watch(
       </SubSettingItem>
 
       <SubSettingItem
-        :icon="PhCalendarX"
+        data-setting-id="setting.database.mediaCacheMaxAge"
         :title="t('setting.database.mediaCacheMaxAge')"
-        :description="t('setting.database.mediaCacheMaxAgeDesc')"
       >
         <NumberControl
           :model-value="settings.media_cache_max_age_days"
@@ -263,15 +257,12 @@ watch(
       </SubSettingItem>
 
       <SubSettingItem
-        :icon="PhTrash"
+        data-setting-id="setting.database.mediaCacheCleanup"
         :title="t('setting.database.mediaCacheCleanup')"
-        :description="t('setting.database.mediaCacheCleanupDesc')"
       >
-        <template #extraInfo>
-          <div class="text-xs text-text-secondary mt-1">
-            {{ t('setting.database.currentCacheSize') }}:
-            <span class="theme-number">{{ mediaCacheSize.toFixed(2) }} MB</span>
-          </div>
+        <template #meta>
+          {{ t('setting.database.currentCacheSize') }}:
+          <span class="theme-number">{{ mediaCacheSize.toFixed(2) }} MB</span>
         </template>
         <button :disabled="isCleaningCache" class="btn-secondary" @click="cleanMediaCache">
           <PhBroom :size="16" class="sm:w-5 sm:h-5" />

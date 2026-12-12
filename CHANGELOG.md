@@ -7,6 +7,149 @@ All notable changes to MrRSS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [1.4.2] - 2026-12-04
+
+### Added
+
+- Select a range of articles with Shift-click and toggle individual selections with Ctrl-click or Command-click. Use Batch actions to mark the selection as read or unread, add or remove favorites, or manage Read Later. (#1323)
+- Edit an article's source subscription directly from the article list context menu. (#1325)
+- Show excerpts from feed descriptions in the article card layout when available.
+
+### Changed
+
+- Open the article contents from the reading pane and jump to headings, including translated headings. Enable **Keep the contents visible** to dock it beside the text when the pane is wide enough.
+- Refresh the article header, summary controls, related articles, media players, and image viewer. The full-text action shows the source site, and audio articles can display their cover art.
+- Group AND conditions together in article filters and rules so you can see which groups are joined by OR.
+- Improve subscription previews and discovery progress, adapt subscription management to narrow panes, and put reading totals above the trend chart.
+- Search saved articles as you type, entirely on your device. Locally ranked matches appear first, followed by additional literal text matches with duplicates removed.
+
+### Fixed
+
+- Show Microsoft Edge translation help alongside the translation provider setting. (#1319)
+- Reuse a previously downloaded macOS installer after checking it against the official release checksum. Expired installers are cleaned up the next time an update is downloaded. (#1320)
+- Keep the feed's article when automatic full-text fetching returns a shorter page or loses embedded media or tables. (#1321)
+
+### Removed
+
+- Remove AI-assisted article search and its settings. API clients can search saved articles with `GET /api/articles/search?q=…` in place of `POST /api/ai/search`.
+
+### Security
+
+- Update the transitive `glob` development dependency to address [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c).
+- Update `cross-spawn` in the app and website toolchains, and `ws` and `minimatch` in the app's test tooling. [cross-spawn advisories](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) · [Windows argument handling](https://github.com/advisories/GHSA-m6qr-m48x-3xhh) · [ws advisory](https://github.com/advisories/GHSA-37g9-w4hg-h9qr) · [minimatch advisory](https://github.com/advisories/GHSA-c859-jr93-m5j4)
+
+## [1.4.1] - 2026-11-30
+
+### Added
+
+- Search saved articles offline with keywords or natural-language queries, and find related articles from your subscriptions while reading.
+- Find settings by name or by describing what you want to do. Search results open the matching controls, and the search page surfaces frequently used settings.
+- Choose from five accent colors in both light and dark modes.
+- Discover feeds from links in recent articles, preview recent posts, and rank candidates by topic similarity. MrRSS can suggest an existing category when you subscribe.
+- Choose the articles for an AI reading report, preview the source passages, and follow citations with quotes checked against the source text.
+
+### Changed
+
+- Reorganize Settings with more compact controls and a horizontal tab bar on narrow screens. AI profile and rule editors ask before discarding changes, and the data directory controls show pending moves in place.
+- Show a reading activity chart in Statistics and group version, update, and feedback actions on the About page.
+- Use consistent layouts and keyboard focus across dialogs and menus. Organize subscription, AI profile, and rule forms into tabs and highlight incomplete conditions before saving.
+- Align the feed and article search bars, preview and reorder article toolbar actions, and show the affected list before marking articles as read in bulk.
+- Rank AI-assisted search results locally and fall back to local results when the AI service is unavailable or over quota. Use more context for translations, article chat, and long summaries, and use provider-reported token counts when available.
+
+### Fixed
+
+- Keep distinct RSS articles that share a page address. Refreshing an affected feed restores articles still in the feed. (#1315)
+- Require a new API key to test an AI endpoint on a different origin from the saved profile.
+
+## [1.4.1-beta.2] - 2026-11-29
+
+### Changed
+
+- Edit AI profiles and filter rules in dialogs over Settings. Closing a dialog with unsaved changes asks for confirmation, and a failed save leaves the form open to retry.
+- Update the suggested questions in Settings search and keep feed bulk actions accessible on narrow screens.
+- Show reading activity over time in Statistics using counts of articles marked as read. The All Time view shows totals.
+- Show the installed version and update actions together on the About page, alongside links for feedback and sponsorship.
+- Use a consistent layout for dialogs, menus, and pickers. Dialogs open with focus on the container, and keyboard navigation shows a thin outline around the focused control. Tab stays in the active dialog, and closing it returns focus to the opener when available.
+- Apply article-list sorting and grouping immediately, preview and reorder article toolbar actions, and show which list will be affected before marking articles as read in bulk.
+- Group subscription editing, AI profile settings, and rule editing into tabs. Highlight incomplete filter or rule conditions, keep a subscription address after a failed preview, and keep a failed tag edit open for retry.
+
+### Fixed
+
+- Keep distinct RSS reports, such as those from Agent Radar, when they share a page address. Refreshing an affected feed restores reports still in the feed. (#1315)
+
+## [1.4.1-beta.1] - 2026-11-29
+
+### Changed
+
+- Reorganize the Settings window with denser rows, more consistent controls, and clearer group actions. Narrow windows use a horizontal tab bar.
+- Open longer setting descriptions from the help icon by hovering, tapping, or focusing it with the keyboard. Previews stay visible next to their controls.
+- Show the current data directory alongside a Change button. Browse or enter a new location when needed, and review or cancel a pending move from the same section.
+- Group related controls for AI profiles, translation, feed management, shortcuts, and integrations so actions appear alongside the settings they affect.
+- Apply most numeric settings after you finish editing the field.
+
+## [1.4.0-beta.1] - 2026-11-29
+
+### Added
+
+- Search saved articles locally with keywords or natural-language queries. The article reader also suggests related articles from your subscriptions. Both features work offline.
+- Find settings by name or by describing what you want to do. Results open the matching controls, and the search page surfaces frequently used settings.
+- Choose from five accent colors for buttons, links, and selected items in both light and dark modes.
+- Discover feeds from links in recent articles, rank candidates by topic similarity, and preview their recent posts. When adding a subscription, apply a suggestion from your existing categories.
+- Select the articles to include in an AI reading report, preview the passages it will use, and follow citations with quotes checked against the source text.
+
+### Changed
+
+- Use AI to expand article search queries and rank the results locally. If AI search is disabled, unavailable, or over quota, show local matches when available.
+- Keep more context in AI translations by translating neighboring passages together. Use relevant passages for article chat and preserve evidence from across long articles when generating summaries.
+- Count tokens using usage data returned by AI providers when available, and estimate usage for providers that omit it.
+
+### Fixed
+
+- Require a new API key when testing an AI profile against a different origin, so a key saved for one provider stays with that provider.
+
+## [1.3.45] - 2026-11-27
+
+### Added
+
+- Temporarily hide or show the desktop news ticker from the tray or with a customizable in-app shortcut (`Shift+T` by default). The ticker resumes from the previous headline when available and shows how many new headlines arrived while hidden. (#1304)
+
+### Fixed
+
+- Update the open article list and sidebar counts immediately after marking a folder as read from its context menu. (#1301)
+- Show a pointer over links that open article sources from the AI reading report. (#1302)
+- Remove the extra dot from article list options. Active filters still highlight the button, and the selected sort and grouping are shown inside the menu. (#1303)
+- Keep article thumbnails and inline HDR images at a consistent brightness on hover. (#1305)
+- Load the Bilibili player on demand and suppress duplicate embeds and automatic playback in article content. (#1306)
+
+## [1.3.44] - 2026-11-22
+
+### Added
+
+- Keep original article titles while translating the body, switch the open article to translations-only in the toolbar, and translate an entire article on demand. (#1294)
+- Let the desktop news ticker follow the system’s light or dark appearance, and hold the right mouse button over the headlines to scroll faster. (#1292)
+
+### Fixed
+
+- Use the app’s language and date format for statistics date ranges and rule conditions. (#1293) (@heibaige123)
+- Remove the Windows frame border and rounded corners from docked news tickers. (#1292)
+- Show the custom day-count field when selecting Custom for unread article retention. (#1296)
+
+## [1.3.43] - 2026-11-14
+
+### Added
+
+- Select multiple subscriptions for the desktop news ticker and hover over a headline to preview its description. (#1281)
+- On Windows, reserve space for the news ticker above the taskbar or keep it on the desktop when using Win+D. (#1281)
+
+### Fixed
+
+- Hide Windows console windows when refreshing script feeds and changing the launch-at-login setting. (#1282) (@ClutchBear)
+- Resolve Windows data directory junctions used by Scoop before opening app storage. (#1286)
+- Report failed FreshRSS and Miniflux syncs, preserve the last successful sync time, and give queued edits a separate push deadline. (#1287)
+- Isolate original webpage previews from MrRSS settings and data while preserving styles, images, and outbound links. (GHSA-w922-2r33-vcx4) (@orshih6)
+
 ## [1.3.42] - 2026-11-08
 
 ### Added
@@ -18,12 +161,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Keep desktop development pages and dynamically imported modules on the Wails frontend proxy, and align the development server and readiness probe on IPv4 loopback to prevent blank or failed previews.
 - Keep background translation failures quiet while preserving manual error feedback; translate generated summaries, retain the open article beside its neighbours during unread refreshes, and restore proxied webpage styles and stylesheet-relative resources. (#1259)
-- Reduce the initial web bundle by importing only used Phosphor icons, and gzip frontend text assets in server mode while preserving API and media responses. (#1270, @marcomarcogd)
+- Reduce the initial web bundle by importing only used Phosphor icons, and gzip frontend text assets in server mode while preserving API and media responses. (#1270) (@marcomarcogd)
 - Fit the article reader and settings on narrow screens, restore normal article image sizing, and close dialogs and the reader in order when using the mobile browser Back button. (#1273)
 - Keep distinct same-title articles using provider item IDs or article URLs, and migrate existing identities without losing reading state, favorites, cached content, or chat history. (#1276)
 - Prevent stale SQLite write snapshots during parallel refreshes and apply bounded backoff to repeatedly failing automatic feed refreshes; manual refresh can retry immediately. (#1277)
 - Keep toast notifications above nested modal overlays. (#1279)
-- Require native desktop authorization for update download and installation, validate official release assets and SHA-256 integrity, and prevent unsafe archive extraction. Server mode uses manual updates. (GHSA-4m74-8q96-mp63, @haveadooday)
+- Require native desktop authorization for update download and installation, validate official release assets and SHA-256 integrity, and prevent unsafe archive extraction. Server mode uses manual updates. (GHSA-4m74-8q96-mp63) (@haveadooday)
 
 ### Changed
 
@@ -38,7 +181,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Automatically keep DMA-BUF rendering enabled on Wayland systems using AMD/Intel integrated graphics alongside an NVIDIA GPU, while retaining NVIDIA compatibility handling. No launch arguments are needed. (#1256)
-- Prevent stored XSS and HTML parser mutation attacks; sanitize article, preview, translation, summary, and chat HTML, including older cached content. (GHSA-8q87-xm7v-xv7q, @kah-ja) (GHSA-fvgp-h89h-v273, @tonghuaroot)
+- Prevent stored XSS and HTML parser mutation attacks; sanitize article, preview, translation, summary, and chat HTML, including older cached content. (GHSA-8q87-xm7v-xv7q) (@kah-ja) (GHSA-fvgp-h89h-v273) (@tonghuaroot)
 - Fix Docker server builds omitting shared startup configuration, and add a server package build check to CI. (#1264)
 
 ### Changed

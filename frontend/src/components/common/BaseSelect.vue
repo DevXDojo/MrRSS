@@ -83,6 +83,11 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  // Extra classes for the dropdown panel, e.g. a neutral (non-accent) selection style
+  dropdownClass: {
+    type: String,
+    default: '',
+  },
 });
 
 const emit = defineEmits<{
@@ -165,14 +170,15 @@ const {
   resetIndex,
   registerAsOpen,
   unregisterAsOpen,
+  handleNavigation,
   handleMouseLeave,
   updateDropdownPosition,
   setupScrollListener,
   cleanupScrollListener,
 } = useSelect({
-  options: [],
+
   isOpen,
-  dropdownId,
+
   position: positionRef,
   width: widthRef,
   maxWidth: maxWidthRef,
@@ -212,6 +218,7 @@ function selectOption(option: SelectOption) {
   isOpen.value = false;
   unregisterAsOpen();
   cleanupScrollListener();
+  triggerRef.value?.focus({ preventScroll: true });
 }
 
 // Clear selection
@@ -228,6 +235,7 @@ function handleCustomInput() {
     isOpen.value = false;
     unregisterAsOpen();
     cleanupScrollListener();
+    triggerRef.value?.focus({ preventScroll: true });
   }
 }
 
@@ -248,14 +256,6 @@ function handleTriggerClick(event: MouseEvent) {
   event.stopPropagation();
   toggleDropdown();
 }
-
-// Watch for model value changes from parent
-watch(
-  () => props.modelValue,
-  () => {
-    // Reset when value changes externally
-  }
-);
 
 // Focus custom input when dropdown opens with allowCustomInput
 watch(isOpen, (open) => {
@@ -278,6 +278,10 @@ watch(isOpen, (open) => {
   }
 });
 
+function onDropdownKeydown(event: KeyboardEvent) {
+  handleNavigation(event, filteredFlatOptions.value, selectOption, toggleDropdown);
+}
+
 // Get option class
 function getOptionClass(option: SelectOption, index: number): string {
   const classes = ['select-option'];
@@ -285,8 +289,8 @@ function getOptionClass(option: SelectOption, index: number): string {
   if (isSelected) {
     classes.push('selected');
   }
-  // Don't add focused class to selected items
-  if (index === selectedIndex.value && isOpen.value && !isSelected) {
+
+  if (index === selectedIndex.value && isOpen.value) {
     classes.push('focused');
   }
   if (option.disabled) {
@@ -325,7 +329,10 @@ onUnmounted(() => {
       :class="getTriggerClass()"
       :disabled="disabled"
       :tabindex="disabled ? -1 : 0"
+      :aria-expanded="isOpen"
+      :aria-controls="isOpen ? dropdownId : undefined"
       @click="handleTriggerClick"
+      @keydown="onDropdownKeydown"
     >
       <span class="select-text truncate flex-1 text-left">
         {{ displayText }}
@@ -345,10 +352,12 @@ onUnmounted(() => {
     <Teleport :to="teleportTarget" :disabled="!shouldTeleport">
       <div
         v-if="isOpen"
+        :id="dropdownId"
         ref="dropdownRef"
-        class="select-dropdown"
+        :class="['select-dropdown overlay-popover', dropdownClass]"
         :style="dropdownStyle"
         @mouseleave="handleMouseLeave"
+        @keydown="onDropdownKeydown"
       >
         <!-- Search input -->
         <div v-if="searchable" class="select-search">
@@ -403,7 +412,7 @@ onUnmounted(() => {
             type="text"
             :placeholder="customInputPlaceholder || t('common.input.customValue')"
             class="input-field w-full text-xs sm:text-sm"
-            @keydown.enter="handleCustomInput"
+            @keydown.enter.stop="!$event.isComposing && handleCustomInput()"
           />
         </div>
 
@@ -416,7 +425,7 @@ onUnmounted(() => {
               type="text"
               :placeholder="addPlaceholder || t('common.select.addNewPlaceholder')"
               class="input-field w-full text-xs sm:text-sm"
-              @keydown.enter="handleAddOption"
+              @keydown.enter.stop="!$event.isComposing && handleAddOption()"
             />
             <button
               type="button"

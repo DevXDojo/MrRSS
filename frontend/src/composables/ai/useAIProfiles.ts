@@ -152,7 +152,8 @@ export function useAIProfiles() {
 
   // Test configuration without saving (for new profiles or unsaved changes)
   async function testConfig(config: {
-    api_key: string;
+    profile_id?: number;
+    api_key?: string;
     endpoint: string;
     model: string;
     custom_headers: string;

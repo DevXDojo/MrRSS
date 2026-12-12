@@ -247,44 +247,30 @@ onUnmounted(() =>
 </script>
 
 <template>
-  <SettingGroup :icon="PhRss" :title="t('modal.feed.manageFeeds')">
-    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex flex-wrap gap-2">
-        <ButtonControl
-          :label="t('setting.feed.addFeed')"
-          :icon="PhPlus"
-          type="secondary"
-          class="px-3 py-1.5"
-          @click="emit('add-feed')"
-        />
-        <ButtonControl
-          :label="t('common.action.deleteSelected')"
-          :icon="PhTrash"
-          :disabled="selectedFeeds.length === 0"
-          type="danger"
-          class="px-3 py-1.5"
-          @click="handleBatchDelete"
-        />
-        <BatchActionsDropdown
-          :disabled="selectedFeeds.length === 0"
-          @move="handleBatchMove"
-          @add-tags="handleBatchAddTags"
-          @set-image-mode="handleBatchSetImageMode"
-          @unset-image-mode="handleBatchUnsetImageMode"
-        />
-      </div>
+  <SettingGroup data-setting-id="modal.feed.manageFeeds" :icon="PhRss" :title="t('modal.feed.manageFeeds')">
+    <template #actions>
       <ButtonControl
+        data-setting-id="setting.feed.addFeed"
+        :label="t('setting.feed.addFeed')"
+        :icon="PhPlus"
+        type="secondary"
+        class="text-xs"
+        @click="emit('add-feed')"
+      />
+      <ButtonControl
+        data-setting-id="modal.tag.manageTags"
         :label="t('modal.tag.manageTags')"
         :icon="PhTag"
         type="secondary"
-        class="px-3 py-1.5"
+        class="text-xs"
         @click="emit('manage-tags')"
       />
-    </div>
+    </template>
 
-    <div class="overflow-hidden rounded-lg border border-border bg-bg-primary">
+    <div class="feed-management">
       <div
-        class="flex flex-col gap-2 border-b border-border bg-bg-secondary px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+        class="feed-management-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2"
+        :class="{ 'feed-management-toolbar-selected': selectedCount > 0 }"
       >
         <label
           class="flex cursor-pointer select-none items-center gap-2 text-sm text-text-secondary"
@@ -297,26 +283,43 @@ onUnmounted(() =>
             @change="toggleSelectAll"
           />
           <span>{{ t('common.search.selectAll') }}</span>
-          <span class="text-xs text-text-tertiary">
+          <span class="text-xs" :class="selectedCount ? 'font-medium text-accent' : 'text-text-secondary'">
             {{
               t('common.search.totalAndSelected', { total: totalFeeds, selected: selectedCount })
             }}
           </span>
         </label>
 
-        <div class="flex min-w-0 items-center gap-2">
+        <div class="flex w-full min-w-0 flex-wrap items-center gap-1 sm:ml-auto sm:w-auto">
+          <ButtonControl
+            data-setting-id="common.action.deleteSelected"
+            :label="t('common.action.deleteSelected')"
+            :icon="PhTrash"
+            :disabled="selectedFeeds.length === 0"
+            type="danger"
+            class="text-xs"
+            @click="handleBatchDelete"
+          />
+          <BatchActionsDropdown
+            data-setting-id="batchFeedActions"
+            :disabled="selectedFeeds.length === 0"
+            @move="handleBatchMove"
+            @add-tags="handleBatchAddTags"
+            @set-image-mode="handleBatchSetImageMode"
+            @unset-image-mode="handleBatchUnsetImageMode"
+          />
           <BaseSelect
             :model-value="sortField"
             :options="sortOptions"
             size="xs"
-            width="w-40"
+            width="w-32 sm:w-36"
             bg-mode="secondary"
             data-testid="feed-sort-select"
             @update:model-value="handleSortField"
           />
           <button
             type="button"
-            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-bg-tertiary hover:text-text-primary disabled:cursor-default disabled:opacity-40"
+            class="setting-icon-action"
             :class="{ 'rotate-180': sortDirection === 'desc' }"
             :disabled="sortField === 'original'"
             :title="
@@ -329,7 +332,7 @@ onUnmounted(() =>
           >
             <PhSortAscending :size="18" />
           </button>
-          <div class="relative min-w-0 flex-1 sm:w-44 sm:flex-none">
+          <div class="relative min-w-36 flex-1 sm:w-40 sm:flex-none">
             <PhMagnifyingGlass
               :size="15"
               class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-tertiary"
@@ -338,7 +341,7 @@ onUnmounted(() =>
               v-model="searchQuery"
               type="search"
               :placeholder="t('common.search.searchFeeds')"
-              class="h-8 w-full rounded-md border border-border bg-bg-primary pl-8 pr-8 text-sm text-text-primary outline-none transition-colors placeholder:text-text-tertiary focus:border-accent focus:ring-1 focus:ring-accent"
+              class="h-[var(--ui-control-height)] w-full rounded-md border border-border bg-bg-primary pl-8 pr-8 text-sm text-text-primary outline-none transition-colors placeholder:text-text-tertiary focus:border-accent focus:ring-1 focus:ring-accent"
               data-testid="feed-search"
             />
             <button
@@ -371,17 +374,17 @@ onUnmounted(() =>
         </button>
       </div>
 
-      <div class="max-h-[32rem] overflow-auto scroll-smooth" data-testid="feed-list">
+      <div class="feed-management-scroll max-h-[32rem] overflow-auto scroll-smooth motion-reduce:scroll-auto" data-testid="feed-list">
         <template v-if="isInitialLoading">
-          <div class="min-w-[740px]">
+          <div class="feed-table">
             <div
               v-for="index in 6"
               :key="index"
-              class="grid min-h-16 grid-cols-[16px_32px_minmax(220px,1fr)_100px_96px_64px_48px_72px] items-center gap-2 border-b border-border/70 px-3 py-2 last:border-0"
+              class="feed-table-row feed-entry border-b border-border/70 last:border-0"
               data-testid="feed-list-loading"
             >
               <div class="h-4 w-4 animate-pulse rounded bg-bg-tertiary" />
-              <div class="h-8 w-8 animate-pulse rounded-lg bg-bg-tertiary" />
+              <div class="size-6 animate-pulse rounded-md bg-bg-tertiary" />
               <div class="min-w-0 space-y-2">
                 <div class="h-3.5 w-2/5 animate-pulse rounded bg-bg-tertiary" />
                 <div class="h-3 w-3/5 animate-pulse rounded bg-bg-tertiary" />
@@ -397,15 +400,15 @@ onUnmounted(() =>
 
         <div
           v-else-if="hasBlockingError"
-          class="flex min-h-48 flex-col items-center justify-center gap-3 px-6 py-8 text-center"
+          class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2"
           data-testid="feed-load-error"
         >
           <span
-            class="flex h-11 w-11 items-center justify-center rounded-full bg-yellow-100 text-yellow-600 dark:bg-yellow-950/40 dark:text-yellow-300"
+            class="flex size-7 shrink-0 items-center justify-center rounded-md bg-yellow-100 text-yellow-600 dark:bg-yellow-950/40 dark:text-yellow-300"
           >
-            <PhWarningCircle :size="24" />
+            <PhWarningCircle :size="16" />
           </span>
-          <div>
+          <div class="min-w-28 flex-1">
             <p class="text-sm font-medium text-text-primary">{{ t('modal.feed.loadFailed') }}</p>
             <p class="mt-1 max-w-sm text-xs text-text-tertiary" :title="store.feedsLoadError || ''">
               {{ t('modal.feed.loadFailedDesc') }}
@@ -413,7 +416,7 @@ onUnmounted(() =>
           </div>
           <button
             type="button"
-            class="flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+            class="btn-secondary ml-auto text-xs"
             @click="store.fetchFeeds()"
           >
             <PhArrowClockwise :size="16" />
@@ -422,9 +425,9 @@ onUnmounted(() =>
         </div>
 
         <template v-else-if="sortedFeeds.length > 0">
-          <div class="min-w-[740px]" data-testid="feed-list-grid">
+          <div class="feed-table" data-testid="feed-list-grid">
             <div
-              class="sticky top-0 z-10 grid grid-cols-[16px_32px_minmax(220px,1fr)_100px_96px_64px_48px_72px] items-center gap-2 border-b border-border bg-bg-secondary px-3 py-2 text-xs font-medium text-text-secondary"
+              class="feed-table-row feed-table-header sticky top-0 z-10 border-b border-border py-2 text-xs font-semibold text-text-secondary"
               data-testid="feed-column-headers"
             >
               <span aria-hidden="true" />
@@ -449,8 +452,9 @@ onUnmounted(() =>
               v-for="feed in sortedFeeds"
               :key="feed.id"
               :data-feed-id="feed.id"
+              :data-selected="selectedFeeds.includes(feed.id) || undefined"
               :class="[
-                'group grid min-h-16 grid-cols-[16px_32px_minmax(220px,1fr)_100px_96px_64px_48px_72px] items-center gap-2 border-b border-border/70 px-3 py-2 transition-colors last:border-0',
+                'feed-table-row feed-entry group border-b border-border/70 transition-colors last:border-0',
                 feed.is_freshrss_source
                   ? 'cursor-default bg-info/5'
                   : 'cursor-pointer bg-bg-primary hover:bg-bg-secondary',
@@ -464,17 +468,17 @@ onUnmounted(() =>
                 :value="feed.id"
                 :disabled="feed.is_freshrss_source"
                 :aria-label="feed.title"
-                class="h-4 w-4 cursor-pointer rounded border-border text-accent focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-40"
+                class="feed-entry-check h-4 w-4 cursor-pointer rounded border-border text-accent focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-40"
                 @click.stop
               />
 
               <div
-                class="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg bg-bg-tertiary text-text-tertiary"
+                class="feed-entry-avatar flex size-6 items-center justify-center overflow-hidden rounded-md bg-bg-tertiary text-text-tertiary"
               >
                 <FeedIcon :feed="feed" lazy class="h-full w-full" />
               </div>
 
-              <div class="min-w-0">
+              <div class="feed-entry-name min-w-0">
                 <div class="flex min-w-0 items-center gap-1.5">
                   <span
                     class="min-w-0 truncate text-sm font-medium text-text-primary group-hover:text-accent"
@@ -525,7 +529,7 @@ onUnmounted(() =>
                   </span>
                 </div>
                 <div
-                  class="mt-1 truncate text-xs text-text-tertiary"
+                  class="truncate text-xs text-text-tertiary"
                   :title="getFeedSourceTitle(feed)"
                   data-testid="feed-source"
                 >
@@ -547,7 +551,7 @@ onUnmounted(() =>
                 :title="feed.latest_article_time || '-'"
                 data-testid="feed-latest"
               >
-                {{
+                <span class="feed-field-label">{{ t('sidebar.sort.latest') }}</span>{{
                   feed.latest_article_time
                     ? formatRelativeTime(feed.latest_article_time, locale, t)
                     : '-'
@@ -559,7 +563,7 @@ onUnmounted(() =>
                 :title="String(feed.articles_per_month ?? 0)"
                 data-testid="feed-frequency"
               >
-                {{ feed.articles_per_month ?? 0 }}
+                <span class="feed-field-label">{{ t('sidebar.sort.frequency') }}</span>{{ feed.articles_per_month ?? 0 }}
               </div>
 
               <div
@@ -588,10 +592,11 @@ onUnmounted(() =>
                 <span v-else class="h-1.5 w-1.5 rounded-full bg-text-tertiary/50" />
               </div>
 
-              <div class="flex items-center justify-center gap-0.5" data-testid="feed-actions">
+              <div class="flex items-center justify-end gap-0.5" data-testid="feed-actions">
                 <button
                   type="button"
-                  class="rounded-md p-1.5 text-text-secondary transition-colors hover:bg-bg-tertiary hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+                  class="setting-icon-action"
+                  :aria-label="t('common.edit')"
                   :title="
                     feed.is_freshrss_source ? t('setting.freshrss.feedLocked') : t('common.edit')
                   "
@@ -603,7 +608,8 @@ onUnmounted(() =>
                 </button>
                 <button
                   type="button"
-                  class="rounded-md p-1.5 text-text-secondary transition-colors hover:bg-red-50 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-red-950/30 dark:hover:text-red-400"
+                  class="setting-icon-action setting-icon-action-danger"
+                  :aria-label="t('common.delete')"
                   :title="
                     feed.is_freshrss_source ? t('setting.freshrss.feedLocked') : t('common.delete')
                   "
@@ -620,12 +626,11 @@ onUnmounted(() =>
 
         <div
           v-else
-          class="flex min-h-40 flex-col items-center justify-center px-6 py-8 text-center text-text-secondary"
+          class="flex min-h-10 items-center gap-2 px-3 py-2 text-text-secondary"
           data-testid="feed-empty-state"
+          role="status"
         >
-          <span class="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-bg-tertiary">
-            <PhRss :size="22" />
-          </span>
+          <PhRss :size="16" aria-hidden="true" />
           <p class="text-sm">
             {{ searchQuery ? t('common.search.noSearchResults') : t('modal.feed.noFeeds') }}
           </p>
@@ -642,3 +647,106 @@ onUnmounted(() =>
     />
   </Teleport>
 </template>
+
+<style scoped>
+.feed-management {
+  border: 1px solid var(--border-color);
+}
+
+.feed-management-scroll {
+  container-type: inline-size;
+}
+
+.feed-management-toolbar {
+  background: var(--settings-inset, var(--bg-secondary));
+}
+
+.feed-management-toolbar-selected {
+  background: color-mix(in srgb, var(--accent-color) 8%, var(--bg-primary));
+}
+
+.feed-table-row {
+  display: grid;
+  grid-template-columns: 16px 24px minmax(110px, 1fr) 60px 80px 42px 36px 64px;
+  align-items: center;
+  column-gap: 6px;
+  padding-inline: 12px;
+}
+
+.feed-table-header {
+  background: var(--bg-tertiary);
+}
+
+.feed-entry {
+  min-height: var(--setting-list-row-height);
+  padding-block: 0.125rem;
+}
+
+.feed-entry[data-selected] {
+  background-color: var(--overlay-hover);
+}
+
+.feed-field-label {
+  display: none;
+}
+
+@container (max-width: 36rem) {
+  .feed-table-header {
+    display: none;
+  }
+
+  .feed-table-row {
+    grid-template-columns: 16px 24px minmax(0, 1fr) minmax(0, 1fr) auto;
+    column-gap: 0.5rem;
+  }
+
+  .feed-entry {
+    padding-block: 0.625rem;
+    row-gap: 0.4375rem;
+  }
+
+  .feed-entry-check,
+  .feed-entry-avatar {
+    grid-row: 1;
+  }
+
+  .feed-entry-name {
+    grid-area: 1 / 3 / 2 / 5;
+  }
+
+  [data-testid='feed-actions'] {
+    grid-area: 1 / 5;
+  }
+
+  [data-testid='feed-category'] {
+    grid-area: 2 / 3 / 3 / 5;
+  }
+
+  [data-testid='feed-status'] {
+    grid-area: 2 / 5;
+    justify-content: flex-end;
+    padding-inline-end: 0.625rem;
+  }
+
+  [data-testid='feed-latest'],
+  [data-testid='feed-frequency'] {
+    grid-row: 3;
+    text-align: start;
+  }
+
+  [data-testid='feed-latest'] {
+    grid-column: 3 / 5;
+  }
+
+  [data-testid='feed-frequency'] {
+    grid-column: 5;
+    text-align: end;
+  }
+
+  .feed-field-label {
+    display: block;
+    font-size: 0.625rem;
+    color: var(--text-tertiary);
+  }
+}
+</style>

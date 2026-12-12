@@ -50,6 +50,7 @@ const { formatArticleDateTime } = useArticleDateFormat();
 
 // Track media cache setting
 const mediaCacheEnabled = ref(false);
+const imageFailed = ref(false);
 
 // Check if current article is a YouTube video
 const isYouTube = computed(() => (props.article ? isYouTubeArticle(props.article) : false));
@@ -133,6 +134,12 @@ const currentImageUrl = computed(() => {
   // If cache is disabled for non-cover images, use original URL directly
   return originalUrl;
 });
+watch(currentImageUrl, () => { imageFailed.value = false; });
+
+function showImageError() {
+  viewer.handleImageError();
+  imageFailed.value = true;
+}
 
 /**
  * Navigate to previous image (with cross-article support)
@@ -261,17 +268,18 @@ onBeforeUnmount(() => {
     ref="viewerElement"
     role="dialog"
     aria-modal="true"
-    class="image-viewer-modal fixed inset-0 z-50 bg-black/90 flex flex-col p-4"
+    :aria-label="t('common.imageViewer.title')"
+    class="overlay-viewer image-viewer-modal fixed inset-0 z-50 flex flex-col p-3 sm:p-4"
     data-image-viewer="true"
     @click="emit('close')"
   >
     <!-- Top bar: Close button, Image counter, Zoom controls, Action buttons -->
-    <div class="relative shrink-0 mb-2" @click.stop>
+    <div class="mb-2 grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-1.5 sm:grid-cols-[1fr_auto_1fr]" @click.stop>
       <!-- Left: Image counter -->
-      <div class="absolute left-0 top-0 flex items-center gap-2">
+      <div class="col-start-1 row-start-1 flex items-center gap-2">
         <div
           v-if="!isVideo && allImages.length > 1"
-          class="px-2 py-1 rounded bg-black/50 text-white text-sm font-medium min-w-[60px] text-center backdrop-blur-sm"
+          class="px-2 py-1 text-center text-sm font-medium tabular-nums"
         >
           {{ localImageIndex + 1 }} / {{ allImages.length }}
         </div>
@@ -290,10 +298,10 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Center: Zoom controls and Action buttons -->
-      <div class="flex items-center justify-center gap-2">
+      <div class="overlay-viewer-chrome col-span-2 row-start-2 flex max-w-full flex-wrap items-center justify-center gap-1 justify-self-center p-1 sm:col-span-1 sm:col-start-2 sm:row-start-1">
         <button
           v-if="fullscreen.supported.value"
-          class="px-2 py-1.5 rounded bg-black/50 hover:bg-black/70 text-white transition-colors"
+          class="viewer-toolbar-action"
           :disabled="fullscreen.pending.value"
           :title="
             t(
@@ -318,7 +326,7 @@ onBeforeUnmount(() => {
         <!-- Zoom controls (only for images) -->
         <template v-if="!isVideo">
           <button
-            class="px-2 py-1.5 rounded bg-black/50 hover:bg-black/70 text-white transition-all duration-200 hover:scale-105 active:scale-95"
+            class="viewer-toolbar-action"
             :disabled="viewer.scale.value <= 0.5"
             :title="t('common.imageViewer.zoomOut')"
             @click="viewer.zoomOut"
@@ -326,14 +334,14 @@ onBeforeUnmount(() => {
             <PhMagnifyingGlassMinus :size="20" />
           </button>
           <button
-            class="px-2 py-1.5 rounded bg-black/50 hover:bg-black/70 text-white text-sm font-medium min-w-[60px] text-center transition-colors"
+            class="viewer-toolbar-action min-w-[3.25rem] text-sm font-medium tabular-nums"
             :title="t('common.imageViewer.resetZoom')"
             @click="viewer.resetView"
           >
             {{ Math.round(viewer.scale.value * 100) }}%
           </button>
           <button
-            class="px-2 py-1.5 rounded bg-black/50 hover:bg-black/70 text-white transition-all duration-200 hover:scale-105 active:scale-95"
+            class="viewer-toolbar-action"
             :disabled="viewer.scale.value >= 5"
             :title="t('common.imageViewer.zoomIn')"
             @click="viewer.zoomIn"
@@ -345,7 +353,7 @@ onBeforeUnmount(() => {
         <!-- Action buttons -->
         <button
           v-if="!isVideo"
-          class="px-2 py-1.5 rounded bg-black/50 hover:bg-black/70 text-white transition-all duration-200 hover:scale-105 active:scale-95"
+          class="viewer-toolbar-action"
           :title="t('common.contextMenu.copyImage')"
           @click="handleViewerAction('copyImage')"
         >
@@ -353,14 +361,14 @@ onBeforeUnmount(() => {
         </button>
         <button
           v-if="!isVideo"
-          class="px-2 py-1.5 rounded bg-black/50 hover:bg-black/70 text-white transition-all duration-200 hover:scale-105 active:scale-95"
+          class="viewer-toolbar-action"
           :title="t('common.contextMenu.downloadImage')"
           @click="handleViewerAction('downloadImage')"
         >
           <PhDownloadSimple :size="20" />
         </button>
         <button
-          class="px-2 py-1.5 rounded bg-black/50 hover:bg-black/70 text-white transition-all duration-200 hover:scale-105 active:scale-95"
+          class="viewer-toolbar-action"
           :title="
             article?.is_favorite
               ? t('article.imageGallery.actionUnfavorite')
@@ -377,9 +385,9 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Right: Close button -->
-      <div class="absolute right-0 top-0">
+      <div class="col-start-2 row-start-1 justify-self-end sm:col-start-3">
         <button
-          class="w-8 h-8 bg-black/50 rounded-full text-white flex items-center justify-center transition-colors hover:bg-white hover:text-black focus-visible:bg-white focus-visible:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:bg-white/80"
+          class="overlay-viewer-chrome viewer-toolbar-action"
           :aria-label="t('common.close')"
           @click="emit('close')"
         >
@@ -389,7 +397,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Navigation buttons (available for both images and videos) -->
-    <template v-if="viewer.canNavigatePrevious">
+    <template v-if="viewer.canNavigatePrevious.value">
       <button
         class="absolute top-[calc(50%-64px-8px)] left-4 -translate-y-1/2 w-12 h-12 rounded text-white text-4xl flex items-center justify-center transition-all duration-200 hover:scale-110 hover:bg-white/10 active:scale-95 z-10"
         style="
@@ -398,11 +406,12 @@ onBeforeUnmount(() => {
             0 1px 2px rgba(0, 0, 0, 0.6);
         "
         @click.stop="previousImage"
+        :aria-label="t('common.imageViewer.previousImage')"
       >
         ‹
       </button>
     </template>
-    <template v-if="viewer.canNavigateNext">
+    <template v-if="viewer.canNavigateNext.value">
       <button
         class="absolute top-[calc(50%-64px-8px)] right-4 -translate-y-1/2 w-12 h-12 rounded text-white text-4xl flex items-center justify-center transition-all duration-200 hover:scale-110 hover:bg-white/10 active:scale-95 z-10"
         style="
@@ -411,6 +420,7 @@ onBeforeUnmount(() => {
             0 1px 2px rgba(0, 0, 0, 0.6);
         "
         @click.stop="nextImage"
+        :aria-label="t('common.imageViewer.nextImage')"
       >
         ›
       </button>
@@ -503,7 +513,11 @@ onBeforeUnmount(() => {
           ></div>
         </div>
 
+        <p v-if="imageFailed" role="status" class="px-12 text-center text-sm">
+          {{ t('common.imageViewer.loadFailed') }}
+        </p>
         <img
+          v-else
           :src="currentImageUrl"
           :alt="article?.title || ''"
           class="max-w-full max-h-full object-contain select-none"
@@ -513,7 +527,7 @@ onBeforeUnmount(() => {
           ]"
           :style="viewer.imageStyle.value"
           @load="viewer.handleImageLoad"
-          @error="viewer.handleImageError"
+          @error="showImageError"
           @dragstart.prevent
         />
       </div>
@@ -533,42 +547,58 @@ onBeforeUnmount(() => {
     <!-- Info bar -->
     <div
       v-if="!fullscreen.isFullscreen.value"
-      class="mt-2 px-3 py-3 rounded-lg bg-black/60 backdrop-blur-sm shrink-0"
+      class="overlay-viewer-chrome mt-2 shrink-0 px-3 py-3"
       @click.stop
     >
       <!-- Basic info -->
-      <div class="flex items-center justify-between gap-4 mb-2">
-        <h2 class="text-base font-bold text-white flex-1 line-clamp-2">
-          {{ article?.title }}
-        </h2>
-        <div class="flex items-center gap-2 shrink-0">
-          <button
-            class="px-3 py-1.5 bg-accent hover:bg-accent-hover text-white rounded-md text-sm whitespace-nowrap transition-colors duration-200"
-            @click="handleViewerAction('openOriginal')"
-          >
-            {{ t('article.action.viewOriginal') }}
-          </button>
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <div class="min-w-0">
+          <h2 class="line-clamp-2 break-words text-base font-semibold">{{ article?.title }}</h2>
+          <div class="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-white/80">
+            <span class="truncate">{{ article?.feed_title }}</span>
+            <span class="shrink-0">{{ article?.published_at ? formatArticleDateTime(article.published_at) : '' }}</span>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 sm:shrink-0">
           <button
             v-if="!isVideo"
-            class="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-md text-sm whitespace-nowrap transition-all duration-200"
-            :title="t('article.action.viewArticle')"
+            type="button"
+            class="overlay-button overlay-primary"
             @click="handleViewerAction('openArticleDetail')"
           >
             {{ t('article.action.viewArticle') }}
           </button>
+          <button
+            type="button"
+            class="viewer-toolbar-action px-2 text-sm"
+            @click="handleViewerAction('openOriginal')"
+          >
+            {{ t('article.action.viewOriginal') }}
+          </button>
         </div>
-      </div>
-      <div class="flex items-center gap-4 text-sm text-white/80">
-        <span class="truncate flex-1">{{ article?.feed_title }}</span>
-        <span class="shrink-0">{{
-          article?.published_at ? formatArticleDateTime(article.published_at) : ''
-        }}</span>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
+.viewer-toolbar-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  padding: 0.25rem 0.375rem;
+  border-radius: var(--ui-radius-control);
+}
+
+.viewer-toolbar-action:not(:disabled):hover {
+  background: var(--overlay-viewer-control);
+}
+
+.viewer-toolbar-action:disabled {
+  opacity: 0.45;
+}
+
 .image-viewer-modal button:not(:disabled) {
   cursor: pointer;
 }

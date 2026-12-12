@@ -1,0 +1,209 @@
+:root {
+  --overlay-paper: color-mix(in srgb, var(--bg-primary) 98%, var(--accent-color));
+  --overlay-inset: color-mix(in srgb, var(--bg-secondary) 94%, var(--accent-color));
+  --overlay-line: color-mix(in srgb, var(--border-color) 84%, var(--overlay-paper));
+  --overlay-hover: color-mix(in srgb, var(--accent-color) 10%, var(--overlay-paper));
+  --overlay-glow: color-mix(in srgb, var(--accent-color) 16%, transparent);
+  --overlay-scrim: rgb(24 32 46 / 40%);
+  --overlay-shadow: 0 1px 3px rgb(21 30 44 / 9%), 0 12px 32px rgb(21 30 44 / 17%);
+  --overlay-dialog-shadow: 0 1px 5px rgb(21 30 44 / 11%), 0 20px 58px rgb(21 30 44 / 25%);
+  --overlay-radius: 0.75rem;
+  --overlay-dialog-radius: 1rem;
+  --overlay-danger: #a6293e;
+  --overlay-danger-fill: #ab2c41;
+  --overlay-danger-hover: #8a2133;
+  --overlay-success: #227049;
+  --overlay-warning: #8d520c;
+  --overlay-viewer: #1c232b;
+  --overlay-viewer-text: #f3f5f7;
+  --overlay-viewer-control: rgb(237 242 248 / 11%);
+}
+
+:root.dark-mode {
+  --overlay-paper: color-mix(in srgb, var(--bg-secondary) 96%, var(--accent-color));
+  --overlay-scrim: rgb(5 8 13 / 61%);
+  --overlay-shadow: 0 1px 3px rgb(0 0 0 / 20%), 0 12px 32px rgb(0 0 0 / 36%);
+  --overlay-dialog-shadow: 0 1px 5px rgb(0 0 0 / 23%), 0 20px 58px rgb(0 0 0 / 48%);
+  --overlay-danger: #ff9ba9;
+  --overlay-danger-fill: #a83346;
+  --overlay-danger-hover: #bb4053;
+  --overlay-success: #8dd9b0;
+  --overlay-warning: #f9bf76;
+  --overlay-viewer: #141a21;
+  --overlay-glow: color-mix(in srgb, var(--accent-color) 19%, transparent);
+}
+
+.overlay-scrim {
+  background-color: var(--overlay-scrim);
+}
+
+.overlay-surface,
+.overlay-popover {
+  background: var(--overlay-paper);
+  color: var(--text-primary);
+  border: 1px solid var(--overlay-line);
+  border-radius: var(--overlay-radius);
+  box-shadow: var(--overlay-shadow);
+}
+
+.overlay-dialog {
+  border-radius: var(--overlay-dialog-radius);
+  box-shadow: var(--overlay-dialog-shadow);
+}
+
+:is(.overlay-dialog, .overlay-popover, .settings-window, .feed-drawer-wrapper, .overlay-focus-anchor)[tabindex='-1']:focus {
+  outline: none;
+}
+
+.overlay-heading {
+  position: relative;
+  background-image: radial-gradient(
+    ellipse 20rem 5rem at 98% -1rem,
+    var(--overlay-glow),
+    transparent
+  );
+}
+
+.overlay-heading--soft {
+  --overlay-glow: color-mix(in srgb, var(--accent-color) 10%, transparent);
+}
+
+.overlay-dialog-header {
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border-bottom: 1px solid var(--overlay-line);
+}
+
+.overlay-dialog-footer {
+  border-top: 1px solid var(--overlay-line);
+  padding: 0.625rem 1rem;
+}
+
+.overlay-icon-button,
+.overlay-button,
+.overlay-menu-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border-radius: var(--ui-radius-control);
+  color: var(--text-primary);
+  transition:
+    background-color var(--ui-transition-fast),
+    color var(--ui-transition-fast);
+  cursor: pointer;
+}
+
+.overlay-icon-button {
+  flex: none;
+  inline-size: 2rem;
+  min-block-size: 2rem;
+  color: var(--text-secondary);
+}
+
+.overlay-button {
+  min-block-size: var(--ui-control-height);
+  padding: 0.375rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 550;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.overlay-secondary {
+  border: 1px solid var(--overlay-line);
+  background-color: var(--overlay-inset);
+}
+
+.overlay-primary {
+  background-color: color-mix(in srgb, var(--accent-fill) 85%, #101925);
+  color: #fff;
+}
+
+.overlay-danger {
+  background-color: var(--overlay-danger-fill);
+  color: #fff;
+}
+
+.overlay-ghost {
+  color: var(--accent-color);
+}
+
+.overlay-menu-item {
+  inline-size: 100%;
+  min-block-size: 2.125rem;
+  justify-content: flex-start;
+  padding: 0.375rem 0.625rem;
+  gap: 0.625rem;
+  font-size: 0.875rem;
+  text-align: start;
+}
+
+.overlay-menu-item.is-danger {
+  color: var(--overlay-danger);
+}
+
+:is(.overlay-icon-button, .overlay-button, .overlay-menu-item):disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+:is(.overlay-icon-button, .overlay-button, .overlay-menu-item):not(:disabled):hover,
+.overlay-menu-item:not(:disabled):is([aria-pressed='true'], [aria-expanded='true']) {
+  background-color: var(--overlay-hover);
+}
+
+.overlay-primary:not(:disabled):hover {
+  background-color: var(--accent-fill-hover);
+}
+
+.overlay-danger:not(:disabled):hover {
+  background-color: var(--overlay-danger-hover);
+}
+
+.overlay-menu-item.is-danger:not(:disabled):hover {
+  background-color: color-mix(in srgb, var(--overlay-danger) 11%, var(--overlay-paper));
+}
+
+.overlay-divider {
+  border-color: var(--overlay-line);
+}
+
+.overlay-viewer {
+  background-color: var(--overlay-viewer);
+  color: var(--overlay-viewer-text);
+}
+
+.overlay-viewer-chrome {
+  background-color: var(--overlay-viewer-control);
+  color: var(--overlay-viewer-text);
+  border-radius: var(--overlay-radius);
+}
+
+:is(.overlay-icon-button, .overlay-button, .overlay-menu-item, .overlay-viewer button, .date-picker-panel button):focus-visible {
+  outline: 1px solid currentColor !important;
+  outline-offset: -2px;
+}
+
+:is(.overlay-dialog, .settings-window) input[type='checkbox']:not(.toggle):focus-visible {
+  outline: 1px solid var(--accent-color) !important;
+  outline-offset: 2px;
+}
+
+@media (min-width: 640px) {
+  :is(.overlay-dialog-header, .overlay-dialog-footer) {
+    padding-inline: 1.25rem;
+  }
+}
+
+@media (pointer: coarse) {
+  :is(.overlay-button, .overlay-menu-item) {
+    min-block-size: 2.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.overlay-surface, .overlay-popover) {
+    animation-duration: 0.01ms !important;
+  }
+}

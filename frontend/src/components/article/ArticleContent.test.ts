@@ -35,7 +35,7 @@ describe('reader translation recovery', () => {
   });
 
   function reader(content: string, summary = '') {
-    wrapper = shallowMount(ArticleContent, {
+    const mounted = shallowMount(ArticleContent, {
       props: {
         article: {
           id: 1,
@@ -53,10 +53,16 @@ describe('reader translation recovery', () => {
         stubs: { ArticleBody: false, TranslationQueueStatus: false },
       },
     });
-    return wrapper;
+    wrapper = mounted;
+    return mounted;
   }
 
-  function mockTranslations(limited = false, rssSummary = '', provider = 'rss') {
+  function mockTranslations(
+    limited = false,
+    rssSummary = '',
+    provider = 'rss',
+    preferences: Record<string, string> = {}
+  ) {
     let first = true;
     const mock = vi.fn(async (url: string, options?: RequestInit) => {
       if (url === '/api/settings')
@@ -72,6 +78,7 @@ describe('reader translation recovery', () => {
             remember_article_position: 'false',
             show_floating_toc: 'false',
             ai_chat_enabled: 'false',
+            ...preferences,
           })
         );
       if (url === '/api/articles/summarize')
@@ -79,7 +86,13 @@ describe('reader translation recovery', () => {
           JSON.stringify({ summary: rssSummary, sentence_count: 2, is_too_short: false })
         );
       if (url === '/api/articles/translate-text') {
-        const { text } = JSON.parse(String(options?.body));
+        const { text, segments } = JSON.parse(String(options?.body));
+        if (Array.isArray(segments))
+          return new Response(
+            JSON.stringify({
+              segments: segments.map((segment: string) => ({ translated_text: `译文 ${segment}` })),
+            })
+          );
         if (limited && first && text === (rssSummary || 'First paragraph')) {
           first = false;
           return new Response(null, { status: 429, headers: { 'Retry-After': '3' } });
@@ -101,6 +114,34 @@ describe('reader translation recovery', () => {
     vi.stubGlobal('fetch', mock);
     return mock;
   }
+
+  it('translates the whole body on demand while preserving the original title', async () => {
+    const mock = mockTranslations(false, '', 'rss', {
+      translation_trigger_mode: 'manual',
+      translation_skip_title: 'true',
+    });
+    const view = reader('<p>First paragraph</p><p>Second paragraph</p><p>中文原文</p>');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mock.mock.calls.filter(([url]) => url === '/api/articles/translate-text')).toEqual([]);
+    expect(view.getComponent(ArticleTitle).props('translateTitleEnabled')).toBe(false);
+
+    const translation = view.vm.translateEntireArticle();
+    await vi.advanceTimersByTimeAsync(0);
+    await translation;
+    const requests = mock.mock.calls
+      .filter(([url]) => url === '/api/articles/translate-text')
+      .map(([, options]) => JSON.parse(String(options?.body)));
+    expect(requests.map(({ text }) => text)).toEqual(['First paragraph', 'Second paragraph', '中文原文']);
+    expect(requests.every(({ force }) => force === false)).toBe(true);
+    expect(view.findAll('.translation-text')).toHaveLength(2);
+
+    await view.setProps({ translationOnlyOverride: true });
+    expect(view.find('.translation-only-mode').exists()).toBe(true);
+    expect(view.getComponent(ArticleTitle).props('translatedTitle')).toBe('');
+    await view.setProps({ showTranslations: false });
+    expect(view.find('.translation-only-mode').exists()).toBe(false);
+    expect(view.find('.hide-translations').exists()).toBe(true);
+  });
 
   it('waits through a limit and completes the same paragraphs without labelling mixed content skipped', async () => {
     const mock = mockTranslations(true);
@@ -126,6 +167,37 @@ describe('reader translation recovery', () => {
     );
     expect(paragraphs).toHaveLength(2);
     expect(window.showToast).not.toHaveBeenCalled();
+  });
+
+  it('translates AI paragraphs in article order with section and prior translation context', async () => {
+    const mock = mockTranslations(false, '', 'rss', {
+      translation_provider: 'ai',
+      translation_trigger_mode: 'manual',
+    });
+    const view = reader(
+      '<h2>Setup</h2><p>First paragraph</p><p>Second paragraph</p><h2>Deploy</h2><p>Third paragraph</p>'
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    const translation = view.vm.translateEntireArticle();
+    await vi.advanceTimersByTimeAsync(0);
+    await translation;
+
+    const requests = mock.mock.calls
+      .filter(([url]) => url === '/api/articles/translate-text')
+      .map(([, options]) => JSON.parse(String(options?.body)));
+    expect(requests[0].text).toBe('Title');
+    const batches = requests.slice(1);
+    expect(batches.map((request) => request.segments)).toEqual([
+      ['Setup', 'First paragraph', 'Second paragraph'],
+      ['Deploy', 'Third paragraph'],
+    ]);
+    expect(batches[1].article_context).toEqual({
+      title: 'Title',
+      heading: 'Deploy',
+      previous: 'Second paragraph',
+      previous_translation: '译文 Second paragraph',
+    });
+    expect(view.findAll('.translation-text')).toHaveLength(5);
   });
 
   it('cancels the old article while waiting and translates the new selection', async () => {

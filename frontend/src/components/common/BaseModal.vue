@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, ref, useId, useTemplateRef } from 'vue';
+import { PhX } from '@phosphor-icons/vue';
+import { useI18n } from 'vue-i18n';
 import { useModalClose } from '@/composables/ui/useModalClose';
+import { useDialogFocus } from '@/composables/ui/useDialogFocus';
 
 interface Props {
   // Title
@@ -32,6 +35,11 @@ interface Props {
   animation?: boolean;
   // Loading state
   loading?: boolean;
+  beforeClose?: () => boolean | Promise<boolean>;
+  labelledBy?: string;
+  describedBy?: string;
+  closeLabel?: string;
+  tone?: 'default' | 'danger';
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -51,17 +59,24 @@ const props = withDefaults(defineProps<Props>(), {
   footerClass: '',
   animation: true,
   loading: false,
+  tone: 'default',
 });
+
+const { t } = useI18n();
+const titleId = useId();
 
 const emit = defineEmits<{
   close: [];
 }>();
 
 // Modal close handling
-useModalClose(() => handleClose(), props.zIndex);
+const backdrop = useTemplateRef<HTMLElement>('backdrop');
+const { zIndex, isTop } = useModalClose(() => handleClose(), props.zIndex);
+useDialogFocus(backdrop, isTop);
 
 // Track if modal is open
 const isOpen = ref(true);
+let closePending = false;
 
 // Computed size classes
 const sizeClasses = computed(() => {
@@ -134,8 +149,16 @@ const containerSizeClasses = computed(() => {
 });
 
 // Handle close
-function handleClose() {
-  if (props.loading) return;
+async function handleClose() {
+  if (props.loading || closePending) return;
+  if (props.beforeClose) {
+    closePending = true;
+    try {
+      if (!(await props.beforeClose())) return;
+    } finally {
+      closePending = false;
+    }
+  }
   isOpen.value = false;
   emit('close');
 }
@@ -148,24 +171,13 @@ function handleBackdropClick() {
   }
 }
 
-// Handle ESC key from useModalClose
-// This is automatically handled by useModalClose composable
-
-// Prevent body scroll when modal is open
-onMounted(() => {
-  document.body.style.overflow = 'hidden';
-});
-
-onUnmounted(() => {
-  document.body.style.overflow = '';
-});
 </script>
 
 <template>
   <div
+    ref="backdrop"
     :class="[
-      'fixed inset-0 flex items-center justify-center bg-black/50 backdrop-blur-sm p-2 sm:p-4',
-      animation ? 'animate-fade-in' : '',
+      'overlay-scrim fixed inset-0 flex items-center justify-center p-2 sm:p-4',
     ]"
     :style="{ zIndex }"
     :data-modal-backdrop="closeOnClickOutside ? 'true' : undefined"
@@ -174,39 +186,49 @@ onUnmounted(() => {
   >
     <div
       :class="[
-        'bg-bg-primary rounded-none sm:rounded-2xl shadow-2xl border border-border overflow-hidden flex flex-col',
+        'overlay-surface overlay-dialog min-w-0 overflow-hidden flex flex-col',
+        { 'modal-entrance': animation },
         containerSizeClasses,
         containerClass,
       ]"
       :style="containerStyles"
+      role="dialog"
+      tabindex="-1"
+      aria-modal="true"
+      :aria-labelledby="labelledBy || (title || $slots.header ? titleId : undefined)"
+      :aria-describedby="describedBy"
       @click.stop
     >
       <!-- Header -->
       <div
         v-if="title || $slots.header || closable"
         :class="[
-          'p-3 sm:p-5 border-b border-border flex justify-between items-center shrink-0',
+          'overlay-heading overlay-dialog-header flex justify-between items-center shrink-0',
+          { 'modal-danger-header': tone === 'danger' },
           headerClass,
         ]"
       >
-        <div v-if="title || $slots.header">
+        <div v-if="title || $slots.header" :id="labelledBy ? undefined : titleId" class="min-w-0">
           <slot name="header">
-            <h3 class="text-base sm:text-lg font-semibold m-0 text-text-primary">{{ title }}</h3>
+            <h3 class="m-0 break-words text-base font-semibold tracking-tight text-text-primary sm:text-lg">
+              {{ title }}
+            </h3>
           </slot>
         </div>
         <button
           v-if="closable && !loading"
-          class="text-text-secondary hover:text-text-primary transition-colors text-2xl cursor-pointer"
-          :disabled="loading"
+          type="button"
+          class="overlay-icon-button ms-auto"
+          :aria-label="closeLabel || t('common.close')"
           @click="handleClose"
         >
-          &times;
+          <PhX :size="18" aria-hidden="true" />
         </button>
       </div>
 
       <!-- Body -->
       <div
-        :class="['flex-1 overflow-y-scroll', title || $slots.header ? '' : 'p-4 sm:p-6', bodyClass]"
+        :class="['min-h-0 flex-1 overflow-y-auto overscroll-contain', title || $slots.header ? '' : 'p-4 sm:p-6', bodyClass]"
       >
         <slot></slot>
       </div>
@@ -215,7 +237,7 @@ onUnmounted(() => {
       <div
         v-if="showFooter || $slots.footer"
         :class="[
-          'p-3 sm:p-5 border-t border-border bg-bg-secondary shrink-0 rounded-none sm:rounded-b-2xl',
+          'overlay-dialog-footer shrink-0',
           footerClass,
         ]"
       >
@@ -226,25 +248,17 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-/* Desktop max-height for rounded modals */
-@media (min-width: 640px) {
-  .rounded-2xl {
-    max-height: 90vh;
-  }
+.modal-danger-header {
+  --overlay-glow: color-mix(in srgb, var(--overlay-danger) 9%, transparent);
 }
 
-/* Ensure proper scrolling within modal body */
-.overflow-y-auto {
-  max-height: calc(90vh - 120px); /* Adjust based on header/footer */
-}
-
-.animate-fade-in {
-  animation: modalFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+.modal-entrance {
+  animation: modalFadeIn 150ms ease-out;
 }
 
 @keyframes modalFadeIn {
   from {
-    transform: translateY(-20px);
+    transform: translateY(5px);
     opacity: 0;
   }
   to {

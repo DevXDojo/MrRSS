@@ -4,7 +4,8 @@ import { useAppStore } from '@/stores/app';
 import type { SettingsData } from '@/types/settings';
 import { useSettingsAutoSave } from '@/composables/core/useSettingsAutoSave';
 import { useI18n } from 'vue-i18n';
-import { TipBox } from '@/components/settings';
+import { PhPuzzlePiece } from '@phosphor-icons/vue';
+import { SettingGroup } from '@/components/settings';
 import ObsidianSettings from './ObsidianSettings.vue';
 import NotionSettings from './NotionSettings.vue';
 import SiYuanSettings from './SiYuanSettings.vue';
@@ -56,9 +57,7 @@ onBeforeUnmount(() => window.removeEventListener('settings-updated', handleSaved
 </script>
 
 <template>
-  <div class="space-y-4 sm:space-y-6">
-    <TipBox type="info" :title="t('common.warning.isInDevelopment')" />
-
+  <SettingGroup class="plugin-settings" :icon="PhPuzzlePiece" :title="t('setting.tab.plugins')">
     <ObsidianSettings :settings="settings" @update:settings="handleUpdateSettings" />
 
     <NotionSettings :settings="settings" @update:settings="handleUpdateSettings" />
@@ -80,7 +79,13 @@ onBeforeUnmount(() => window.removeEventListener('settings-updated', handleSaved
     />
 
     <RSSHubSettings :settings="settings" @update:settings="handleUpdateSettings" />
-  </div>
+  </SettingGroup>
 </template>
 
-<style scoped></style>
+<style scoped>
+@reference "../../../../style.css";
+.plugin-settings :deep(.setting-group-children > * + :not(.nested-settings-container)) {
+  @apply border-t border-border;
+}
+
+</style>

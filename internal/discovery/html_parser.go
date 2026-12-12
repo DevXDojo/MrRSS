@@ -130,7 +130,7 @@ func (s *Service) extractExternalLinks(doc *goquery.Document, baseURL string) []
 		// Only include external links (different domain)
 		if u.Host != baseU.Host && u.Host != "" {
 			// Skip common non-blog domains
-			if s.isValidBlogDomain(u.Host) && !seen[absURL] {
+			if s.isValidBlogDomain(u.Hostname()) && !seen[absURL] {
 				seen[absURL] = true
 				links = append(links, absURL)
 			}
@@ -150,9 +150,9 @@ func (s *Service) isValidBlogDomain(host string) bool {
 		"google.com", "baidu.com", "bing.com", "yahoo.com",
 	}
 
-	hostLower := strings.ToLower(host)
+	hostLower := strings.TrimSuffix(strings.ToLower(host), ".")
 	for _, skip := range skipDomains {
-		if strings.Contains(hostLower, skip) {
+		if hostLower == skip || strings.HasSuffix(hostLower, "."+skip) {
 			return false
 		}
 	}
@@ -176,5 +176,9 @@ func (s *Service) resolveURL(base, href string) string {
 		return ""
 	}
 
-	return baseURL.ResolveReference(hrefURL).String()
+	resolved := baseURL.ResolveReference(hrefURL)
+	if (resolved.Scheme != "http" && resolved.Scheme != "https") || resolved.Hostname() == "" || resolved.User != nil {
+		return ""
+	}
+	return resolved.String()
 }

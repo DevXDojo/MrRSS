@@ -22,9 +22,6 @@ const currentIndex = ref(0);
 const totalMatches = ref(0);
 const searchInput = ref<HTMLInputElement | null>(null);
 
-// Track if search is focused to handle ESC key properly
-const isSearchFocused = ref(false);
-
 // Track current highlights
 let currentMarkElements: HTMLElement[] = [];
 
@@ -33,16 +30,6 @@ onMounted(() => {
   nextTick(() => {
     searchInput.value?.focus();
   });
-
-  // Add focus/blur listeners to track search focus state
-  if (searchInput.value) {
-    searchInput.value.addEventListener('focus', () => {
-      isSearchFocused.value = true;
-    });
-    searchInput.value.addEventListener('blur', () => {
-      isSearchFocused.value = false;
-    });
-  }
 });
 
 // Watch for content changes (article switches) and re-execute search if query exists
@@ -212,52 +199,48 @@ function close() {
   emit('close');
 }
 
-// Handle ESC key on input - only close if there's search content
-function handleEscOnInput() {
-  if (searchQuery.value.trim()) {
-    close();
-  }
+function findMatch(event: KeyboardEvent) {
+  if (event.isComposing) return;
+  event.preventDefault();
+  if (event.shiftKey) goToPrevious();
+  else goToNext();
 }
 
-// Keyboard shortcuts
-function handleKeydown(e: KeyboardEvent) {
-  // Track focus state
-  if (document.activeElement === searchInput.value) {
-    isSearchFocused.value = true;
-  } else {
-    isSearchFocused.value = false;
-  }
+function clearQuery() {
+  searchQuery.value = '';
+  searchInput.value?.focus();
+}
 
-  if (e.key === 'Enter') {
-    if (e.shiftKey) {
-      goToPrevious();
-    } else {
-      goToNext();
-    }
-    e.preventDefault();
-  } else if (e.key === 'Escape') {
-    // Only close search if the input is focused or if there's search content
-    // This prevents conflict with the article close ESC key
-    if (isSearchFocused.value || searchQuery.value.trim()) {
-      close();
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  }
+function handleEscape(event: KeyboardEvent) {
+  if (
+    event.key !== 'Escape' ||
+    event.repeat ||
+    event.defaultPrevented ||
+    event.isComposing ||
+    document.querySelector('[data-modal-open="true"], [data-image-viewer="true"]')
+  )
+    return;
+  event.preventDefault();
+  event.stopPropagation();
+  close();
 }
 
 onMounted(() => {
-  window.addEventListener('keydown', handleKeydown);
+  document.addEventListener('keydown', handleEscape);
 });
 
 onBeforeUnmount(() => {
   clearHighlights();
-  window.removeEventListener('keydown', handleKeydown);
+  document.removeEventListener('keydown', handleEscape);
 });
 </script>
 
 <template>
-  <div class="find-in-page-bar">
+  <div
+    class="find-in-page-bar"
+    role="search"
+    :aria-label="t('common.findInPage.findInPagePlaceholder')"
+  >
     <div class="find-input-wrapper">
       <PhMagnifyingGlass :size="16" class="search-icon" />
       <input
@@ -266,21 +249,22 @@ onBeforeUnmount(() => {
         type="text"
         class="find-input"
         :placeholder="t('common.findInPage.findInPagePlaceholder')"
-        @keydown.enter.exact.prevent="goToNext"
-        @keydown.enter.shift.prevent="goToPrevious"
-        @keydown.esc.prevent="handleEscOnInput"
+        :aria-label="t('common.findInPage.findInPagePlaceholder')"
+        @keydown.enter="findMatch"
       />
-      <PhX
+      <button
         v-if="searchQuery"
-        :size="16"
-        class="clear-icon"
-        :title="t('common.clear')"
-        @click="searchQuery = ''"
-      />
+        type="button"
+        class="clear-icon overlay-icon-button"
+        :aria-label="t('common.clear')"
+        @click="clearQuery"
+      >
+        <PhX :size="14" aria-hidden="true" />
+      </button>
     </div>
 
     <div v-if="searchQuery" class="find-navigation">
-      <span class="find-count"> {{ currentIndex }} / {{ totalMatches }} </span>
+      <span class="find-count" role="status"> {{ currentIndex }} / {{ totalMatches }} </span>
       <button
         class="nav-button"
         :disabled="totalMatches === 0"
@@ -297,13 +281,15 @@ onBeforeUnmount(() => {
       >
         <PhCaretDown :size="16" />
       </button>
-      <button class="nav-button" :title="t('common.close')" @click="close">
-        <PhX :size="16" />
-      </button>
     </div>
 
-    <!-- Close button when no search content -->
-    <button v-if="!searchQuery" class="nav-button" :title="t('common.close')" @click="close">
+    <button
+      type="button"
+      class="nav-button"
+      :title="t('common.close')"
+      :aria-label="t('common.close')"
+      @click="close"
+    >
       <PhX :size="16" />
     </button>
   </div>
@@ -312,25 +298,14 @@ onBeforeUnmount(() => {
 <style scoped>
 @reference "../../style.css";
 .find-in-page-bar {
-  @apply fixed top-[4.5rem] right-4 z-50 flex items-center gap-2 bg-bg-secondary border border-border rounded-lg shadow-lg p-2;
-  width: auto;
-  max-width: min(90vw, 500px);
-  animation: slideDown 0.2s ease-out;
-}
-
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  @apply flex shrink-0 items-center gap-1.5 px-2 py-1.5 sm:px-3;
+  border-bottom: 1px solid var(--overlay-line);
+  background-color: var(--overlay-paper);
 }
 
 .find-input-wrapper {
-  @apply relative flex items-center;
+  @apply relative flex min-w-0 flex-1 items-center;
+  max-width: 24rem;
 }
 
 .search-icon {
@@ -338,13 +313,12 @@ onBeforeUnmount(() => {
 }
 
 .find-input {
-  @apply bg-bg-tertiary text-text-primary rounded-md pl-8 pr-6 py-1.5 text-sm min-w-[200px] max-w-[300px] outline-none border border-transparent focus:border-border transition-colors;
+  @apply w-full min-w-0 rounded-md border border-transparent py-1.5 pl-8 pr-8 text-sm text-text-primary;
+  background-color: var(--overlay-inset);
 }
 
 .clear-icon {
-  @apply absolute right-2 text-text-secondary cursor-pointer hover:text-text-primary;
-  background: var(--bg-tertiary);
-  padding-left: 4px;
+  @apply absolute right-0.5;
 }
 
 .find-navigation {
@@ -352,21 +326,10 @@ onBeforeUnmount(() => {
 }
 
 .find-count {
-  @apply text-xs text-text-secondary px-2 min-w-[3.5rem] text-center;
+  @apply px-1 text-center text-xs whitespace-nowrap text-text-secondary;
 }
 
 .nav-button {
   @apply flex items-center justify-center w-7 h-7 rounded hover:bg-bg-tertiary text-text-primary disabled:opacity-30 disabled:cursor-not-allowed transition-colors;
-}
-
-@media (max-width: 640px) {
-  .find-in-page-bar {
-    @apply right-2 left-2;
-    max-width: none;
-  }
-
-  .find-input {
-    @apply min-w-[150px] max-w-[200px];
-  }
 }
 </style>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watchEffect } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue';
 import { Call, Events } from '@wailsio/runtime';
 import { useI18n } from 'vue-i18n';
 import {
@@ -17,8 +17,9 @@ import {
 } from '@phosphor-icons/vue';
 import { useSettings } from '@/composables/core/useSettings';
 import { openInBrowser } from '@/utils/browser';
+import { formatArticleExcerpt } from '@/utils/articleExcerpt';
 import type { Article } from '@/types/models';
-import { tickerStyle } from './tickerPreferences';
+import { useTickerStyle, tickerUsesShellPlacement } from './tickerPreferences';
 import { useTickerPreferences } from './useTickerPreferences';
 import { useTickerArticles } from './useTickerArticles';
 import { useTickerMarquee } from './useTickerMarquee';
@@ -29,23 +30,25 @@ const preferences = useTickerPreferences(settings);
 const nativeVisible = ref(true);
 const pageVisible = ref(!document.hidden);
 const visible = computed(() => nativeVisible.value && pageVisible.value);
-const { articles, loading, failed, refresh } = useTickerArticles(settings, visible);
+const { articles, loading, failed, newOnResume, refresh } = useTickerArticles(settings, visible);
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const paused = ref(reducedMotion.matches);
 const hovering = ref(false);
 const focused = ref(false);
+const fastForward = ref(false);
 const stopped = computed(
   () =>
     paused.value ||
     !visible.value ||
     focused.value ||
-    (hovering.value && settings.value.ticker_pause_on_hover)
+    (hovering.value && settings.value.ticker_pause_on_hover && !fastForward.value)
 );
 const viewport = ref<HTMLElement | null>(null);
 const group = ref<HTMLElement | null>(null);
 const track = ref<HTMLElement | null>(null);
 const { copies, step } = useTickerMarquee(viewport, group, track, {
   speed: () => settings.value.ticker_speed,
+  speedMultiplier: () => (fastForward.value ? 3 : 1),
   paused: () => stopped.value,
   content: () => [
     articles.value,
@@ -53,9 +56,10 @@ const { copies, step } = useTickerMarquee(viewport, group, track, {
     settings.value.ticker_show_source,
     settings.value.ticker_show_time,
     settings.value.translation_enabled,
+    settings.value.translation_skip_title,
   ],
 });
-const style = computed(() => tickerStyle(settings.value));
+const style = useTickerStyle(() => settings.value);
 const previousBackground = document.body.style.backgroundColor;
 watchEffect(() => {
   document.body.style.backgroundColor = String(style.value['--ticker-end']);
@@ -76,11 +80,14 @@ const tickerToast: Window['showToast'] = (text, type) => {
   );
 };
 window.showToast = tickerToast;
+watch(newOnResume, (count) => {
+  if (count) tickerToast(t('setting.ticker.newOnResume', count), 'success');
+});
 const disposers: Array<() => void> = [];
 
 async function nativeAction(action: string, ...args: Array<number | boolean>) {
   try {
-    await Call.ByName(`main.DesktopCapabilities.${action}`, ...args);
+    await Call.ByName(`MrRSS/internal/desktopapi.DesktopCapabilities.${action}`, ...args);
   } catch {
     tickerToast(t('setting.ticker.openFailed'), 'error');
   }
@@ -89,6 +96,10 @@ function openPreferences() {
   void nativeAction('ShowTickerSettings');
 }
 async function disableTicker() {
+  if (!settings.value.ticker_enabled) {
+    await nativeAction('HideTicker');
+    return;
+  }
   settings.value.ticker_enabled = false;
   if (!(await preferences.saveNow())) tickerToast(t('setting.ticker.saveFailed'), 'error');
 }
@@ -97,7 +108,9 @@ function navigate(direction: number) {
   step(direction);
 }
 function headline(article: Article) {
-  return settings.value.translation_enabled && article.translated_title
+  const useTranslation =
+    settings.value.translation_enabled && !settings.value.translation_skip_title;
+  return useTranslation && article.translated_title
     ? article.translated_title
     : article.title;
 }
@@ -109,10 +122,12 @@ function articleTime(article: Article) {
 }
 function articleTooltip(article: Article) {
   const date = new Date(article.published_at);
+  const summary = formatArticleExcerpt(article.original_summary || article.summary || '', article.title, 180);
   return [
     article.title,
     article.feed_title,
     Number.isNaN(date.getTime()) ? '' : date.toLocaleString(locale.value),
+    summary ? `\n${summary}\n` : '',
     t(
       settings.value.ticker_open_in_browser
         ? 'setting.ticker.browserHint'
@@ -135,6 +150,11 @@ function onFocusIn(event: FocusEvent) {
 function onBlur() {
   focused.value = false;
   hovering.value = false;
+  fastForward.value = false;
+}
+function startFastForward(event: PointerEvent) {
+  fastForward.value = true;
+  viewport.value?.setPointerCapture?.(event.pointerId);
 }
 function motionChanged(event: MediaQueryListEvent) {
   if (event.matches) paused.value = true;
@@ -204,11 +224,20 @@ onUnmounted(() => {
       <PhRss :size="15" weight="bold" /><span class="ticker-brand">MrRSS</span>
       <span
         class="ticker-status-dot"
-        :class="{ paused: paused || (hovering && settings.ticker_pause_on_hover) }"
+        :class="{ paused: stopped }"
         :title="t(paused ? 'setting.ticker.paused' : 'setting.ticker.live')"
       ></span>
     </div>
-    <div ref="viewport" class="ticker-viewport" :aria-label="t('setting.ticker.title')">
+    <div
+      ref="viewport"
+      class="ticker-viewport"
+      :aria-label="t('setting.ticker.title')"
+      @pointerdown.right.prevent="startFastForward"
+      @pointerup.right="fastForward = false"
+      @pointercancel="fastForward = false"
+      @lostpointercapture="fastForward = false"
+      @contextmenu.prevent
+    >
       <div v-if="articles.length" ref="track" class="ticker-track">
         <div
           v-for="copy in copies"
@@ -326,6 +355,7 @@ onUnmounted(() => {
         <PhArrowClockwise :size="15" :class="{ 'animate-spin': loading }" />
       </button>
       <button
+        v-if="!tickerUsesShellPlacement(settings.ticker_position)"
         class="ticker-pin"
         :class="{ active: settings.ticker_always_on_top }"
         :title="t('setting.ticker.alwaysOnTop')"

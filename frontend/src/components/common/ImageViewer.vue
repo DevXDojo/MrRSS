@@ -7,6 +7,8 @@ import {
   PhMagnifyingGlassPlus,
   PhDownloadSimple,
   PhCopy,
+  PhCaretLeft,
+  PhCaretRight,
 } from '@phosphor-icons/vue';
 
 const { t } = useI18n();
@@ -295,25 +297,54 @@ const imageStyle = computed<CSSProperties>(() => ({
 </script>
 
 <template>
-  <div class="fixed inset-0 z-50 flex flex-col bg-black/90" data-image-viewer="true">
-    <!-- Close button -->
-    <button class="close-btn" @click="close">
-      <PhX :size="20" />
-    </button>
+  <div class="overlay-viewer fixed inset-0 z-50 flex flex-col" data-image-viewer="true" role="dialog" aria-modal="true" :aria-label="t('common.imageViewer.title')">
+    <header class="viewer-header">
+      <span v-if="hasMultipleImages" class="image-counter">
+        {{ currentImageNumber }} / {{ totalImages }}
+      </span>
+      <button type="button" class="overlay-viewer-chrome close-btn" :aria-label="t('common.close')" @click="close">
+        <PhX :size="20" aria-hidden="true" />
+      </button>
+    </header>
 
-    <!-- Image counter (when multiple images) -->
-    <div v-if="hasMultipleImages" class="image-counter">
-      {{ currentImageNumber }} / {{ totalImages }}
+    <div class="flex-1 flex items-center justify-center min-h-0 relative" @click="close">
+      <div
+        class="relative w-full h-full flex items-center justify-center overflow-hidden image-container"
+        :class="{ 'cursor-grab': !isDragging, 'cursor-grabbing': isDragging }"
+        @click.stop
+        @wheel="handleWheel"
+        @mousedown="startDrag"
+        @mousemove="onDrag"
+        @mouseup="stopDrag"
+        @mouseleave="stopDrag"
+      >
+        <img
+          ref="imageRef"
+          :src="currentSrc"
+          :alt="alt"
+          :style="imageStyle"
+          class="max-w-full max-h-full object-contain select-none"
+          :class="[isDragging ? '' : 'motion-safe:transition-transform duration-150']"
+          @dragstart.prevent
+        />
+      </div>
+      <template v-if="hasMultipleImages">
+        <button
+          type="button"
+          class="nav-btn nav-btn-prev"
+          :aria-label="t('common.imageViewer.previousImage')"
+          @click.stop="previousImage"
+        ><PhCaretLeft :size="22" aria-hidden="true" /></button>
+        <button
+          type="button"
+          class="nav-btn nav-btn-next"
+          :aria-label="t('common.imageViewer.nextImage')"
+          @click.stop="nextImage"
+        ><PhCaretRight :size="22" aria-hidden="true" /></button>
+      </template>
     </div>
 
-    <!-- Navigation buttons (when multiple images) -->
-    <template v-if="hasMultipleImages">
-      <button class="nav-btn nav-btn-prev" @click.stop="previousImage">‹</button>
-      <button class="nav-btn nav-btn-next" @click.stop="nextImage">›</button>
-    </template>
-
-    <!-- Controls -->
-    <div class="controls-container" @click.stop>
+    <div class="overlay-viewer-chrome controls-container" @click.stop>
       <button
         class="control-btn"
         :disabled="scale <= MIN_SCALE"
@@ -337,6 +368,7 @@ const imageStyle = computed<CSSProperties>(() => ({
       >
         <PhMagnifyingGlassPlus :size="20" />
       </button>
+      <span class="controls-divider" aria-hidden="true"></span>
       <button class="control-btn" :title="t('common.contextMenu.copyImage')" @click="copyImage">
         <PhCopy :size="20" />
       </button>
@@ -348,61 +380,32 @@ const imageStyle = computed<CSSProperties>(() => ({
         <PhDownloadSimple :size="20" />
       </button>
     </div>
-
-    <!-- Image Container -->
-    <div class="flex-1 flex items-center justify-center min-h-0 relative" @click="close">
-      <div
-        class="relative w-full h-full flex items-center justify-center overflow-hidden image-container"
-        :class="{ 'cursor-grab': !isDragging, 'cursor-grabbing': isDragging }"
-        @click.stop
-        @wheel="handleWheel"
-        @mousedown="startDrag"
-        @mousemove="onDrag"
-        @mouseup="stopDrag"
-        @mouseleave="stopDrag"
-      >
-        <img
-          ref="imageRef"
-          :src="currentSrc"
-          :alt="alt"
-          :style="imageStyle"
-          class="max-w-full max-h-full object-contain select-none"
-          :class="[isDragging ? '' : 'transition-transform duration-150']"
-          @dragstart.prevent
-        />
-      </div>
-    </div>
   </div>
 </template>
 
 <style scoped>
 @reference "../../style.css";
-/* Close button */
+.viewer-header {
+  @apply flex shrink-0 items-center px-3 py-2 sm:px-4;
+  min-height: 3.25rem;
+}
+
 .close-btn {
-  @apply absolute top-4 right-4 w-8 h-8 bg-black/50 hover:bg-black/70;
-  @apply rounded-full text-white flex items-center justify-center;
+  @apply ms-auto size-9 hover:bg-white/20;
+  @apply flex items-center justify-center;
   @apply cursor-pointer transition-colors duration-200 z-10 shrink-0;
 }
 
-/* Image counter */
 .image-counter {
-  @apply absolute top-4 left-4 px-2 py-1 rounded;
-  @apply text-white text-sm font-medium min-w-[60px] text-center;
-  @apply z-10;
-  text-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.8),
-    0 1px 2px rgba(0, 0, 0, 0.6);
+  @apply px-2 text-sm font-medium tabular-nums text-white;
 }
 
 /* Navigation buttons */
 .nav-btn {
   @apply absolute top-1/2 -translate-y-1/2 w-12 h-12 rounded;
-  @apply text-white text-4xl;
-  @apply cursor-pointer flex items-center justify-center transition-all duration-200;
+  @apply text-white bg-black/55;
+  @apply cursor-pointer flex items-center justify-center transition-colors;
   @apply z-10;
-  text-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.8),
-    0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
 .nav-btn-prev {
@@ -414,24 +417,16 @@ const imageStyle = computed<CSSProperties>(() => ({
 }
 
 .nav-btn:hover {
-  @apply scale-110 bg-white/10;
-}
-
-.nav-btn:active {
-  @apply scale-95;
-}
-
-/* Text shadow for better visibility on images */
-.text-shadow {
-  text-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.8),
-    0 1px 2px rgba(0, 0, 0, 0.6);
+  @apply bg-black/80;
 }
 
 /* Controls container */
 .controls-container {
-  @apply absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 px-3 py-2 rounded-lg;
-  @apply bg-black/50 backdrop-blur-sm z-10;
+  @apply mx-auto my-2 flex max-w-[calc(100%-1rem)] shrink-0 items-center justify-center gap-1 px-2 py-1 sm:my-3;
+}
+
+.controls-divider {
+  @apply h-5 w-px bg-white/25;
 }
 
 .control-btn {

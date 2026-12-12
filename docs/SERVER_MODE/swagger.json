@@ -5,14 +5,14 @@
         "title": "MrRSS API",
         "contact": {
             "name": "API Support",
-            "url": "https://github.com/DevXDojojo/MrRSS",
+            "url": "https://github.com/DevXDojo/MrRSS",
             "email": "mail@ch3nyang.top"
         },
         "license": {
             "name": "GPL-3.0",
             "url": "https://www.gnu.org/licenses/gpl-3.0.en.html"
         },
-        "version": "1.3.42"
+        "version": "1.4.3"
     },
     "host": "localhost:1234",
     "basePath": "/api",
@@ -132,7 +132,7 @@
         },
         "/ai-usage": {
             "get": {
-                "description": "Get current AI usage (tokens used, limit, and whether limit is reached)",
+                "description": "Get tracked AI tokens, the configured limit, and whether it has been reached. Uses provider counts when available.",
                 "consumes": [
                     "application/json"
                 ],
@@ -719,7 +719,7 @@
         },
         "/ai/profiles/test-config": {
             "post": {
-                "description": "Test an AI configuration without creating/saving a profile",
+                "description": "Test draft settings without saving them. To reuse an existing API key, supply profile_id and omit api_key. The endpoint must be on the saved origin.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1035,7 +1035,7 @@
         },
         "/ai/reading-report": {
             "post": {
-                "description": "Generate a transient report from 1-20 selected local articles, with optional AI profile and focus (500 characters maximum). Honors AI usage limits, proxy settings and request cancellation. Does not mark articles read or save reports.",
+                "description": "Generate a transient report with verified passage quotations from 1-20 selected articles. An AI profile and focus of up to 500 characters are optional.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1090,7 +1090,7 @@
         },
         "/ai/reading-report/preview": {
             "post": {
-                "description": "Inspect local content coverage for 1-20 distinct article IDs; no external requests or reading-state changes.",
+                "description": "Preview local evidence for 1-20 distinct article IDs and an optional focus. This operation uses local data only.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1124,58 +1124,6 @@
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
-                        }
-                    }
-                }
-            }
-        },
-        "/ai/search": {
-            "post": {
-                "description": "Use AI to expand keywords and search articles with relevance ranking",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "ai"
-                ],
-                "summary": "AI-powered article search",
-                "parameters": [
-                    {
-                        "description": "Search query",
-                        "name": "request",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/handlers.AISearchRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Search results",
-                        "schema": {
-                            "$ref": "#/definitions/handlers.AISearchResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad request",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "Internal server error",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
                         }
                     }
                 }
@@ -1267,6 +1215,18 @@
                         "format": "int64",
                         "description": "Filter by feed ID",
                         "name": "feed_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Comma-separated feed IDs (overrides feed_id)",
+                        "name": "feed_ids",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Include the description supplied by the feed",
+                        "name": "include_original_summary",
                         "in": "query"
                     },
                     {
@@ -2461,6 +2421,106 @@
                 }
             }
         },
+        "/articles/search": {
+            "get": {
+                "description": "Return locally ranked matches first, then additional literal matches in newest-first order. Each article ID appears once.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "articles"
+                ],
+                "summary": "Search local articles",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Search query",
+                        "name": "q",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/database.LocalSearchResult"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.APIResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/articles/status-batch": {
+            "post": {
+                "description": "Set the requested state for up to 5000 article IDs. Favorite changes are queued for enabled reader services.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "articles"
+                ],
+                "summary": "Update selected article favorites or read-later state",
+                "parameters": [
+                    {
+                        "description": "Article IDs, status (favorite or read_later), and target boolean value",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/article.BatchStatusRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "405": {
+                        "description": "Method Not Allowed",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/articles/summarize": {
             "post": {
                 "description": "Generate a summary for an article's content (uses local algorithm or AI based on settings)",
@@ -3333,17 +3393,14 @@
         },
         "/feeds/content-options": {
             "get": {
-                "description": "Get or save content and removal CSS selectors for one feed.",
-                "consumes": [
-                    "application/json"
-                ],
+                "description": "Read content and removal CSS selectors and the has_cookie flag. The saved Cookie is never returned.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "feeds"
                 ],
-                "summary": "Feed content extraction settings",
+                "summary": "Get feed content extraction settings",
                 "parameters": [
                     {
                         "type": "integer",
@@ -3382,7 +3439,7 @@
                 }
             },
             "post": {
-                "description": "Get or save content and removal CSS selectors for one feed.",
+                "description": "Save content and removal CSS selectors and an encrypted, exact-origin Cookie. Omit cookie to keep it or send an empty string to remove it. Responses return has_cookie and never include the saved credential.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3392,7 +3449,7 @@
                 "tags": [
                     "feeds"
                 ],
-                "summary": "Feed content extraction settings",
+                "summary": "Save feed content extraction settings",
                 "parameters": [
                     {
                         "type": "integer",
@@ -3401,6 +3458,15 @@
                         "name": "id",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "description": "Extraction settings",
+                        "name": "options",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/database.FeedContentOptions"
+                        }
                     }
                 ],
                 "responses": {
@@ -4022,7 +4088,7 @@
         },
         "/freshrss/status": {
             "get": {
-                "description": "Get the current synchronization status with FreshRSS",
+                "description": "Get the synchronization status of the reader service selected by the URL.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4030,12 +4096,13 @@
                     "application/json"
                 ],
                 "tags": [
-                    "freshrss"
+                    "freshrss",
+                    "miniflux"
                 ],
-                "summary": "Get FreshRSS sync status",
+                "summary": "Get reader sync status",
                 "responses": {
                     "200": {
-                        "description": "Sync status (pending_changes, failed_items, last_sync_time)",
+                        "description": "Sync status (pending_changes, failed_items, last_sync_time, last_error, is_syncing)",
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
@@ -4046,7 +4113,7 @@
         },
         "/freshrss/sync": {
             "post": {
-                "description": "Perform bidirectional synchronization with FreshRSS server (pull and push changes)",
+                "description": "Pull and push changes with the reader service selected by the URL.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4054,9 +4121,10 @@
                     "application/json"
                 ],
                 "tags": [
-                    "freshrss"
+                    "freshrss",
+                    "miniflux"
                 ],
-                "summary": "Sync with FreshRSS",
+                "summary": "Sync subscriptions and article state",
                 "responses": {
                     "200": {
                         "description": "Sync started status (status, message)",
@@ -4066,7 +4134,7 @@
                         }
                     },
                     "400": {
-                        "description": "Bad request (FreshRSS disabled or incomplete settings)",
+                        "description": "Reader disabled or incomplete settings",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -4074,8 +4142,8 @@
                             }
                         }
                     },
-                    "500": {
-                        "description": "Internal server error",
+                    "409": {
+                        "description": "Sync already running",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -4088,7 +4156,7 @@
         },
         "/freshrss/sync-feed": {
             "post": {
-                "description": "Synchronize articles for a specific FreshRSS feed/stream",
+                "description": "Synchronize a feed with the reader service selected by the URL.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4096,13 +4164,14 @@
                     "application/json"
                 ],
                 "tags": [
-                    "freshrss"
+                    "freshrss",
+                    "miniflux"
                 ],
-                "summary": "Sync single FreshRSS feed",
+                "summary": "Sync a single feed",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "FreshRSS stream ID",
+                        "description": "Reader stream ID",
                         "name": "stream_id",
                         "in": "query",
                         "required": true
@@ -4117,7 +4186,7 @@
                         }
                     },
                     "400": {
-                        "description": "Bad request (FreshRSS disabled or stream_id missing)",
+                        "description": "Reader disabled, incomplete settings or missing stream ID",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -4125,8 +4194,8 @@
                             }
                         }
                     },
-                    "500": {
-                        "description": "Internal server error",
+                    "409": {
+                        "description": "Sync already running",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -4342,6 +4411,126 @@
                     },
                     "500": {
                         "description": "Internal server error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/miniflux/status": {
+            "get": {
+                "description": "Get the synchronization status of the reader service selected by the URL.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "freshrss",
+                    "miniflux"
+                ],
+                "summary": "Get reader sync status",
+                "responses": {
+                    "200": {
+                        "description": "Sync status (pending_changes, failed_items, last_sync_time, last_error, is_syncing)",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/miniflux/sync": {
+            "post": {
+                "description": "Pull and push changes with the reader service selected by the URL.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "freshrss",
+                    "miniflux"
+                ],
+                "summary": "Sync subscriptions and article state",
+                "responses": {
+                    "200": {
+                        "description": "Sync started status (status, message)",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "400": {
+                        "description": "Reader disabled or incomplete settings",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Sync already running",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/miniflux/sync-feed": {
+            "post": {
+                "description": "Synchronize a feed with the reader service selected by the URL.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "freshrss",
+                    "miniflux"
+                ],
+                "summary": "Sync a single feed",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Reader stream ID",
+                        "name": "stream_id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Sync started status (status, message)",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "400": {
+                        "description": "Reader disabled, incomplete settings or missing stream ID",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Sync already running",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -5995,6 +6184,30 @@
                 }
             }
         },
+        "article.BatchStatusRequest": {
+            "type": "object",
+            "required": [
+                "ids",
+                "status",
+                "value"
+            ],
+            "properties": {
+                "ids": {
+                    "type": "array",
+                    "maxItems": 5000,
+                    "minItems": 1,
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "status": {
+                    "$ref": "#/definitions/database.ArticleBatchStatus"
+                },
+                "value": {
+                    "type": "boolean"
+                }
+            }
+        },
         "article.ExportToNotionRequest": {
             "type": "object",
             "properties": {
@@ -6287,6 +6500,17 @@
                 }
             }
         },
+        "database.ArticleBatchStatus": {
+            "type": "string",
+            "enum": [
+                "favorite",
+                "read_later"
+            ],
+            "x-enum-varnames": [
+                "ArticleBatchFavorite",
+                "ArticleBatchReadLater"
+            ]
+        },
         "database.ChatSession": {
             "type": "object",
             "properties": {
@@ -6330,13 +6554,91 @@
                 }
             }
         },
+        "database.LocalSearchResult": {
+            "type": "object",
+            "properties": {
+                "audio_url": {
+                    "type": "string"
+                },
+                "author": {
+                    "description": "Article author",
+                    "type": "string"
+                },
+                "excerpt": {
+                    "type": "string"
+                },
+                "feed_id": {
+                    "type": "integer"
+                },
+                "feed_title": {
+                    "description": "Joined field",
+                    "type": "string"
+                },
+                "freshrss_item_id": {
+                    "description": "FreshRSS/Google Reader item ID for API operations",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "image_url": {
+                    "type": "string"
+                },
+                "is_favorite": {
+                    "type": "boolean"
+                },
+                "is_hidden": {
+                    "type": "boolean"
+                },
+                "is_read": {
+                    "type": "boolean"
+                },
+                "is_read_later": {
+                    "type": "boolean"
+                },
+                "original_summary": {
+                    "description": "Summary/description provided by the RSS item",
+                    "type": "string"
+                },
+                "published_at": {
+                    "type": "string"
+                },
+                "summary": {
+                    "description": "Cached AI-generated summary",
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "translated_title": {
+                    "type": "string"
+                },
+                "unique_id": {
+                    "description": "Feed-scoped provider item ID, GUID, or normalized URL identity",
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "video_url": {
+                    "description": "YouTube video URL for embedded player",
+                    "type": "string"
+                }
+            }
+        },
         "discovery.DiscoveredBlog": {
             "type": "object",
             "properties": {
+                "from_article": {
+                    "type": "boolean"
+                },
                 "homepage": {
                     "type": "string"
                 },
                 "icon_url": {
+                    "type": "string"
+                },
+                "matched_feed": {
                     "type": "string"
                 },
                 "name": {
@@ -6398,44 +6700,6 @@
                 }
             }
         },
-        "handlers.AISearchRequest": {
-            "type": "object",
-            "properties": {
-                "query": {
-                    "type": "string"
-                }
-            }
-        },
-        "handlers.AISearchResponse": {
-            "type": "object",
-            "properties": {
-                "articles": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "additionalProperties": {}
-                    }
-                },
-                "error": {
-                    "type": "string"
-                },
-                "error_code": {
-                    "type": "string"
-                },
-                "expanded_terms": {
-                    "$ref": "#/definitions/handlers.SearchTerms"
-                },
-                "search_terms": {
-                    "type": "string"
-                },
-                "success": {
-                    "type": "boolean"
-                },
-                "total_count": {
-                    "type": "integer"
-                }
-            }
-        },
         "handlers.ProfileRequest": {
             "type": "object",
             "properties": {
@@ -6473,6 +6737,9 @@
                 },
                 "model": {
                     "type": "string"
+                },
+                "profile_id": {
+                    "type": "integer"
                 }
             }
         },
@@ -6546,32 +6813,6 @@
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/readingreport.Source"
-                    }
-                }
-            }
-        },
-        "handlers.SearchTerms": {
-            "type": "object",
-            "properties": {
-                "optional": {
-                    "description": "Boost relevance if matched",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "patterns": {
-                    "description": "LIKE patterns like \"详解%llm\"",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "required": {
-                    "description": "Must match at least one",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
                     }
                 }
             }
@@ -6694,7 +6935,7 @@
                     "type": "string"
                 },
                 "unique_id": {
-                    "description": "Feed-scoped provider item ID or normalized URL identity",
+                    "description": "Feed-scoped provider item ID, GUID, or normalized URL identity",
                     "type": "string"
                 },
                 "url": {
@@ -6963,6 +7204,23 @@
                 "SpeedFast"
             ]
         },
+        "readingreport.Citation": {
+            "type": "object",
+            "properties": {
+                "heading": {
+                    "type": "string"
+                },
+                "passage_id": {
+                    "type": "integer"
+                },
+                "quote": {
+                    "type": "string"
+                },
+                "source_id": {
+                    "type": "integer"
+                }
+            }
+        },
         "readingreport.ReadingItem": {
             "type": "object",
             "properties": {
@@ -7036,6 +7294,12 @@
         "readingreport.Topic": {
             "type": "object",
             "properties": {
+                "citations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/readingreport.Citation"
+                    }
+                },
                 "source_ids": {
                     "type": "array",
                     "items": {
@@ -7046,6 +7310,29 @@
                     "type": "string"
                 },
                 "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "response.APIResponse": {
+            "type": "object",
+            "properties": {
+                "data": {},
+                "error": {
+                    "$ref": "#/definitions/response.ErrorInfo"
+                },
+                "success": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "response.ErrorInfo": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "message": {
                     "type": "string"
                 }
             }

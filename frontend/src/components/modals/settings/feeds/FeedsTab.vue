@@ -95,7 +95,7 @@ function handleManageTags() {
 </script>
 
 <template>
-  <div class="space-y-4 sm:space-y-6">
+  <div class="space-y-3">
     <DataManagementSettings
       @import-opml="handleImportOPML"
       @export-opml="handleExportOPML"

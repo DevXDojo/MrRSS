@@ -34,7 +34,7 @@ type ReadingReportResponse struct {
 
 // HandlePreviewReadingReport previews local evidence without contacting AI.
 // @Summary Preview reading report sources
-// @Description Inspect local content coverage for 1-20 distinct article IDs; no external requests or reading-state changes.
+// @Description Preview local evidence for 1-20 distinct article IDs and an optional focus. This operation uses local data only.
 // @Tags ai
 // @Accept json
 // @Produce json
@@ -48,7 +48,7 @@ func HandlePreviewReadingReport(h *core.Handler, w http.ResponseWriter, r *http.
 
 // HandleGenerateReadingReport generates a report with validated source IDs.
 // @Summary Generate AI reading report
-// @Description Generate a transient report from 1-20 selected local articles, with optional AI profile and focus (500 characters maximum). Honors AI usage limits, proxy settings and request cancellation. Does not mark articles read or save reports.
+// @Description Generate a transient report with verified passage quotations from 1-20 selected articles. An AI profile and focus of up to 500 characters are optional.
 // @Tags ai
 // @Accept json
 // @Produce json
@@ -76,7 +76,8 @@ func HandleReadingReport(h *core.Handler, w http.ResponseWriter, r *http.Request
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 120*time.Second)
 	defer cancel()
-	sources, err := readingreport.LoadSources(ctx, h.DB, req.ArticleIDs)
+	focus := strings.TrimSpace(req.Focus)
+	sources, err := readingreport.LoadSourcesWithFocus(ctx, h.DB, req.ArticleIDs, focus)
 	if err != nil {
 		if errors.Is(err, readingreport.ErrSelection) {
 			response.Error(w, err, http.StatusBadRequest)
@@ -90,7 +91,7 @@ func HandleReadingReport(h *core.Handler, w http.ResponseWriter, r *http.Request
 		return
 	}
 	language, _ := h.DB.GetSetting("language")
-	request, err := readingreport.BuildRequest(sources, language, strings.TrimSpace(req.Focus))
+	request, err := readingreport.BuildRequest(sources, language, focus)
 	if err != nil {
 		reportError(w, "report_no_content")
 		return
@@ -114,8 +115,12 @@ func HandleReadingReport(h *core.Handler, w http.ResponseWriter, r *http.Request
 		reportError(w, ai.ClassifyUserFacingError(err).Code)
 		return
 	}
+	if h.AITracker.IsLimitReached() {
+		reportError(w, ai.ErrorCodeUsageLimitReached)
+		return
+	}
 	request.Model = cfg.Model
-	result, err := ai.NewClientWithHTTPClient(*cfg, httpClient).RequestWithConfigContext(ctx, request)
+	result, err := ai.NewClientWithHTTPClient(*cfg, httpClient).RequestWithConfigContext(ai.WithUsageTracking(ctx, h.AITracker), request)
 	if err != nil {
 		reportError(w, ai.ClassifyUserFacingError(err).Code)
 		return
@@ -123,8 +128,6 @@ func HandleReadingReport(h *core.Handler, w http.ResponseWriter, r *http.Request
 	if ctx.Err() != nil {
 		return
 	}
-	// Account for the provider work even when its generated structure is invalid.
-	h.AITracker.TrackSummary(request.UserPrompt, result.Content)
 	report, err := readingreport.ParseReport(result.Content, sources)
 	if err != nil {
 		reportError(w, ai.ErrorCodeInvalidResponse)

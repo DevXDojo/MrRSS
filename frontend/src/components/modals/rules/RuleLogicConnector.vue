@@ -20,38 +20,59 @@ const logicOptions: Array<{ value: 'and' | 'or'; labelKey: string }> = [
 </script>
 
 <template>
-  <div class="flex items-center justify-center my-3">
-    <div class="flex-1 h-px bg-border"></div>
-    <div class="logic-connector mx-3">
+  <div class="logic-branch">
+    <div class="logic-connector">
       <button
         v-for="opt in logicOptions"
         :key="opt.value"
         :class="['logic-btn', logic === opt.value ? 'active' : '']"
+        type="button"
+        :aria-pressed="logic === opt.value"
         @click="emit('update', opt.value)"
       >
         {{ t(opt.labelKey) }}
       </button>
     </div>
-    <div class="flex-1 h-px bg-border"></div>
   </div>
 </template>
 
 <style scoped>
 @reference "../../../style.css";
+.logic-branch {
+  @apply flex items-center gap-2;
+  padding-block: 0.125rem;
+  border-inline-start: 2px solid var(--overlay-line);
+}
+
+.logic-branch::before {
+  content: '';
+  width: 0.625rem;
+  border-block-end: 1px solid var(--overlay-line);
+}
+
 .logic-connector {
-  @apply flex items-center gap-1 bg-bg-tertiary rounded-full p-1;
+  @apply flex items-center gap-0.5 p-0.5;
+  border: 1px solid var(--overlay-line);
+  border-radius: var(--ui-radius-control);
 }
 
 .logic-btn {
-  @apply px-3 py-1 text-xs font-bold rounded-full transition-all cursor-pointer;
-  @apply text-text-secondary bg-transparent;
+  @apply cursor-pointer px-2 py-1 text-xs font-semibold transition-colors;
+  color: var(--text-secondary);
 }
 
 .logic-btn:hover {
-  @apply text-text-primary bg-bg-secondary;
+  background-color: var(--overlay-hover);
 }
 
 .logic-btn.active {
-  @apply text-white bg-accent;
+  background-color: var(--overlay-hover);
+  color: var(--accent-color);
+}
+
+@media (pointer: coarse) {
+  .logic-btn {
+    min-height: 2.75rem;
+  }
 }
 </style>

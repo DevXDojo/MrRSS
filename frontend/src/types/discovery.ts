@@ -7,10 +7,9 @@ export interface DiscoveredFeed {
   homepage: string;
   rss_feed: string;
   icon_url?: string;
-  recent_articles?: Array<{
-    title: string;
-    date?: string;
-  }>;
+  matched_feed?: string;
+  from_article?: boolean;
+  recent_articles?: Array<{ title: string; date?: string } | string>;
 }
 
 export interface ProgressCounts {

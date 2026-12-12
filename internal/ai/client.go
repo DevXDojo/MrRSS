@@ -58,7 +58,11 @@ func NewClientWithHTTPClient(config ClientConfig, httpClient *http.Client) *Clie
 
 // Request makes an AI request with automatic format detection and fallback
 func (c *Client) Request(systemPrompt, userPrompt string) (string, error) {
-	result, err := c.RequestWithThinking(systemPrompt, userPrompt)
+	return c.RequestContext(context.Background(), systemPrompt, userPrompt)
+}
+
+func (c *Client) RequestContext(ctx context.Context, systemPrompt, userPrompt string) (string, error) {
+	result, err := c.requestPrompt(ctx, systemPrompt, userPrompt)
 	if err != nil {
 		return "", err
 	}
@@ -67,6 +71,10 @@ func (c *Client) Request(systemPrompt, userPrompt string) (string, error) {
 
 // RequestWithThinking makes an AI request and returns both content and thinking
 func (c *Client) RequestWithThinking(systemPrompt, userPrompt string) (ResponseResult, error) {
+	return c.requestPrompt(context.Background(), systemPrompt, userPrompt)
+}
+
+func (c *Client) requestPrompt(ctx context.Context, systemPrompt, userPrompt string) (ResponseResult, error) {
 	config := RequestConfig{
 		Model:        c.config.Model,
 		SystemPrompt: systemPrompt,
@@ -75,7 +83,7 @@ func (c *Client) RequestWithThinking(systemPrompt, userPrompt string) (ResponseR
 		MaxTokens:    2048,
 	}
 
-	return c.RequestWithConfig(config)
+	return c.RequestWithConfigContext(ctx, config)
 }
 
 // RequestWithMessages makes an AI request using messages format
@@ -199,6 +207,7 @@ func (c *Client) tryFormat(ctx context.Context, handler FormatHandler, config Re
 
 	// Parse response
 	result, err := handler.ParseResponse(bodyBytes)
+	recordProviderUsage(ctx, bodyBytes, config, result, err == nil)
 	if err != nil {
 		return ResponseResult{}, fmt.Errorf("failed to parse response: %w", err)
 	}

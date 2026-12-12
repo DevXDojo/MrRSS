@@ -2,6 +2,7 @@ package database
 
 import (
 	"MrRSS/internal/config"
+	"fmt"
 	"log"
 
 	_ "modernc.org/sqlite"
@@ -139,6 +140,10 @@ func migrateAutoVacuumIncremental(db *DB) error {
 
 // applyAdditionalMigrations applies migrations that need to run after schema initialization
 func applyAdditionalMigrations(db *DB) error {
+	if _, err := db.Exec("DELETE FROM settings WHERE key IN (?, ?)", "ai_search_enabled", "ai_search_profile_id"); err != nil {
+		return fmt.Errorf("remove obsolete AI search settings: %w", err)
+	}
+
 	// Migration: Add link column to feeds table if it doesn't exist
 	// Note: SQLite doesn't support IF NOT EXISTS for ALTER TABLE ADD COLUMN.
 	// Error is ignored - if column exists, the operation fails harmlessly.

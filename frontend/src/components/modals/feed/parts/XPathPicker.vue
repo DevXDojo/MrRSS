@@ -302,10 +302,10 @@ onBeforeUnmount(() => {
       :z-index="80"
       show-footer
       body-class="p-3 sm:p-4 flex flex-col min-h-0"
-      footer-class="flex items-center justify-between gap-3"
+      footer-class="flex flex-wrap items-center justify-between gap-2"
       @close="emit('close')"
     >
-      <div class="flex items-center justify-between gap-3 mb-3 text-sm">
+      <div class="mb-3 flex flex-wrap items-start justify-between gap-2 text-sm">
         <p class="font-medium" role="status">
           {{ t(item ? 'modal.feed.picker.stepFields' : 'modal.feed.picker.stepTitle') }}
         </p>
@@ -598,22 +598,18 @@ onBeforeUnmount(() => {
         </aside>
       </div>
       <template #footer>
-        <p class="text-xs text-text-secondary">
+        <p class="min-w-0 flex-1 basis-40 text-xs text-text-secondary">
           {{
             t(validSamples.length ? 'modal.feed.picker.applyHint' : 'modal.feed.picker.needFields')
           }}
         </p>
-        <div class="flex gap-3 shrink-0">
-          <button
-            type="button"
-            class="px-3 py-2 rounded-lg border border-border"
-            @click="emit('close')"
-          >
+        <div class="ms-auto flex gap-2">
+          <button type="button" class="overlay-button overlay-secondary" @click="emit('close')">
             {{ t('common.cancel') }}
           </button>
           <button
             type="button"
-            class="px-4 py-2 rounded-lg bg-accent text-white disabled:opacity-40"
+            class="overlay-button overlay-primary"
             :disabled="!validSamples.length || (fieldCalibrating && !generated)"
             @click="apply"
           >

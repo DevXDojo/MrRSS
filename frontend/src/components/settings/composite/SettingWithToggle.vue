@@ -7,6 +7,7 @@ interface Props {
   icon?: Component;
   title: string;
   description?: string;
+  descriptionDisplay?: 'info' | 'inline';
   modelValue: boolean;
   required?: boolean;
   disabled?: boolean;
@@ -20,10 +21,11 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <SettingItem :icon="icon" :title="title" :description="description" :required="required">
+  <SettingItem :icon="icon" :title="title" :description="description" :description-display="descriptionDisplay" :required="required">
     <ToggleControl
       :model-value="modelValue"
       :disabled="disabled"
+      :aria-label="title"
       @update:model-value="emit('update:modelValue', $event)"
     />
   </SettingItem>

@@ -2,7 +2,7 @@
 import { withShortcut } from '@/composables/ui/shortcutBindings';
 import { useAppStore, type ArticleSortOrder } from '@/stores/app';
 import { useI18n } from 'vue-i18n';
-import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick, type Ref } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick, useId, useTemplateRef, type Ref } from 'vue';
 import {
   PhArrowClockwise,
   PhList,
@@ -19,6 +19,7 @@ import {
 } from '@phosphor-icons/vue';
 import ArticleFilterModal from '../modals/filter/ArticleFilterModal.vue';
 import ArticleListMoreMenu from './ArticleListMoreMenu.vue';
+import BaseSelect from '@/components/common/BaseSelect.vue';
 import TranslationQueueStatus from './parts/TranslationQueueStatus.vue';
 import ReadingReportModal from './ReadingReportModal.vue';
 import {
@@ -33,7 +34,7 @@ import ArticleTableRow from './ArticleTableRow.vue';
 import { parseArticleTableColumns } from '@/utils/articleTable';
 import { loadArticleContent, invalidateArticleContent } from '@/utils/articleContentCache';
 import ArticleDetailModal from './ArticleDetailModal.vue';
-import AISearchBar from './AISearchBar.vue';
+import ArticleSearchBar from './ArticleSearchBar.vue';
 import { useArticleTranslation } from '@/composables/article/useArticleTranslation';
 import { useArticleFilter } from '@/composables/article/useArticleFilter';
 import { useArticleActions } from '@/composables/article/useArticleActions';
@@ -59,10 +60,12 @@ const reportArticles = ref<Article[] | null>(null);
 const isRefreshing = ref(false);
 const savedScrollTop = ref(0);
 const showRefreshTooltip = ref(false);
+const refreshTooltipId = useId();
 // Track articles that should be temporarily kept in list even if read
 const temporarilyKeepArticles = ref<Set<number>>(new Set());
 const selectionMode = ref(false);
 const selectedArticleIds = ref<Set<number>>(new Set());
+let selectionAnchor: number | null = null;
 const isApplyingSelection = ref(false);
 const isMarkingAllRead = ref(false);
 // Flag to control when scroll position should be restored
@@ -130,17 +133,23 @@ const {
   unobserveArticle,
   handleTranslationSettingsChange,
   cleanup: cleanupTranslation,
-} = useArticleTranslation();
+} = useArticleTranslation(() => !settings.value.translation_skip_title);
+
+watch(
+  () => settings.value.translation_skip_title,
+  (skipTitle) => {
+    if (!skipTitle && translationSettings.value.enabled && listRef.value) {
+      setupIntersectionObserver(listRef.value, store.articles);
+    }
+  }
+);
 
 const { activeFilters, resetFilterState, fetchFilteredArticles, loadMoreFilteredArticles } =
   useArticleFilter();
 
-// AI Search state
-const aiSearchResults = ref<Article[]>([]);
-const isAISearchActive = ref(false);
-
-// AI Search enabled from settings
-const isAISearchEnabled = computed(() => settings.value.ai_search_enabled);
+const searchResults = ref<Article[] | null>(null);
+const isSearchActive = computed(() => searchResults.value !== null);
+const resultGroupBy = computed(() => (isSearchActive.value ? 'none' : store.articleGroupBy));
 
 // Use store's filtered articles and loading state directly
 const filteredArticlesFromServer = computed(() => store.filteredArticlesFromServer);
@@ -152,16 +161,8 @@ const applyUnreadFilter = computed(
 
 // Computed filtered articles - optimized to avoid excessive recomputation
 const filteredArticles = computed(() => {
-  const usesClientSideUnreadFilter = activeFilters.value.length > 0 || isAISearchActive.value;
-
-  // If AI search is active, use AI search results
-  if (isAISearchActive.value) {
-    let articles = [...aiSearchResults.value].sort((left, right) => {
-      const delta = new Date(left.published_at).getTime() - new Date(right.published_at).getTime();
-      return store.articleSortOrder === 'oldest'
-        ? delta || left.id - right.id
-        : -delta || right.id - left.id;
-    });
+  if (searchResults.value) {
+    let articles = searchResults.value;
     if (applyUnreadFilter.value) {
       articles = articles.filter(
         (article) =>
@@ -179,14 +180,14 @@ const filteredArticles = computed(() => {
   // not return a page of read articles that then disappears client-side.
   // Using a simpler filter that avoids Set.has() calls when possible
   if (
-    usesClientSideUnreadFilter &&
+    activeFilters.value.length > 0 &&
     applyUnreadFilter.value &&
     temporarilyKeepArticles.value.size > 0
   ) {
     articles = articles.filter(
       (article) => !article.is_read || temporarilyKeepArticles.value.has(article.id)
     );
-  } else if (usesClientSideUnreadFilter && applyUnreadFilter.value) {
+  } else if (activeFilters.value.length > 0 && applyUnreadFilter.value) {
     // Fast path when no temporarily kept articles
     articles = articles.filter((article) => !article.is_read);
   }
@@ -194,18 +195,17 @@ const filteredArticles = computed(() => {
   return articles;
 });
 
-// AI Search handlers
-function handleAISearchResults(articles: Article[]) {
+function handleSearchResults(articles: Article[], query: string) {
   temporarilyKeepArticles.value.clear();
-  aiSearchResults.value = articles;
-  isAISearchActive.value = true;
+  searchResults.value = articles;
+  store.searchQuery = query;
   store.setArticleNavigationContext(articles);
 }
 
-function handleAISearchClear() {
+function handleSearchClear() {
   temporarilyKeepArticles.value.clear();
-  aiSearchResults.value = [];
-  isAISearchActive.value = false;
+  searchResults.value = null;
+  store.searchQuery = '';
   store.setArticleNavigationContext(null);
   if (
     store.currentArticleId !== null &&
@@ -213,49 +213,6 @@ function handleAISearchClear() {
   ) {
     store.currentArticleId = null;
   }
-}
-
-interface SearchExcerptPart {
-  text: string;
-  matched: boolean;
-}
-
-function searchExcerptParts(article: Article): SearchExcerptPart[] {
-  const excerpt = article.excerpt || '';
-  const terms = (article.matched_terms || [])
-    .map((term) => term.replaceAll('%', ' ').replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
-    .sort((a, b) => b.length - a.length);
-  if (!excerpt || terms.length === 0) return excerpt ? [{ text: excerpt, matched: false }] : [];
-
-  const result: SearchExcerptPart[] = [];
-  const lowerExcerpt = excerpt.toLocaleLowerCase();
-  let position = 0;
-  while (position < excerpt.length) {
-    let nextIndex = -1;
-    let nextTerm = '';
-    for (const term of terms) {
-      const index = lowerExcerpt.indexOf(term.toLocaleLowerCase(), position);
-      if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
-        nextIndex = index;
-        nextTerm = term;
-      }
-    }
-    if (nextIndex < 0) {
-      result.push({ text: excerpt.slice(position), matched: false });
-      break;
-    }
-    if (nextIndex > position) {
-      result.push({ text: excerpt.slice(position, nextIndex), matched: false });
-    }
-    result.push({ text: excerpt.slice(nextIndex, nextIndex + nextTerm.length), matched: true });
-    position = nextIndex + nextTerm.length;
-  }
-  return result;
-}
-
-function searchFieldLabel(field: 'title' | 'summary' | 'content'): string {
-  return t(`aiSearch.matchFields.${field}`);
 }
 
 const { showArticleContextMenu } = useArticleActions(
@@ -312,28 +269,66 @@ async function preserveRelativeReadPosition(
 }
 
 const visibleArticles = computed(() =>
-  orderGroupedArticles(filteredArticles.value, store.articleGroupBy, store.articleSortOrder)
+  isSearchActive.value
+    ? filteredArticles.value
+    : orderGroupedArticles(filteredArticles.value, store.articleGroupBy, store.articleSortOrder)
 );
 const selectedArticleCount = computed(() => selectedArticleIds.value.size);
+const selectVisibleButton = useTemplateRef<HTMLButtonElement>('selectVisibleButton');
+const articleMoreMenu = useTemplateRef<InstanceType<typeof ArticleListMoreMenu>>('articleMoreMenu');
 const allVisibleArticlesSelected = computed(
   () =>
     visibleArticles.value.length > 0 &&
     visibleArticles.value.every((article) => selectedArticleIds.value.has(article.id))
 );
 
-function enterSelectionMode(): void {
+const batchActions = [
+  { value: 'read', label: 'markAsRead', status: 'read', enabled: true },
+  { value: 'unread', label: 'markAsUnread', status: 'read', enabled: false },
+  { value: 'favorite', label: 'addToFavorite', status: 'favorite', enabled: true },
+  { value: 'unfavorite', label: 'removeFromFavorites', status: 'favorite', enabled: false },
+  { value: 'later', label: 'addToReadLater', status: 'read_later', enabled: true },
+  { value: 'unlater', label: 'removeFromReadLater', status: 'read_later', enabled: false },
+] as const;
+const batchActionOptions = computed(() =>
+  batchActions.map(({ value, label }) => ({ value, label: t(`article.action.${label}`) }))
+);
+
+function enterSelectionMode(keyboard: boolean): void {
   selectionMode.value = true;
+  if (keyboard) void nextTick(() => selectVisibleButton.value?.focus({ preventScroll: true }));
 }
 
 function exitSelectionMode(): void {
   selectionMode.value = false;
   selectedArticleIds.value = new Set();
+  selectionAnchor = null;
 }
 
-function toggleArticleSelection(articleId: number): void {
+function closeSelectionFromToolbar(): void {
+  exitSelectionMode();
+  articleMoreMenu.value?.focusTrigger();
+}
+
+function toggleArticleSelection(articleId: number, withRange: boolean): void {
   const next = new Set(selectedArticleIds.value);
-  if (next.has(articleId)) next.delete(articleId);
-  else next.add(articleId);
+  if (withRange) {
+    const anchorId = selectionAnchor ?? store.currentArticleId;
+    const anchorIndex = visibleArticles.value.findIndex((article) => article.id === anchorId);
+    const targetIndex = visibleArticles.value.findIndex((article) => article.id === articleId);
+    if (anchorIndex >= 0 && targetIndex >= 0) {
+      const first = Math.min(anchorIndex, targetIndex);
+      const last = Math.max(anchorIndex, targetIndex);
+      visibleArticles.value.slice(first, last + 1).forEach((article) => next.add(article.id));
+    } else {
+      next.add(articleId);
+    }
+  } else if (next.has(articleId)) {
+    next.delete(articleId);
+  } else {
+    next.add(articleId);
+  }
+  selectionAnchor = articleId;
   selectedArticleIds.value = next;
 }
 
@@ -342,41 +337,69 @@ function toggleAllVisibleArticles(): void {
   const next = new Set(selectedArticleIds.value);
   if (allVisibleArticlesSelected.value) visibleIds.forEach((id) => next.delete(id));
   else visibleIds.forEach((id) => next.add(id));
+  selectionAnchor = null;
   selectedArticleIds.value = next;
 }
 
-function updateSelectedReadState(ids: Set<number>, read: boolean): void {
-  for (const articles of [
-    store.articles,
-    filteredArticlesFromServer.value,
-    aiSearchResults.value,
-  ]) {
+function updateSelectedStatus(
+  ids: Set<number>,
+  status: (typeof batchActions)[number]['status'],
+  value: boolean
+): void {
+  const field = { read: 'is_read', favorite: 'is_favorite', read_later: 'is_read_later' } as const;
+  for (const articles of [store.articles, filteredArticlesFromServer.value, searchResults.value ?? []]) {
     articles.forEach((article) => {
-      if (ids.has(article.id)) article.is_read = read;
+      if (ids.has(article.id)) article[field[status]] = value;
     });
   }
 }
 
-async function applySelectedReadState(read: boolean): Promise<void> {
+async function applySelection(action: string | number): Promise<void> {
   if (selectedArticleIds.value.size === 0 || isApplyingSelection.value) return;
+  const selectedAction = batchActions.find(({ value }) => value === action);
+  if (!selectedAction) return;
+  const { status, enabled } = selectedAction;
 
-  const ids = [...selectedArticleIds.value];
+  const selection = selectedArticleIds.value;
+  const ids = [...selection];
+  if (ids.length > 5000) {
+    window.showToast(t('article.action.batchSelectionLimit'), 'error');
+    return;
+  }
   isApplyingSelection.value = true;
   try {
-    const result = await fetch('/api/articles/read-batch', {
+    const endpoint = status === 'read' ? 'read-batch' : 'status-batch';
+    const body = status === 'read' ? { ids, read: enabled } : { ids, status, value: enabled };
+    const result = await fetch(`/api/articles/${endpoint}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids, read }),
+      body: JSON.stringify(body),
     });
     if (!result.ok) throw new Error(`HTTP ${result.status}`);
 
-    updateSelectedReadState(new Set(ids), read);
-    exitSelectionMode();
-    await Promise.allSettled([store.fetchUnreadCounts(), store.fetchFilterCounts()]);
+    updateSelectedStatus(selection, status, enabled);
+    const updates = [store.fetchUnreadCounts(), store.fetchFilterCounts()];
+    if (selection === selectedArticleIds.value) {
+      closeSelectionFromToolbar();
+      if (status !== 'read' && !isSearchActive.value) {
+        if (activeFilters.value.length) {
+          updates.push(fetchFilteredArticles(activeFilters.value));
+        } else if (
+          (status === 'favorite' && store.currentFilter === 'favorites') ||
+          (status === 'read_later' && store.currentFilter === 'readLater')
+        ) {
+          updates.push(store.fetchArticles());
+        }
+      }
+    }
+    await Promise.allSettled(updates);
     window.showToast(
-      t(read ? 'article.action.markedSelectedAsRead' : 'article.action.markedSelectedAsUnread', {
-        count: ids.length,
-      }),
+      t(
+        status === 'read'
+          ? enabled ? 'article.action.markedSelectedAsRead' : 'article.action.markedSelectedAsUnread'
+          : 'article.action.batchStatusUpdated',
+        { count: ids.length }
+      ),
       'success'
     );
   } catch (error) {
@@ -403,12 +426,12 @@ const {
   // Grid row boundaries and grouped/table headers need layout-specific
   // virtualization. Preserve those layouts until that support is available.
   enabled: computed(
-    () => !isCardMode.value && !isTableMode.value && store.articleGroupBy === 'none'
+    () => !isCardMode.value && !isTableMode.value && resultGroupBy.value === 'none'
   ),
   layoutKey: layoutMode,
 });
 const groupStarts = computed(() =>
-  articleGroupStarts(displayedArticles.value, store.articleGroupBy)
+  articleGroupStarts(displayedArticles.value, resultGroupBy.value)
 );
 
 const resettingListScroll = useArticleListScrollReset(
@@ -420,7 +443,6 @@ const resettingListScroll = useArticleListScrollReset(
       store.searchQuery,
       store.showOnlyUnread,
       activeFilters.value,
-      isAISearchActive.value,
     ])
   ),
   computed(() => store.isLoading || isFilterLoading.value),
@@ -705,10 +727,10 @@ watch(
 
 // Keep detail navigation in the same order as grouped lists and search results.
 watch(
-  () => [isAISearchActive.value, store.articleGroupBy, visibleArticles.value],
+  () => [isSearchActive.value, store.articleGroupBy, visibleArticles.value],
   () => {
     store.setArticleNavigationContext(
-      isAISearchActive.value || store.articleGroupBy !== 'none' ? [...visibleArticles.value] : null
+      isSearchActive.value || store.articleGroupBy !== 'none' ? [...visibleArticles.value] : null
     );
   },
   { immediate: true }
@@ -720,15 +742,14 @@ watch(
 watch(
   () => store.currentArticleId,
   (articleId) => {
-    if (!isAISearchActive.value) return;
-    if (articleId !== null && aiSearchResults.value.some((article) => article.id === articleId)) {
+    if (articleId !== null && searchResults.value?.some((article) => article.id === articleId)) {
       temporarilyKeepArticles.value.add(articleId);
     }
   }
 );
 
 watch(
-  () => [store.currentFeedId, store.currentCategory, store.currentFilter, isAISearchActive.value],
+  () => [store.currentFeedId, store.currentCategory, store.currentFilter, isSearchActive.value],
   () => exitSelectionMode()
 );
 
@@ -836,6 +857,9 @@ function onLayoutModeChanged(): void {
     .then((res) => res.json())
     .then((data) => {
       settings.value = parseSettingsData(data);
+      if (isCardMode.value && !isSearchActive.value && !activeFilters.value.length) {
+        void store.fetchArticles(false, 'navigation');
+      }
     })
     .catch((err) => console.error('Error refreshing settings after layout mode change:', err));
 }
@@ -869,11 +893,19 @@ function onRefreshTooltipHide(): void {
   showRefreshTooltip.value = false;
 }
 
+function onRefreshTooltipEscape(event: KeyboardEvent) {
+  if (!showRefreshTooltip.value) return;
+  event.stopPropagation();
+  onRefreshTooltipHide();
+}
+
 // Article selection and interaction
-function selectArticle(article: Article): void {
+function selectArticle(article: Article, event: MouseEvent): void {
   if (showingPrevious.value) return;
-  if (selectionMode.value) {
-    toggleArticleSelection(article.id);
+  if (selectionMode.value || event.shiftKey || event.ctrlKey || event.metaKey) {
+    if (isApplyingSelection.value) return;
+    if (!selectionMode.value) enterSelectionMode(false);
+    toggleArticleSelection(article.id, event.shiftKey);
     return;
   }
   // Check if we should open in browser based on feed or global settings
@@ -916,7 +948,7 @@ function selectArticle(article: Article): void {
 
   // Normal article selection - show in app
   // If switching from one article to another, remove the previous one from temp list
-  if (store.currentArticleId && !isAISearchActive.value) {
+  if (store.currentArticleId && !isSearchActive.value) {
     temporarilyKeepArticles.value.delete(store.currentArticleId);
   }
 
@@ -1022,7 +1054,7 @@ async function markAllAsRead(): Promise<void> {
   const category = store.currentCategory ?? undefined;
   const scopedIds =
     activeFilters.value.length > 0 ||
-    isAISearchActive.value ||
+    isSearchActive.value ||
     store.currentFilter === 'favorites' ||
     store.currentFilter === 'readLater'
       ? filteredArticles.value.map((article) => article.id)
@@ -1032,8 +1064,10 @@ async function markAllAsRead(): Promise<void> {
     const confirmed = settings.value.confirm_mark_as_read
       ? await window.showConfirm({
           title: t('article.action.markAllReadConfirmTitle'),
-          message: t('article.action.markAllReadConfirmMessage'),
-          confirmText: t('common.confirm'),
+          message: scopedIds
+            ? t('article.action.markFilteredReadConfirmMessage', { count: scopedIds.length })
+            : t('article.action.markListReadConfirmMessage'),
+          confirmText: t('article.action.markAllReadShortcut'),
           cancelText: t('common.cancel'),
           isDanger: false,
         })
@@ -1063,7 +1097,7 @@ async function markAllAsRead(): Promise<void> {
           });
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           ids.forEach((id) => temporarilyKeepArticles.value.add(id));
-          updateSelectedReadState(new Set(ids), true);
+          updateSelectedStatus(new Set(ids), 'read', true);
         }
         await store.fetchUnreadCounts();
         await store.fetchFilterCounts();
@@ -1294,7 +1328,7 @@ async function changeArticleGrouping(value: string | number): Promise<void> {
 async function reloadArticleOrder(): Promise<void> {
   if (activeFilters.value.length > 0) {
     await fetchFilteredArticles(activeFilters.value);
-  } else if (!isAISearchActive.value) {
+  } else if (!isSearchActive.value) {
     await store.fetchArticles();
   }
   if (listRef.value) {
@@ -1312,8 +1346,8 @@ async function reloadArticleOrder(): Promise<void> {
       { 'card-mode': isCardMode, 'table-mode': isTableMode },
     ]"
   >
-    <div class="p-2 sm:p-4 border-b border-border bg-bg-primary">
-      <div class="flex items-center justify-between">
+    <div class="border-b border-border bg-bg-primary px-2 sm:px-4">
+      <div class="flex min-h-10 items-center justify-between gap-2 py-1.5 sm:py-2">
         <h3
           class="m-0 text-base sm:text-lg font-semibold truncate flex-1"
           :title="articleListTitle"
@@ -1356,6 +1390,7 @@ async function reloadArticleOrder(): Promise<void> {
             />
           </button>
           <ArticleListMoreMenu
+            ref="articleMoreMenu"
             :sort-order="store.articleSortOrder"
             :group-by="store.articleGroupBy"
             :filter-count="activeFilters.length"
@@ -1370,7 +1405,7 @@ async function reloadArticleOrder(): Promise<void> {
             @group="changeArticleGrouping"
             @filter="showFilterModal = true"
             @report="reportArticles = [...visibleArticles]"
-            @select="selectionMode ? exitSelectionMode() : enterSelectionMode()"
+            @select="selectionMode ? exitSelectionMode() : enterSelectionMode($event)"
           />
           <div
             class="relative"
@@ -1380,6 +1415,10 @@ async function reloadArticleOrder(): Promise<void> {
             <button
               class="text-text-secondary hover:text-text-primary hover:bg-bg-tertiary p-1 sm:p-1.5 rounded transition-colors"
               :title="withShortcut(t('article.action.refresh'), 'refreshFeeds')"
+              :aria-describedby="showRefreshTooltip ? refreshTooltipId : undefined"
+              @focus="onRefreshTooltipShow"
+              @blur="onRefreshTooltipHide"
+              @keydown.esc="onRefreshTooltipEscape"
               @click="refreshArticles"
             >
               <PhArrowClockwise
@@ -1419,7 +1458,9 @@ async function reloadArticleOrder(): Promise<void> {
                     (store.refreshProgress.queue_task_count || 0) > 0 ||
                     (store.refreshProgress.article_click_count || 0) > 0)
                 "
-                class="absolute right-0 top-full mt-2 z-50 w-72 bg-bg-secondary rounded-lg shadow-xl overflow-hidden"
+                :id="refreshTooltipId"
+                role="tooltip"
+                class="overlay-popover absolute right-0 top-full z-50 mt-2 max-h-[60vh] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain"
               >
                 <div class="px-3 py-2">
                   <div class="text-xs font-semibold text-text-primary mb-2 flex items-center gap-2">
@@ -1430,7 +1471,7 @@ async function reloadArticleOrder(): Promise<void> {
                   <!-- Pool Tasks - Show all tasks sorted alphabetically -->
                   <div v-if="(store.refreshProgress.pool_task_count || 0) > 0" class="mb-2">
                     <div
-                      class="text-[10px] text-text-secondary mb-1.5 font-medium flex items-center gap-1"
+                      class="mb-1.5 flex items-center gap-1 text-xs font-medium text-text-secondary"
                     >
                       <PhCircle :size="10" class="text-accent" />
                       {{ t('article.progress.activeTasks') }} ({{
@@ -1441,7 +1482,7 @@ async function reloadArticleOrder(): Promise<void> {
                       <div
                         v-for="(task, index) in store.refreshProgress.pool_tasks || []"
                         :key="'pool-' + index"
-                        class="text-xs text-text-primary bg-accent/10 px-2.5 py-1.5 rounded truncate"
+                        class="truncate px-1 py-1 text-xs text-text-primary"
                         :title="task.feed_title"
                       >
                         <div class="flex items-center gap-2">
@@ -1455,7 +1496,7 @@ async function reloadArticleOrder(): Promise<void> {
                   <!-- Queue Tasks - Show first 3 -->
                   <div v-if="(store.refreshProgress.queue_task_count || 0) > 0">
                     <div
-                      class="text-[10px] text-text-secondary mb-1.5 font-medium flex items-center gap-1"
+                      class="mb-1.5 flex items-center gap-1 text-xs font-medium text-text-secondary"
                     >
                       <PhClock :size="10" />
                       {{ t('sidebar.activity.queuedTasks') }} ({{
@@ -1466,7 +1507,7 @@ async function reloadArticleOrder(): Promise<void> {
                       <div
                         v-for="(task, index) in store.refreshProgress.queue_tasks || []"
                         :key="'queue-' + index"
-                        class="text-xs text-text-secondary bg-bg-tertiary/50 px-2.5 py-1.5 rounded truncate"
+                        class="truncate px-1 py-1 text-xs text-text-secondary"
                         :title="task.feed_title"
                       >
                         <div class="flex items-center gap-2">
@@ -1515,36 +1556,39 @@ async function reloadArticleOrder(): Promise<void> {
       </div>
       <div
         v-if="selectionMode"
-        class="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2 text-sm"
+        class="overlay-divider flex flex-wrap items-center gap-x-2 border-t py-2"
+        @keydown.enter.stop
+        @keydown.space.stop
       >
         <button
-          class="flex items-center gap-1.5 rounded px-2 py-1 text-text-secondary hover:bg-bg-tertiary hover:text-text-primary"
+          ref="selectVisibleButton"
+          type="button"
+          class="overlay-button overlay-ghost px-1"
+          :aria-pressed="allVisibleArticlesSelected"
           :title="t('article.action.selectAllVisible')"
+          :disabled="isApplyingSelection"
           @click="toggleAllVisibleArticles"
         >
-          <PhCheckSquare v-if="allVisibleArticlesSelected" :size="17" weight="fill" />
-          <PhSquare v-else :size="17" />
-          <span>{{ t('article.action.selectedArticles', { count: selectedArticleCount }) }}</span>
+          <PhCheckSquare v-if="allVisibleArticlesSelected" :size="17" weight="fill" aria-hidden="true" />
+          <PhSquare v-else :size="17" aria-hidden="true" />
+          <span>{{ t(allVisibleArticlesSelected ? 'common.action.deselectAll' : 'article.action.selectAllVisible') }}</span>
         </button>
+        <span role="status" class="text-xs tabular-nums text-text-secondary">
+          {{ t('article.action.selectedArticles', { count: selectedArticleCount }) }}
+        </span>
         <div class="ml-auto flex items-center gap-1">
-          <button
-            class="rounded px-2 py-1 text-text-secondary hover:bg-bg-tertiary hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
+          <BaseSelect
+            :model-value="''"
+            :options="batchActionOptions"
+            :placeholder="t('article.action.batchActions')"
             :disabled="selectedArticleCount === 0 || isApplyingSelection"
-            @click="applySelectedReadState(true)"
-          >
-            {{ t('article.action.markAsRead') }}
-          </button>
-          <button
-            class="rounded px-2 py-1 text-text-secondary hover:bg-bg-tertiary hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
-            :disabled="selectedArticleCount === 0 || isApplyingSelection"
-            @click="applySelectedReadState(false)"
-          >
-            {{ t('article.action.markAsUnread') }}
-          </button>
+            @update:model-value="applySelection"
+          />
           <button
             class="rounded p-1 text-text-secondary hover:bg-bg-tertiary hover:text-text-primary"
             :title="t('common.cancel')"
-            @click="exitSelectionMode"
+            :aria-label="t('common.cancel')"
+            @click="closeSelectionFromToolbar"
           >
             <PhX :size="17" />
           </button>
@@ -1552,14 +1596,9 @@ async function reloadArticleOrder(): Promise<void> {
       </div>
     </div>
 
-    <!-- AI Search Bar -->
     <TranslationQueueStatus v-if="translationSettings.enabled" class="px-3 py-2" />
 
-    <AISearchBar
-      v-if="isAISearchEnabled"
-      @search="handleAISearchResults"
-      @clear="handleAISearchClear"
-    />
+    <ArticleSearchBar @search="handleSearchResults" @clear="handleSearchClear" />
 
     <div class="relative flex-1 min-h-0 min-w-0" :class="{ 'cursor-wait': showingPrevious }">
       <div
@@ -1582,7 +1621,7 @@ async function reloadArticleOrder(): Promise<void> {
             filteredArticles.length === 0 &&
             !store.isLoading &&
             !isFilterLoading &&
-            !isAISearchActive
+            !isSearchActive
           "
           class="flex min-h-full flex-col items-center justify-center p-6 sm:p-8 text-center text-text-secondary"
           data-testid="article-list-empty"
@@ -1606,12 +1645,11 @@ async function reloadArticleOrder(): Promise<void> {
           </template>
         </div>
 
-        <!-- AI Search no results message -->
         <div
-          v-if="isAISearchActive && filteredArticles.length === 0 && !store.isLoading"
+          v-if="isSearchActive && filteredArticles.length === 0 && !store.isLoading"
           class="p-4 sm:p-5 text-center text-text-secondary text-sm sm:text-base"
         >
-          {{ t('aiSearch.noResults') }}
+          {{ t('localSearch.noResults') }}
         </div>
 
         <!-- Virtualised list: the rows outside the window are collapsed into spacers -->
@@ -1660,29 +1698,11 @@ async function reloadArticleOrder(): Promise<void> {
                 :is-active="store.currentArticleId === article.id"
                 :selection-mode="selectionMode"
                 :selected="selectedArticleIds.has(article.id)"
-                @click="selectArticle(article)"
+                @click="selectArticle(article, $event)"
                 @contextmenu="(event) => handleArticleContextMenu(event, article)"
                 @observe-element="(element) => observeListArticle(element, article.id)"
                 @hover-mark-as-read="handleHoverMarkAsRead"
               />
-              <tr
-                v-if="isAISearchActive && article.excerpt"
-                class="border-b border-border text-xs text-text-secondary"
-              >
-                <td :colspan="tableColumns.length" class="px-3 pb-2">
-                  <span class="text-accent mr-2">{{
-                    t('aiSearch.relevanceScore', {
-                      score: Math.round(article.relevance_score || 0),
-                    })
-                  }}</span>
-                  <template v-for="(part, index) in searchExcerptParts(article)" :key="index">
-                    <mark v-if="part.matched" class="bg-accent/20 text-text-primary">{{
-                      part.text
-                    }}</mark>
-                    <span v-else>{{ part.text }}</span>
-                  </template>
-                </td>
-              </tr>
             </template>
           </tbody>
         </table>
@@ -1697,49 +1717,19 @@ async function reloadArticleOrder(): Promise<void> {
             >
               {{ groupLabel(article) }}
             </h4>
-            <div class="min-w-0 overflow-hidden rounded-lg">
+            <div class="article-card-tile flex min-w-0 flex-col">
               <ArticleCardItem
                 :article="article"
+                :show-excerpt="!isSearchActive"
                 :is-active="
                   cardModalArticle?.id === article.id || recentlyClosedCardId === article.id
                 "
                 :selection-mode="selectionMode"
                 :selected="selectedArticleIds.has(article.id)"
-                @click="selectArticle(article)"
+                @click="selectArticle(article, $event)"
                 @contextmenu="(e) => handleArticleContextMenu(e, article)"
                 @observe-element="(element) => observeListArticle(element, article.id)"
               />
-              <div
-                v-if="isAISearchActive && article.excerpt"
-                class="border-t border-border/50 bg-bg-secondary/70 px-3 py-2 text-xs text-text-secondary"
-              >
-                <div class="mb-1 flex flex-wrap items-center gap-1.5">
-                  <span class="font-medium text-accent">
-                    {{
-                      t('aiSearch.relevanceScore', {
-                        score: Math.round(article.relevance_score || 0),
-                      })
-                    }}
-                  </span>
-                  <span
-                    v-for="field in article.matched_fields || []"
-                    :key="field"
-                    class="rounded bg-accent/10 px-1.5 py-0.5 text-accent"
-                  >
-                    {{ searchFieldLabel(field) }}
-                  </span>
-                </div>
-                <p class="line-clamp-3 leading-5">
-                  <template v-for="(part, index) in searchExcerptParts(article)" :key="index">
-                    <mark
-                      v-if="part.matched"
-                      class="rounded bg-accent/20 px-0.5 text-text-primary"
-                      >{{ part.text }}</mark
-                    >
-                    <span v-else>{{ part.text }}</span>
-                  </template>
-                </p>
-              </div>
             </div>
           </template>
         </div>
@@ -1759,42 +1749,11 @@ async function reloadArticleOrder(): Promise<void> {
                 :is-active="store.currentArticleId === article.id"
                 :selection-mode="selectionMode"
                 :selected="selectedArticleIds.has(article.id)"
-                @click="selectArticle(article)"
+                @click="selectArticle(article, $event)"
                 @contextmenu="(e) => handleArticleContextMenu(e, article)"
                 @observe-element="(element) => observeListArticle(element, article.id)"
                 @hover-mark-as-read="handleHoverMarkAsRead"
               />
-              <div
-                v-if="isAISearchActive && article.excerpt"
-                class="border-b border-border bg-bg-secondary/60 px-3 pb-2 pt-1.5 text-xs text-text-secondary"
-              >
-                <div class="mb-1 flex flex-wrap items-center gap-1.5">
-                  <span class="font-medium text-accent">
-                    {{
-                      t('aiSearch.relevanceScore', {
-                        score: Math.round(article.relevance_score || 0),
-                      })
-                    }}
-                  </span>
-                  <span
-                    v-for="field in article.matched_fields || []"
-                    :key="field"
-                    class="rounded bg-accent/10 px-1.5 py-0.5 text-accent"
-                  >
-                    {{ searchFieldLabel(field) }}
-                  </span>
-                </div>
-                <p class="line-clamp-2 leading-5">
-                  <template v-for="(part, index) in searchExcerptParts(article)" :key="index">
-                    <mark
-                      v-if="part.matched"
-                      class="rounded bg-accent/20 px-0.5 text-text-primary"
-                      >{{ part.text }}</mark
-                    >
-                    <span v-else>{{ part.text }}</span>
-                  </template>
-                </p>
-              </div>
             </div>
           </template>
         </div>
@@ -1854,6 +1813,7 @@ async function reloadArticleOrder(): Promise<void> {
     @toggle-read-later="cardModalToggleReadLater"
     @retry-load-content="cardModalRetryLoadContent"
     @reload-content="cardModalReloadContent"
+    @related="openCardModal"
   />
 
   <!-- Filter Modal - Teleported to body to avoid positioning constraints -->
@@ -1861,6 +1821,7 @@ async function reloadArticleOrder(): Promise<void> {
     <ReadingReportModal
       v-if="reportArticles"
       :articles="reportArticles"
+      :initial-selection="[...selectedArticleIds]"
       @close="reportArticles = null"
     />
     <ArticleFilterModal
@@ -1920,29 +1881,13 @@ async function reloadArticleOrder(): Promise<void> {
   }
 }
 
-/* Card grid layout - narrower cards */
 .card-grid-container {
-  @apply grid gap-3 p-3;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  @apply grid items-start gap-3 p-3;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
 }
 
-/* Responsive adjustments for card grid */
-@media (min-width: 640px) {
-  .card-grid-container {
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  }
-}
-
-@media (min-width: 1024px) {
-  .card-grid-container {
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  }
-}
-
-@media (min-width: 1400px) {
-  .card-grid-container {
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  }
+.article-card-tile {
+  container: article-tile / inline-size;
 }
 
 .filter-active {

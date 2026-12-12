@@ -2,6 +2,7 @@ package settings
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -31,6 +32,46 @@ func (t *invalidatingTranslator) Translate(text, targetLang string) (string, err
 }
 
 func (t *invalidatingTranslator) InvalidateCache() { t.invalidations++ }
+
+func TestSettingsSaveCannotOverwriteAIUsage(t *testing.T) {
+	h := setupHandlerWithDB(t)
+	defer h.DB.Close()
+	if err := h.AITracker.AddUsage(42); err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	HandleSettings(h, w, httptest.NewRequest(http.MethodPost, "/api/settings", bytes.NewBufferString(`{"ai_usage_tokens":"0","ai_usage_limit":"100"}`)))
+	usage, err := h.AITracker.GetCurrentUsage()
+	if w.Code != http.StatusOK || err != nil || usage != 42 {
+		t.Fatalf("status = %d usage = %d error = %v", w.Code, usage, err)
+	}
+}
+
+func TestSettingsIgnoreRemovedAISearchOptions(t *testing.T) {
+	h := setupHandlerWithDB(t)
+	defer h.DB.Close()
+	w := httptest.NewRecorder()
+	body := bytes.NewBufferString(`{"ai_search_enabled":"true","ai_search_profile_id":"1","ai_chat_enabled":"true"}`)
+	HandleSettings(h, w, httptest.NewRequest(http.MethodPost, "/api/settings", body))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", w.Code, http.StatusOK)
+	}
+	var settings map[string]string
+	if err := json.Unmarshal(w.Body.Bytes(), &settings); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"ai_search_enabled", "ai_search_profile_id"} {
+		if _, exists := settings[key]; exists {
+			t.Errorf("retired setting %q was returned", key)
+		}
+		if _, err := h.DB.GetSetting(key); !errors.Is(err, sql.ErrNoRows) {
+			t.Errorf("retired setting %q: want missing row, got %v", key, err)
+		}
+	}
+	if settings["ai_chat_enabled"] != "true" {
+		t.Errorf("AI chat setting was not saved: %q", settings["ai_chat_enabled"])
+	}
+}
 
 func TestTranslationSettingsInvalidateProvider(t *testing.T) {
 	for _, tc := range []struct {
@@ -81,6 +122,33 @@ func TestHandleSettings_GET(t *testing.T) {
 	if data["language"] != "xx-YY" {
 		t.Fatalf("expected language xx-YY, got %s", data["language"])
 	}
+}
+
+func TestThemeColorRoundTrip(t *testing.T) {
+	h := setupHandlerWithDB(t)
+	defer h.DB.Close()
+
+	check := func(method, body, wantTheme, wantColor string) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		HandleSettings(h, w, httptest.NewRequest(method, "/api/settings", bytes.NewBufferString(body)))
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s settings: status = %d, body = %s", method, w.Code, w.Body.String())
+		}
+		var data map[string]string
+		if err := json.Unmarshal(w.Body.Bytes(), &data); err != nil {
+			t.Fatal(err)
+		}
+		if data["theme"] != wantTheme || data["theme_color"] != wantColor {
+			t.Fatalf("%s settings: got theme %q and color %q, want %q and %q", method, data["theme"], data["theme_color"], wantTheme, wantColor)
+		}
+	}
+
+	check(http.MethodGet, "", "auto", "blue")
+	check(http.MethodPost, `{"theme_color":"orange"}`, "auto", "orange")
+	check(http.MethodPost, `{"theme":"dark"}`, "dark", "orange")
+	check(http.MethodGet, "", "dark", "orange")
+	check(http.MethodPost, `{"theme_color":"blue"}`, "dark", "blue")
 }
 
 func TestTickerPreferencesRoundTrip(t *testing.T) {

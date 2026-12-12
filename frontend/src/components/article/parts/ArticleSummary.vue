@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /* eslint-disable vue/no-v-html */
-import { ref, computed, watch, onUnmounted } from 'vue';
+import { ref, computed, watch, onUnmounted, useId } from 'vue';
 import {
   PhTextAlignLeft,
   PhSpinnerGap,
@@ -33,6 +33,7 @@ interface Props {
   } | null;
   isTranslatingSummary?: boolean;
   translationEnabled: boolean;
+  translationOnlyMode?: boolean;
   summaryProvider?: string;
   summaryTriggerMode?: string;
   isLoadingContent?: boolean;
@@ -51,10 +52,10 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const summaryContentId = useId();
 
 const showSummary = ref(true);
 const showThinking = ref(false);
-const isAnimating = ref(false);
 const isCopying = ref(false);
 
 // Enhanced loading states
@@ -127,16 +128,8 @@ const shouldShowTranslatedSummary = computed(() => {
 
 // Generate summary on button click
 function handleGenerateSummary() {
+  if (shouldShowManualTrigger.value) showSummary.value = true;
   emit('generate-summary');
-}
-
-// Toggle summary with animation
-function toggleSummary() {
-  isAnimating.value = true;
-  showSummary.value = !showSummary.value;
-  setTimeout(() => {
-    isAnimating.value = false;
-  }, 300);
 }
 
 // Copy summary to clipboard
@@ -175,20 +168,44 @@ async function handleSummaryLinkClick(event: MouseEvent) {
   <!-- Summary Section -->
   <div
     v-if="shouldShowSummaryContainer"
-    class="summary-container mb-4 p-3 rounded-lg border border-border bg-bg-secondary"
+    class="summary-container mb-4 rounded-lg border border-border bg-bg-secondary px-3 py-1.5 sm:px-3.5"
+    @keydown.enter.stop
+    @keydown.space.stop
   >
-    <!-- Summary Header -->
-    <div
-      class="flex min-h-[30px] items-center justify-between gap-2 cursor-pointer select-none"
-      @click="toggleSummary"
-    >
-      <div class="flex items-center gap-2">
-        <PhTextAlignLeft :size="20" class="text-accent" />
-        <span class="text-base font-medium text-text-primary">{{
-          t('article.summary.articleSummary')
-        }}</span>
-      </div>
-      <div class="flex items-center gap-1">
+    <div class="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1">
+      <h2 class="min-w-0 flex-1 text-sm font-medium text-text-primary">
+        <span v-if="shouldShowManualTrigger" class="flex items-center gap-2 py-1.5">
+          <PhTextAlignLeft :size="16" class="shrink-0 text-accent" aria-hidden="true" />
+          {{ t('article.summary.articleSummary') }}
+        </span>
+        <button
+          v-else
+          type="button"
+          class="flex min-h-8 w-full items-center gap-2 rounded py-1.5 text-left hover:text-accent"
+          :aria-expanded="showSummary"
+          :aria-controls="showSummary ? summaryContentId : undefined"
+          @click="showSummary = !showSummary"
+        >
+          <PhTextAlignLeft :size="16" class="shrink-0 text-accent" aria-hidden="true" />
+          <span>{{ t('article.summary.articleSummary') }}</span>
+          <PhCaretDown
+            :size="14"
+            class="shrink-0 text-text-secondary transition-transform duration-200 motion-reduce:transition-none"
+            :class="{ 'rotate-180': showSummary }"
+            aria-hidden="true"
+          />
+        </button>
+      </h2>
+      <button
+        v-if="shouldShowManualTrigger"
+        type="button"
+        class="inline-flex min-h-8 items-center gap-1.5 rounded px-2 text-xs font-medium text-accent transition-colors hover:bg-bg-tertiary focus-visible:outline-2 focus-visible:outline-accent"
+        @click="handleGenerateSummary"
+      >
+        <PhPlay :size="14" class="shrink-0" aria-hidden="true" />
+        {{ t('setting.content.generateSummary') }}
+      </button>
+      <div v-else-if="summaryResult" class="flex items-center gap-1">
         <!-- Copy Button (show when summary exists and expanded) -->
         <button
           v-if="summaryResult?.summary && showSummary"
@@ -200,7 +217,6 @@ async function handleSummaryLinkClick(event: MouseEvent) {
         </button>
         <!-- Regenerate Button -->
         <button
-          v-if="summaryResult || shouldShowManualTrigger"
           class="p-1.5 rounded hover:bg-bg-tertiary text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           :title="t('setting.content.regenerateSummary')"
           :disabled="isLoadingSummary"
@@ -209,51 +225,33 @@ async function handleSummaryLinkClick(event: MouseEvent) {
           <PhSpinnerGap v-if="isLoadingSummary" :size="18" class="animate-spin" />
           <PhArrowsClockwise v-else :size="18" />
         </button>
-        <!-- Toggle Icon -->
-        <PhCaretDown
-          :size="20"
-          class="text-text-secondary transition-transform duration-200"
-          :class="{ 'rotate-180': showSummary }"
-        />
       </div>
     </div>
 
     <!-- Summary Content -->
     <Transition name="summary-content">
-      <div v-if="showSummary" class="summary-content mt-3">
+      <div
+        v-if="showSummary && !shouldShowManualTrigger"
+        :id="summaryContentId"
+        class="summary-content mt-1 border-t border-border/70 pt-2.5 pb-1.5"
+      >
         <!-- Loading State -->
         <div
           v-if="isLoadingSummary || shouldReserveAutoSummary"
-          class="summary-loading-state flex flex-col items-center justify-center gap-3 py-4"
+          class="flex flex-wrap items-center gap-x-2 gap-y-1 py-1 text-sm text-text-secondary"
+          role="status"
         >
-          <PhSpinnerGap :size="24" class="animate-spin text-accent" />
-          <div class="text-sm text-text-primary">
+          <PhSpinnerGap :size="16" class="animate-spin text-accent" aria-hidden="true" />
+          <span>
             {{
               props.summaryProvider === 'ai'
                 ? t('setting.content.generatingAISummary')
                 : t('setting.content.generatingSummary')
             }}
-          </div>
-          <div class="text-xs text-text-secondary">
+          </span>
+          <span v-if="isLoadingSummary" class="text-xs tabular-nums" aria-hidden="true">
             {{ t('article.summary.generatingSummaryTime', { seconds: loadingTime }) }}
-          </div>
-        </div>
-
-        <!-- Manual Trigger Button -->
-        <div v-else-if="shouldShowManualTrigger" class="flex flex-col items-center gap-2 py-4">
-          <div class="text-sm text-text-secondary text-center">
-            {{ t('setting.content.summaryManualTriggerDesc') }}
-          </div>
-          <button
-            type="button"
-            class="flex items-center gap-2 px-4 py-2 bg-accent text-white rounded-lg hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg-secondary active:bg-accent-hover active:brightness-90 transition-colors"
-            @click.stop="handleGenerateSummary"
-            @keydown.enter.stop
-            @keydown.space.stop
-          >
-            <PhPlay :size="16" />
-            <span class="text-sm">{{ t('setting.content.generateSummary') }}</span>
-          </button>
+          </span>
         </div>
 
         <!-- Too Short Warning -->
@@ -290,13 +288,13 @@ async function handleSummaryLinkClick(event: MouseEvent) {
           </Transition>
 
           <!-- Summary Content -->
-          <div v-if="shouldShowTranslatedSummary || isTranslatingSummary" class="mb-3">
+          <div v-if="translationEnabled && (shouldShowTranslatedSummary || isTranslatingSummary)" class="mb-3">
             <div class="mb-1 text-[11px] text-text-secondary">
               {{ t('article.summary.translatedSummary') }}
             </div>
             <div
               v-if="shouldShowTranslatedSummary"
-              class="text-xs text-text-primary leading-snug select-text prose prose-xs max-w-none"
+              class="prose prose-sm max-w-none text-sm leading-relaxed text-text-primary select-text"
               @click="handleSummaryLinkClick"
               v-html="sanitizeArticleHTML(translatedSummary?.html || translatedSummary?.text)"
             ></div>
@@ -306,11 +304,12 @@ async function handleSummaryLinkClick(event: MouseEvent) {
             </div>
           </div>
 
-          <div v-if="shouldShowTranslatedSummary" class="mt-1 text-[11px] text-text-secondary">
+          <div v-if="shouldShowTranslatedSummary && !translationOnlyMode" class="mt-1 text-[11px] text-text-secondary">
             {{ t('article.summary.originalSummary') }}
           </div>
           <div
-            class="text-xs text-text-primary leading-snug select-text prose prose-xs max-w-none"
+            v-if="!shouldShowTranslatedSummary || !translationOnlyMode"
+            class="prose prose-sm max-w-none text-sm leading-relaxed text-text-primary select-text"
             @click="handleSummaryLinkClick"
             v-html="sanitizeArticleHTML(summaryResult.html || summaryResult.summary)"
           ></div>
@@ -341,10 +340,6 @@ async function handleSummaryLinkClick(event: MouseEvent) {
   transition:
     background-color 0.2s ease,
     border-color 0.2s ease;
-}
-
-.summary-loading-state {
-  min-height: 4.75rem;
 }
 
 /* Content Transitions */

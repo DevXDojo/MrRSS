@@ -1,20 +1,17 @@
 <script setup lang="ts">
-import { ref, computed, watch, type Ref, type ComputedRef } from 'vue';
+import { ref, computed, watch, useId, nextTick, useTemplateRef, type Ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhLightning, PhPlus, PhFunnel, PhListChecks } from '@phosphor-icons/vue';
-import RuleLogicConnector from './RuleLogicConnector.vue';
+import { PhPlus } from '@phosphor-icons/vue';
+import ConditionGroups from './ConditionGroups.vue';
 import RuleAction from './RuleAction.vue';
 import RuleConditionItem from './RuleConditionItem.vue';
-import {
-  useRuleOptions,
-  type Condition,
-  isMultiSelectField,
-} from '@/composables/rules/useRuleOptions';
+import { useRuleOptions, type Condition } from '@/composables/rules/useRuleOptions';
 import { useRuleConditions } from '@/composables/rules/useRuleConditions';
 import { useRuleActions } from '@/composables/rules/useRuleActions';
-import BaseModal from '@/components/common/BaseModal.vue';
-import ModalFooter from '@/components/common/ModalFooter.vue';
-import TipBox from '@/components/settings/base/TipBox.vue';
+import OverlayTabs from '@/components/common/OverlayTabs.vue';
+import SettingsEditorDialog from '@/components/settings/base/SettingsEditorDialog.vue';
+import { useSettingsEditorGuard } from '@/composables/ui/useSettingsEditorGuard';
+import { useConditionValidation } from '@/composables/rules/useConditionValidation';
 
 const { t } = useI18n();
 
@@ -44,12 +41,12 @@ interface Rule {
 }
 
 interface Props {
-  show?: boolean;
   rule?: Rule | null;
+  saving?: boolean;
+  saveFailed?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  show: false,
   rule: null,
 });
 
@@ -95,14 +92,30 @@ const hasUnsavedChanges = computed(() => {
 });
 
 // Computed title
-const modalTitle = computed(() => {
+const editorTitle = computed(() => {
   return props.rule ? t('modal.rule.editRule') : t('modal.rule.addRule');
 });
+const nameId = useId();
+const paneId = useId();
+const conditionValidation = useConditionValidation(conditions, paneId + '-panel-conditions');
+const addActionButton = useTemplateRef<HTMLButtonElement>('addActionButton');
+const activePane = ref<'conditions' | 'actions'>('conditions');
+const panes = computed(() => [
+  { id: 'conditions' as const, label: t('modal.rule.condition') },
+  { id: 'actions' as const, label: t('modal.rule.actions') },
+]);
+const { canLeave, dismiss } = useSettingsEditorGuard(
+  () => hasUnsavedChanges.value,
+  () => !!props.saving,
+  () => emit('close')
+);
 
 // Initialize form when rule changes
 watch(
   () => props.rule,
   (newRule) => {
+    activePane.value = 'conditions';
+    conditionValidation.resetValidation();
     if (newRule) {
       ruleName.value = newRule.name || '';
       conditions.value = newRule.conditions ? JSON.parse(JSON.stringify(newRule.conditions)) : [];
@@ -126,6 +139,7 @@ watch(
 // Condition helpers
 function addCondition(): void {
   addConditionHelper(conditions.value);
+  conditionValidation.focusValue(conditions.value.length - 1);
 }
 
 function removeCondition(index: number): void {
@@ -153,15 +167,18 @@ function updateAction(index: number, value: string): void {
   updateActionHelper(actions, index, value);
 }
 
-// Form validation
-const isValid: ComputedRef<boolean> = computed(() => {
-  return actions.value.length > 0;
-});
-
 // Save handler
 function handleSave(): void {
-  if (!isValid.value) {
-    window.showToast(t('setting.rule.noActionsSelected'), 'warning');
+  if (props.saving) return;
+  if (
+    !conditionValidation.validate(() => {
+      activePane.value = 'conditions';
+    })
+  )
+    return;
+  if (!actions.value.length) {
+    activePane.value = 'actions';
+    void nextTick(() => addActionButton.value?.focus());
     return;
   }
 
@@ -169,97 +186,68 @@ function handleSave(): void {
     id: props.rule ? props.rule.id : Date.now(),
     name: ruleName.value || t('modal.rule.rules'),
     enabled: props.rule ? props.rule.enabled : true,
-    conditions: conditions.value.filter((c) => {
-      if (isMultiSelectField(c.field)) {
-        return c.values && c.values.length > 0;
-      }
-      return c.value !== '';
-    }),
+    conditions: [...conditions.value],
     actions: [...actions.value],
   };
 
   emit('save', rule);
 }
-
-async function handleClose(checkUnsaved = false): Promise<void> {
-  // Check for unsaved changes if requested
-  if (checkUnsaved && hasUnsavedChanges.value) {
-    const confirmed = await window.showConfirm({
-      title: t('modal.common.unsavedChangesTitle'),
-      message: t('modal.common.unsavedChangesMessage'),
-      confirmText: t('common.action.discard'),
-      cancelText: t('common.cancel'),
-      isDanger: true,
-    });
-
-    if (!confirmed) {
-      return;
-    }
-  }
-
-  emit('close');
-}
 </script>
 
 <template>
-  <BaseModal v-if="show" size="2xl" :z-index="70" @close="handleClose(true)">
-    <!-- Custom Header -->
-    <template #header>
-      <h3 class="text-lg font-semibold m-0 flex items-center gap-2 text-text-primary">
-        <PhLightning :size="20" />
-        {{ modalTitle }}
-      </h3>
-    </template>
-
-    <!-- Content -->
-    <div class="px-4 sm:px-6 pt-6 sm:pt-8 pb-20 sm:pb-24 space-y-6">
+  <SettingsEditorDialog
+    :title="editorTitle"
+    :busy="saving"
+    :before-close="canLeave"
+    @close="emit('close')"
+  >
+    <fieldset :disabled="saving" class="min-w-0 space-y-4">
       <!-- Rule Name -->
-      <div class="space-y-2">
-        <label class="block text-sm font-medium text-text-primary">{{
+      <div class="space-y-1">
+        <label :for="nameId" class="block text-sm font-medium text-text-primary">{{
           t('modal.rule.name')
         }}</label>
         <input
           v-model="ruleName"
+          :id="nameId"
           type="text"
           :placeholder="t('modal.rule.namePlaceholder')"
           class="input-field w-full"
         />
       </div>
 
-      <!-- Conditions Section -->
-      <div class="space-y-3">
-        <div class="flex items-center justify-between">
-          <label class="flex items-center gap-2 text-sm font-medium text-text-primary">
-            <PhFunnel :size="16" />
-            {{ t('modal.rule.condition') }}
-          </label>
-        </div>
+      <OverlayTabs
+        v-model="activePane"
+        :id-prefix="paneId"
+        :label="editorTitle"
+        :items="panes"
+        :disabled="saving"
+      />
 
-        <!-- Logic Precedence Tip -->
-        <TipBox type="help" :title="t('modal.rule.logicPrecedence')" />
+      <div
+        v-show="activePane === 'conditions'"
+        :id="paneId + '-panel-conditions'"
+        :aria-labelledby="paneId + '-tab-conditions'"
+        role="tabpanel"
+        class="space-y-2"
+      >
 
         <!-- Empty state -->
-        <div
-          v-if="conditions.length === 0"
-          class="text-center text-text-secondary py-4 bg-bg-secondary rounded-lg border border-border"
-        >
+        <div v-if="conditions.length === 0" class="py-1 text-text-secondary">
           <p class="text-sm">{{ t('modal.filter.conditionAlways') }}</p>
         </div>
 
         <!-- Condition list -->
-        <div v-else class="space-y-3">
-          <div v-for="(condition, index) in conditions" :key="condition.id">
-            <!-- Logic connector -->
-            <RuleLogicConnector
-              v-if="index > 0"
-              :logic="condition.logic || 'and'"
-              @update="(logic) => (condition.logic = logic)"
-            />
-
-            <!-- Condition card -->
+        <ConditionGroups
+          v-else
+          :conditions="conditions"
+          @update:logic="(index, logic) => (conditions[index].logic = logic)"
+        >
+          <template #default="{ condition, index }">
             <RuleConditionItem
               :condition="condition"
               :index="index"
+              :incomplete="conditionValidation.isIncomplete(condition)"
               @update:field="
                 (value) => {
                   condition.field = value;
@@ -272,38 +260,30 @@ async function handleClose(checkUnsaved = false): Promise<void> {
               @update:negate="handleToggleNegate(index)"
               @remove="removeCondition(index)"
             />
-          </div>
-        </div>
+          </template>
+        </ConditionGroups>
 
         <!-- Add condition button -->
-        <button
-          class="btn-secondary w-full flex items-center justify-center gap-2"
-          @click="addCondition"
-        >
+        <button type="button" class="overlay-button overlay-ghost" @click="addCondition">
           <PhPlus :size="16" />
           {{ t('modal.rule.addCondition') }}
         </button>
       </div>
 
-      <!-- Actions Section -->
-      <div class="space-y-3">
-        <div class="flex items-center justify-between">
-          <label class="flex items-center gap-2 text-sm font-medium text-text-primary">
-            <PhListChecks :size="16" />
-            {{ t('modal.rule.actions') }}
-          </label>
-        </div>
-
+      <div
+        v-show="activePane === 'actions'"
+        :id="paneId + '-panel-actions'"
+        :aria-labelledby="paneId + '-tab-actions'"
+        role="tabpanel"
+        class="space-y-2"
+      >
         <!-- Empty state -->
-        <div
-          v-if="actions.length === 0"
-          class="text-center text-text-secondary py-4 bg-bg-secondary rounded-lg border border-border"
-        >
+        <div v-if="actions.length === 0" class="py-1 text-text-secondary">
           <p class="text-sm">{{ t('setting.rule.noActionsSelected') }}</p>
         </div>
 
         <!-- Action list -->
-        <div v-else class="space-y-2">
+        <div v-else class="space-y-1">
           <RuleAction
             v-for="(action, index) in actions"
             :key="index"
@@ -318,7 +298,9 @@ async function handleClose(checkUnsaved = false): Promise<void> {
 
         <!-- Add action button -->
         <button
-          class="btn-secondary w-full flex items-center justify-center gap-2"
+          ref="addActionButton"
+          type="button"
+          class="overlay-button overlay-ghost"
           :disabled="actions.length >= actionOptions.length"
           @click="addAction"
         >
@@ -326,33 +308,39 @@ async function handleClose(checkUnsaved = false): Promise<void> {
           {{ t('modal.rule.addAction') }}
         </button>
       </div>
-    </div>
+    </fieldset>
 
     <!-- Footer -->
     <template #footer>
-      <ModalFooter
-        align="right"
-        :secondary-button="{
-          label: t('common.cancel'),
-          onClick: () => handleClose(true),
-        }"
-        :primary-button="{
-          label: t('common.action.saveChanges'),
-          disabled: !isValid,
-          onClick: handleSave,
-        }"
-      />
+      <p v-if="saveFailed" role="alert" class="mr-auto text-xs text-red-600 dark:text-red-400">
+        {{ t('common.errors.savingSettings') }}
+      </p>
+      <button
+        type="button"
+        class="overlay-button overlay-secondary"
+        :disabled="saving"
+        @click="dismiss"
+      >
+        {{ t('common.cancel') }}
+      </button>
+      <button
+        type="button"
+        class="overlay-button overlay-primary"
+        :disabled="saving"
+        @click="handleSave"
+      >
+        {{ saving ? t('common.action.saving') : t('common.action.saveChanges') }}
+      </button>
     </template>
-  </BaseModal>
+  </SettingsEditorDialog>
 </template>
 
 <style scoped>
 @reference "../../../style.css";
 .input-field {
-  @apply p-2 border border-border rounded-md bg-bg-primary text-text-primary text-sm focus:border-accent focus:outline-none transition-colors;
-  height: 38px;
-}
-.btn-secondary {
-  @apply bg-bg-tertiary text-text-primary border border-border px-4 py-2.5 rounded-lg cursor-pointer font-medium hover:bg-bg-secondary transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  @apply p-2 border rounded-md text-text-primary text-sm transition-colors;
+  min-height: var(--ui-control-height);
+  border-color: var(--overlay-line);
+  background-color: var(--overlay-inset);
 }
 </style>

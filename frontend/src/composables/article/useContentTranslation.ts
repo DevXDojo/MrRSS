@@ -100,35 +100,8 @@ export function extractTextWithPlaceholders(element: HTMLElement): {
   // Clone the element to avoid modifying the original
   const clone = element.cloneNode(true) as HTMLElement;
 
-  // First, handle hyperlinks specially
-  let linkIndex = 0;
-  const links = clone.querySelectorAll('a');
-  links.forEach((link) => {
-    const startMarker = `${LINK_START_PREFIX}${linkIndex}`;
-    const endMarker = `${linkIndex}${LINK_END_SUFFIX}`;
-
-    // Store hyperlink information
-    const attributes: Record<string, string> = {};
-    Array.from(link.attributes).forEach((attr) => {
-      attributes[attr.name] = attr.value;
-    });
-
-    hyperlinks.push({
-      startMarker,
-      endMarker,
-      href: link.getAttribute('href') || '',
-      attributes,
-    });
-
-    // Replace the link with markers around its text content
-    const textContent = link.textContent || '';
-    const markedText = document.createTextNode(`${startMarker}${textContent}${endMarker}`);
-    link.parentNode?.replaceChild(markedText, link);
-
-    linkIndex++;
-  });
-
-  // Then handle other preserved elements (excluding hyperlinks)
+  // Capture inline elements before flattening link labels, so a formula or
+  // code span inside a link keeps its own placeholder.
   const elementsToPreserve = clone.querySelectorAll(PRESERVED_SELECTORS.join(','));
 
   let index = 0;
@@ -157,6 +130,18 @@ export function extractTextWithPlaceholders(element: HTMLElement): {
     el.parentNode?.replaceChild(placeholderText, el);
 
     index++;
+  });
+
+  clone.querySelectorAll('a').forEach((link, index) => {
+    const startMarker = `${LINK_START_PREFIX}${index}`;
+    const endMarker = `${index}${LINK_END_SUFFIX}`;
+    const attributes = Object.fromEntries(
+      Array.from(link.attributes, ({ name, value }) => [name, value])
+    );
+    hyperlinks.push({ startMarker, endMarker, href: link.getAttribute('href') || '', attributes });
+    link.replaceWith(
+      document.createTextNode(`${startMarker}${link.textContent || ''}${endMarker}`)
+    );
   });
 
   // Get the text content with placeholders and link markers
@@ -201,7 +186,7 @@ export function restorePreservedElements(
       const attrString = Object.entries(attributes)
         .map(([key, value]) => `${key}="${escapeAttributeValue(value)}"`)
         .join(' ');
-      const linkHTML = `<a ${attrString}>${linkText}</a>`;
+      const linkHTML = `<a ${attrString}>${escapeAttributeValue(linkText)}</a>`;
 
       // Store in map
       const mapRegex = new RegExp(

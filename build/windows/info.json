@@ -1,10 +1,12 @@
 {
 	"fixed": {
-		"file_version": "1.3.42"
+		"file_version": "1.4.3.0",
+		"product_version": "1.4.3.0"
 	},
 	"info": {
-		"0000": {
-			"ProductVersion": "1.3.42",
+		"0409": {
+			"FileVersion": "1.4.3",
+			"ProductVersion": "1.4.3",
 			"CompanyName": "Ch3nyang",
 			"FileDescription": "MrRSS",
 			"LegalCopyright": "Copyright © 2026",

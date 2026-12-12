@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { useAppStore } from '@/stores/app';
 import { useI18n } from 'vue-i18n';
-import { ref, onMounted, watch, type Ref } from 'vue';
+import { nextTick, ref, watch, useTemplateRef, type Ref } from 'vue';
 import { useRuleBackup } from '@/composables/rules/useRuleBackup';
 import { PhLightning, PhPlus, PhDownloadSimple, PhUploadSimple } from '@phosphor-icons/vue';
-import RuleEditorModal from '../../rules/RuleEditorModal.vue';
+import RuleEditor from '../../rules/RuleEditor.vue';
 import RuleItem from './RuleItem.vue';
 import type { Condition } from '@/composables/rules/useRuleOptions';
 import type { SettingsData } from '@/types/settings';
-import { ButtonControl, SettingGroup, SettingItem } from '@/components/settings';
+import { ButtonControl, SettingGroup } from '@/components/settings';
+import { useSettingsEditorNavigation } from '@/composables/ui/useSettingsEditorGuard';
 
 const store = useAppStore();
 const { t } = useI18n();
@@ -43,15 +44,14 @@ const draggingRuleId: Ref<number | null> = ref(null);
 const dragOverRuleId: Ref<number | null> = ref(null);
 const dropBeforeTarget: Ref<boolean> = ref(true);
 
-// Modal states
+const canLeaveEditor = useSettingsEditorNavigation();
 const showRuleEditor = ref(false);
 const editingRule: Ref<Rule | null> = ref(null);
 const applyingRuleId: Ref<number | null> = ref(null);
-
-// Load rules from settings
-onMounted(() => {
-  loadRules();
-});
+const savingRules = ref(false);
+const saveFailed = ref(false);
+const addControl = useTemplateRef<InstanceType<typeof ButtonControl>>('addControl');
+let editorTrigger: HTMLElement | null = null;
 
 function loadRules() {
   if (props.settings.rules) {
@@ -87,35 +87,62 @@ watch(
 );
 
 // Save rules to settings
-async function saveRules() {
+async function saveRules(nextRules: Rule[], editor = false) {
+  if (savingRules.value || importing.value) return false;
+  savingRules.value = true;
+  saveFailed.value = false;
   try {
-    // No transformation needed - feed_type values are already codes
-    const updatedSettings = { ...props.settings, rules: JSON.stringify(rules.value) };
-    emit('update:settings', updatedSettings);
-    await fetch('/api/settings', {
+    const serialized = JSON.stringify(nextRules);
+    const response = await fetch('/api/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ rules: updatedSettings.rules }),
+      body: JSON.stringify({ rules: serialized }),
     });
+    if (!response.ok) throw new Error(`Failed to save rules (${response.status})`);
+    rules.value = nextRules;
+    emit('update:settings', { ...props.settings, rules: serialized });
+    return true;
   } catch (e) {
     console.error('Error saving rules:', e);
+    if (editor) saveFailed.value = true;
+    else window.showToast(t('common.errors.savingSettings'), 'error');
+    return false;
+  } finally {
+    savingRules.value = false;
   }
 }
 
-// Add new rule
-function addRule() {
-  editingRule.value = null;
+async function openEditor(rule: Rule | null, trigger: EventTarget | null) {
+  if (!(trigger instanceof HTMLElement) || savingRules.value || importing.value) return;
+  if (showRuleEditor.value && editingRule.value?.id === rule?.id) return;
+  if (!(await canLeaveEditor())) return;
+  editorTrigger = trigger;
+  editingRule.value = rule ? { ...rule } : null;
+  saveFailed.value = false;
   showRuleEditor.value = true;
 }
 
-// Edit existing rule
-function editRule(rule: Rule): void {
-  editingRule.value = { ...rule };
-  showRuleEditor.value = true;
+function addRule() {
+  const trigger = addControl.value?.$el;
+  if (trigger instanceof HTMLElement) void openEditor(null, trigger);
+}
+
+async function closeEditor() {
+  showRuleEditor.value = false;
+  editingRule.value = null;
+  saveFailed.value = false;
+  await nextTick();
+  const trigger = editorTrigger?.isConnected ? editorTrigger : addControl.value?.$el;
+  if (trigger instanceof HTMLElement) {
+    trigger.focus({ preventScroll: true });
+    trigger.scrollIntoView?.({ block: 'nearest' });
+  }
 }
 
 // Delete rule
 async function deleteRule(ruleId: number): Promise<void> {
+  if (savingRules.value || importing.value) return;
+  if (showRuleEditor.value && editingRule.value?.id === ruleId && !(await canLeaveEditor())) return;
   const confirmed = await window.showConfirm({
     title: t('modal.rule.deleteConfirmTitle'),
     message: t('modal.rule.deleteConfirmMessage'),
@@ -126,38 +153,28 @@ async function deleteRule(ruleId: number): Promise<void> {
 
   if (!confirmed) return;
 
-  rules.value = rules.value.filter((r) => r.id !== ruleId);
-  await saveRules();
+  if (!(await saveRules(rules.value.filter((rule) => rule.id !== ruleId)))) return;
+  if (editingRule.value?.id === ruleId) await closeEditor();
   window.showToast(t('modal.rule.deletedSuccess'), 'success');
 }
 
 // Toggle rule enabled state
 async function toggleRuleEnabled(rule: Rule): Promise<void> {
-  rule.enabled = !rule.enabled;
-  await saveRules();
+  await saveRules(
+    rules.value.map((item) => (item.id === rule.id ? { ...item, enabled: !item.enabled } : item))
+  );
 }
 
 // Save rule from editor
 async function handleSaveRule(rule: Rule): Promise<void> {
-  // Check if this is a new rule (editingRule is null or has no id)
-  const isNew = !editingRule.value || !editingRule.value.id;
-
-  if (editingRule.value && editingRule.value.id) {
-    // Update existing rule
-    const index = rules.value.findIndex((r) => r.id === rule.id);
-    if (index !== -1) {
-      rules.value[index] = rule;
-    }
-  } else {
-    // Add new rule
-    rule.id = Date.now();
-    rule.enabled = true;
-    rule.position = rules.value.length; // Add to the end
-    rules.value.push(rule);
-  }
-
-  await saveRules();
-  showRuleEditor.value = false;
+  const isNew = !editingRule.value;
+  const nextRules = isNew
+    ? [...rules.value, { ...rule, position: rules.value.length }]
+    : rules.value.map((item) =>
+        item.id === rule.id ? { ...rule, enabled: item.enabled, position: item.position } : item
+      );
+  if (!(await saveRules(nextRules, true))) return;
+  await closeEditor();
   window.showToast(t('modal.rule.savedSuccess'), 'success');
 
   // Apply rule to existing articles when adding a new rule
@@ -196,6 +213,10 @@ async function applyRule(rule: Rule): Promise<void> {
 
 // Drag and drop handlers
 function onDragStart(ruleId: number, event: DragEvent) {
+  if (savingRules.value || importing.value) {
+    event.preventDefault();
+    return;
+  }
   draggingRuleId.value = ruleId;
   if (event.dataTransfer) {
     event.dataTransfer.effectAllowed = 'move';
@@ -273,7 +294,8 @@ async function onDrop(targetRuleId: number, event: DragEvent) {
   }
 
   // Remove the dragged rule from its current position
-  const [draggedRule] = rules.value.splice(draggedIndex, 1);
+  const reordered = [...rules.value];
+  const [draggedRule] = reordered.splice(draggedIndex, 1);
 
   // Calculate the correct insertion index
   // If dragged item was before target, after removing it, target's index shifts down by 1
@@ -285,19 +307,13 @@ async function onDrop(targetRuleId: number, event: DragEvent) {
   // Insert at the calculated position
   if (dropBeforeTarget.value) {
     // Insert before target (already adjusted insertIndex points to target)
-    rules.value.splice(insertIndex, 0, draggedRule);
+    reordered.splice(insertIndex, 0, draggedRule);
   } else {
     // Insert after target
-    rules.value.splice(insertIndex + 1, 0, draggedRule);
+    reordered.splice(insertIndex + 1, 0, draggedRule);
   }
 
-  // Update all positions to match current array order
-  rules.value.forEach((rule, index) => {
-    rule.position = index;
-  });
-
-  // Save the new order
-  await saveRules();
+  await saveRules(reordered.map((rule, position) => ({ ...rule, position })));
 
   onDragEnd();
 }
@@ -305,23 +321,23 @@ async function onDrop(targetRuleId: number, event: DragEvent) {
 
 <template>
   <div class="space-y-4 sm:space-y-6">
-    <SettingGroup :icon="PhLightning" :title="t('modal.rule.rules')">
-      <!-- Header with description and add button -->
-      <SettingItem
-        :icon="PhLightning"
-        :title="t('modal.rule.rules')"
-        :description="t('modal.rule.rulesDesc')"
-        class="mb-2 sm:mb-3"
-      >
+    <SettingGroup
+      data-setting-id="modal.rule.rules"
+      :icon="PhLightning"
+      :title="t('modal.rule.rules')"
+    >
+      <template #actions>
         <ButtonControl
+          ref="addControl"
+          data-setting-id="setting.rule.addRule"
           :label="t('setting.rule.addRule')"
           :icon="PhPlus"
           type="secondary"
+          class="text-xs"
+          aria-haspopup="dialog"
+          :disabled="savingRules || importing"
           @click="addRule"
         />
-      </SettingItem>
-
-      <div class="flex flex-wrap gap-2 mb-4">
         <input
           ref="fileInput"
           type="file"
@@ -330,74 +346,79 @@ async function onDrop(targetRuleId: number, event: DragEvent) {
           @change="upload"
         />
         <ButtonControl
+          data-setting-id="setting.rule.exportRules"
           :label="t('setting.rule.exportRules')"
           :icon="PhDownloadSimple"
           type="secondary"
+          class="text-xs"
           :disabled="rules.length === 0"
           @click="download"
         />
         <ButtonControl
+          data-setting-id="setting.rule.importRules"
           :label="t('setting.rule.importRules')"
           :icon="PhUploadSimple"
           type="secondary"
-          :disabled="importing"
+          class="text-xs"
+          :disabled="importing || savingRules"
           @click="fileInput?.click()"
         />
-      </div>
+      </template>
       <!-- Empty state -->
       <div v-if="rules.length === 0" class="empty-state">
-        <PhLightning :size="48" class="mx-auto mb-3 opacity-30" />
-        <p class="text-text-secondary text-sm sm:text-base">{{ t('setting.rule.noRules') }}</p>
-        <p class="text-text-secondary text-xs mt-1">{{ t('setting.rule.noRulesHint') }}</p>
+        <p class="text-sm text-text-secondary">{{ t('setting.rule.noRules') }}</p>
+        <p class="text-xs text-text-secondary">{{ t('setting.rule.noRulesHint') }}</p>
       </div>
 
       <!-- Rules List -->
-      <div v-else class="rules-list">
+      <div v-else-if="rules.length" class="rules-list">
         <transition-group name="rule-reorder">
-          <RuleItem
-            v-for="rule in rules"
-            :key="rule.id"
-            :rule="rule"
-            :is-applying="applyingRuleId === rule.id"
-            :is-dragging="draggingRuleId === rule.id"
-            :is-drag-over="dragOverRuleId === rule.id"
-            :is-drop-before="dragOverRuleId === rule.id && dropBeforeTarget"
-            @toggle-enabled="toggleRuleEnabled(rule)"
-            @apply="applyRule(rule)"
-            @edit="editRule(rule)"
-            @delete="deleteRule(rule.id)"
-            @drag-start="onDragStart(rule.id, $event)"
-            @drag-end="onDragEnd"
-            @drag-over="onDragOver(rule.id, $event)"
-            @drag-leave="onDragLeave($event)"
-            @drop="onDrop(rule.id, $event)"
-          />
+          <div v-for="rule in rules" :key="rule.id" class="rule-record">
+            <RuleItem
+              :rule="rule"
+              :disabled="savingRules || importing"
+              :is-applying="applyingRuleId === rule.id"
+              :is-dragging="draggingRuleId === rule.id"
+              :is-drag-over="dragOverRuleId === rule.id"
+              :is-drop-before="dragOverRuleId === rule.id && dropBeforeTarget"
+              @toggle-enabled="toggleRuleEnabled(rule)"
+              @apply="applyRule(rule)"
+              @edit="openEditor(rule, $event.currentTarget)"
+              @delete="deleteRule(rule.id)"
+              @drag-start="onDragStart(rule.id, $event)"
+              @drag-end="onDragEnd"
+              @drag-over="onDragOver(rule.id, $event)"
+              @drag-leave="onDragLeave($event)"
+              @drop="onDrop(rule.id, $event)"
+            />
+          </div>
         </transition-group>
       </div>
     </SettingGroup>
-  </div>
-
-  <!-- Rule Editor Modal (Teleported to body) -->
-  <Teleport to="body">
-    <RuleEditorModal
+    <RuleEditor
       v-if="showRuleEditor"
-      :show="showRuleEditor"
       :rule="editingRule"
-      @close="showRuleEditor = false"
+      :saving="savingRules || importing"
+      :save-failed="saveFailed"
+      @close="closeEditor"
       @save="handleSaveRule"
     />
-  </Teleport>
+  </div>
 </template>
 
 <style scoped>
 @reference "../../../../style.css";
+.setting-group :deep(.setting-group-label) {
+  @apply sr-only;
+}
+
 .empty-state {
-  @apply text-center py-8 sm:py-12;
+  @apply px-3 py-2;
 }
 
 /* Rules list container */
 .rules-list {
-  @apply space-y-2 sm:space-y-3;
+  @apply divide-y divide-border;
   position: relative;
 }
 
@@ -423,5 +444,13 @@ async function onDrop(targetRuleId: number, event: DragEvent) {
   position: absolute;
   width: 100%;
   z-index: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rule-reorder-move,
+  .rule-reorder-enter-active,
+  .rule-reorder-leave-active {
+    transition: none;
+  }
 }
 </style>

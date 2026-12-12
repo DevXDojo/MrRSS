@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import type { DiscoveredFeed } from '@/composables/discovery/useDiscoverAllFeeds';
+import type { DiscoveredFeed } from '@/types/discovery';
 import DiscoveredFeedItem from './DiscoveredFeedItem.vue';
 
 const { t } = useI18n();
@@ -9,6 +9,7 @@ interface Props {
   discoveredFeeds: DiscoveredFeed[];
   selectedFeeds: Set<number>;
   allSelected: boolean;
+  busy?: boolean;
 }
 
 defineProps<Props>();
@@ -28,25 +29,36 @@ function selectAll() {
 </script>
 
 <template>
-  <div class="mb-4 flex items-center justify-between bg-bg-secondary rounded-lg p-3">
-    <p class="text-sm font-medium text-text-primary">
+  <div class="discovery-results-header overlay-divider flex flex-wrap items-center justify-between gap-x-2 border-b pb-2">
+    <p class="discovery-results-title">
       {{ t('modal.discovery.foundFeeds', { count: discoveredFeeds.length }) }}
     </p>
-    <button
-      class="text-sm text-accent hover:text-accent-hover font-medium px-3 py-1 rounded hover:bg-accent/10 transition-colors"
-      @click="selectAll"
-    >
+    <button type="button" class="overlay-button overlay-secondary" :disabled="busy" @click="selectAll">
       {{ allSelected ? t('common.action.deselectAll') : t('common.search.selectAll') }}
     </button>
   </div>
 
-  <div class="space-y-3">
+  <ul class="divide-y divide-[var(--overlay-line)]">
     <DiscoveredFeedItem
       v-for="(feed, index) in discoveredFeeds"
-      :key="index"
+      :key="feed.rss_feed"
       :feed="feed"
       :is-selected="selectedFeeds.has(index)"
+      :disabled="busy"
       @toggle="toggleFeedSelection(index)"
     />
-  </div>
+  </ul>
 </template>
+
+<style scoped>
+.discovery-results-title {
+  font: 700 calc(1.25rem * var(--ui-font-scale)) / 1.25 var(--ui-font-family);
+}
+
+.discovery-results-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--overlay-paper);
+}
+</style>

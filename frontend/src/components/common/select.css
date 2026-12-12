@@ -34,58 +34,77 @@
 
 /* Dropdown menu */
 .select-dropdown {
-  @apply border border-border bg-bg-primary;
-  @apply overflow-y-auto shadow-lg scroll-smooth;
-  border-radius: var(--ui-radius-surface);
+  @apply overflow-y-auto scroll-smooth;
+  overscroll-behavior: contain;
+  padding: 0.25rem;
   /* Position and dimensions are set via inline styles by useSelect */
 }
 
 /* Select option */
 .select-option {
   @apply flex items-center gap-2 px-2 sm:px-3 py-1.5 sm:py-2 cursor-pointer;
-  @apply text-text-primary hover:bg-bg-tertiary;
+  @apply text-text-primary;
   @apply text-xs sm:text-sm;
   min-height: 36px;
+  border-radius: var(--ui-radius-control);
   transition: background-color var(--ui-transition-fast);
 }
 
-.select-option:disabled {
+.select-option:not(.disabled):is(:hover, .focused) {
+  background-color: var(--overlay-hover);
+}
+
+.select-option.disabled {
   @apply opacity-50 cursor-not-allowed hover:bg-transparent;
 }
 
 .select-option.selected {
-  background-color: var(--accent-color);
-  color: white;
-  transition:
-    background-color var(--ui-transition-fast),
-    filter var(--ui-transition-fast);
+  background-color: var(--overlay-hover);
+  color: var(--text-primary);
+  font-weight: 600;
 }
 
 /* Keep selected options identifiable while still providing pointer feedback. */
 .select-option.selected:hover,
 .select-option.selected.focused {
-  background-color: var(--accent-color);
-  filter: brightness(0.88);
+  background-color: color-mix(in srgb, var(--accent-color) 17%, var(--overlay-paper));
 }
 
 /* Ensure child elements also display correctly in selected state */
 .select-option.selected .text-accent,
 .select-option.selected svg {
-  color: white !important;
+  color: var(--accent-color);
 }
 
 /* Selected checkbox should have white checkmark */
 .select-option.selected .select-checkbox {
-  accent-color: white;
+  accent-color: var(--accent-color);
 }
 
-.select-option.focused {
-  @apply bg-bg-tertiary;
+/*
+ * Neutral dropdown variant (`dropdownClass="select-dropdown-neutral"`):
+ * keeps the selection highlight in theme greys instead of the accent fill, for
+ * controls that must stay monochrome (e.g. the statistics interval selector).
+ */
+.select-dropdown-neutral .select-option.selected {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+  font-weight: 600;
 }
 
-/* Selected items should not apply focus styles */
-.select-option.selected.focused {
-  background-color: var(--accent-color) !important;
+.select-dropdown-neutral .select-option.selected:hover,
+.select-dropdown-neutral .select-option.selected.focused {
+  background-color: var(--bg-tertiary);
+  filter: brightness(0.96);
+}
+
+.select-dropdown-neutral .select-option.selected .text-accent,
+.select-dropdown-neutral .select-option.selected svg {
+  color: inherit !important;
+}
+
+.select-dropdown-neutral .select-option.selected .select-checkbox {
+  accent-color: var(--accent-color);
 }
 
 /* Option group label */
@@ -121,7 +140,7 @@
   position: sticky;
   top: 0;
   z-index: 20;
-  background-color: var(--bg-primary);
+  background-color: var(--overlay-paper);
 }
 
 .select-search input {

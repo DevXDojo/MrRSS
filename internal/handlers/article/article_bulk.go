@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"strconv"
@@ -13,11 +14,48 @@ import (
 	"MrRSS/internal/handlers/response"
 )
 
-const maxBatchReadArticles = 5000
+const maxBatchArticles = 5000
 
 type BatchReadRequest struct {
 	IDs  []int64 `json:"ids"`
 	Read bool    `json:"read"`
+}
+
+type BatchStatusRequest struct {
+	IDs    []int64                     `json:"ids" validate:"required,min=1,max=5000"`
+	Status database.ArticleBatchStatus `json:"status" validate:"required"`
+	Value  *bool                       `json:"value" validate:"required"`
+}
+
+func decodeArticleBatch(w http.ResponseWriter, r *http.Request, target any) error {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128*1024))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(target); err != nil {
+		return errors.New("invalid article batch request")
+	}
+	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
+		return errors.New("invalid article batch request")
+	}
+	return nil
+}
+
+func validateBatchArticleIDs(requested []int64) ([]int64, error) {
+	if len(requested) == 0 || len(requested) > maxBatchArticles {
+		return nil, errors.New("article selection must contain between 1 and 5000 IDs")
+	}
+	ids := make([]int64, 0, len(requested))
+	seen := make(map[int64]struct{}, len(requested))
+	for _, id := range requested {
+		if id <= 0 {
+			return nil, errors.New("article IDs must be positive")
+		}
+		if _, exists := seen[id]; exists {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	return ids, nil
 }
 
 // HandleGetUnreadCounts returns unread counts for all feeds.
@@ -208,29 +246,14 @@ func HandleMarkArticlesRead(h *core.Handler, w http.ResponseWriter, r *http.Requ
 	}
 
 	var request BatchReadRequest
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128*1024))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&request); err != nil {
-		response.Error(w, errors.New("invalid batch read request"), http.StatusBadRequest)
+	if err := decodeArticleBatch(w, r, &request); err != nil {
+		response.Error(w, err, http.StatusBadRequest)
 		return
 	}
-	if len(request.IDs) == 0 || len(request.IDs) > maxBatchReadArticles {
-		response.Error(w, errors.New("article selection must contain between 1 and 5000 IDs"), http.StatusBadRequest)
+	ids, err := validateBatchArticleIDs(request.IDs)
+	if err != nil {
+		response.Error(w, err, http.StatusBadRequest)
 		return
-	}
-
-	ids := make([]int64, 0, len(request.IDs))
-	seen := make(map[int64]struct{}, len(request.IDs))
-	for _, id := range request.IDs {
-		if id <= 0 {
-			response.Error(w, errors.New("article IDs must be positive"), http.StatusBadRequest)
-			return
-		}
-		if _, exists := seen[id]; exists {
-			continue
-		}
-		seen[id] = struct{}{}
-		ids = append(ids, id)
 	}
 
 	syncReqs, err := h.DB.MarkArticlesReadWithSync(ids, request.Read)
@@ -246,6 +269,46 @@ func HandleMarkArticlesRead(h *core.Handler, w http.ResponseWriter, r *http.Requ
 		"success": true,
 		"updated": len(ids),
 	})
+}
+
+// HandleSetArticlesStatus applies a favorite or read-later state to selected articles.
+// @Summary      Update selected article favorites or read-later state
+// @Description  Set the requested state for up to 5000 article IDs. Favorite changes are queued for enabled reader services.
+// @Tags         articles
+// @Accept       json
+// @Produce      json
+// @Param        request  body  BatchStatusRequest  true  "Article IDs, status (favorite or read_later), and target boolean value"
+// @Success      200  {object}  map[string]interface{}
+// @Failure      400  {object}  map[string]string
+// @Failure      405  {object}  map[string]string
+// @Failure      500  {object}  map[string]string
+// @Router       /articles/status-batch [post]
+func HandleSetArticlesStatus(h *core.Handler, w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		response.Error(w, nil, http.StatusMethodNotAllowed)
+		return
+	}
+	var request BatchStatusRequest
+	if err := decodeArticleBatch(w, r, &request); err != nil {
+		response.Error(w, err, http.StatusBadRequest)
+		return
+	}
+	ids, err := validateBatchArticleIDs(request.IDs)
+	if err != nil {
+		response.Error(w, err, http.StatusBadRequest)
+		return
+	}
+	if request.Value == nil || (request.Status != database.ArticleBatchFavorite && request.Status != database.ArticleBatchReadLater) {
+		response.Error(w, errors.New("a supported article status and boolean value are required"), http.StatusBadRequest)
+		return
+	}
+	updated, err := h.DB.SetArticleBatchStatus(r.Context(), ids, request.Status, *request.Value)
+	if err != nil {
+		log.Printf("Failed to update selected article statuses: %v", err)
+		response.Error(w, nil, http.StatusInternalServerError)
+		return
+	}
+	response.JSON(w, map[string]interface{}{"success": true, "updated": updated})
 }
 
 // HandleClearReadLater removes all articles from the read later list.

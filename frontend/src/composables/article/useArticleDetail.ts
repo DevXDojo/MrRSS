@@ -32,10 +32,18 @@ export function useArticleDetail() {
   const { t, locale } = useI18n();
 
   const navigationArticles = computed(() => store.navigableArticles);
+  const relatedArticle = ref<Article>();
 
   const article = computed<Article | undefined>(() =>
-    navigationArticles.value.find((a) => a.id === store.currentArticleId)
+    navigationArticles.value.find((a) => a.id === store.currentArticleId) ??
+    (relatedArticle.value?.id === store.currentArticleId ? relatedArticle.value : undefined)
   );
+
+  function openRelatedArticle(nextArticle: Article) {
+    relatedArticle.value = nextArticle;
+    store.currentArticleId = nextArticle.id;
+    markAsReadIfNeeded(article.value ?? nextArticle);
+  }
 
   // Get current article index in the filtered list
   const currentArticleIndex = computed(() => {
@@ -944,6 +952,7 @@ export function useArticleDetail() {
   });
 
   return {
+    openRelatedArticle,
     // Reactive state
     article,
     showContent,

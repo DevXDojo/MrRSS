@@ -3,20 +3,17 @@
  */
 import { ref, type Ref } from 'vue';
 import type { FilterCondition } from '@/types/filter';
-import { useFilterFields } from './useFilterFields';
 
 export function useFilterConditions(initialConditions: FilterCondition[] = []) {
-  const { isMultiSelectField } = useFilterFields();
-
   const conditions: Ref<FilterCondition[]> = ref([]);
 
   /**
    * Initialize conditions from props
    */
   function initializeConditions(filters: FilterCondition[]): void {
-    if (filters && filters.length > 0) {
-      conditions.value = JSON.parse(JSON.stringify(filters));
-    }
+    conditions.value = Array.isArray(filters)
+      ? filters.map((condition) => ({ ...condition, values: [...(condition.values ?? [])] }))
+      : [];
   }
 
   /**
@@ -59,18 +56,6 @@ export function useFilterConditions(initialConditions: FilterCondition[] = []) {
     conditions.value = [];
   }
 
-  /**
-   * Validate and get valid conditions
-   */
-  function getValidConditions(): FilterCondition[] {
-    return conditions.value.filter((c) => {
-      if (isMultiSelectField(c.field)) {
-        return c.values && c.values.length > 0;
-      }
-      return c.value;
-    });
-  }
-
   // Initialize if provided
   if (initialConditions.length > 0) {
     initializeConditions(initialConditions);
@@ -83,6 +68,5 @@ export function useFilterConditions(initialConditions: FilterCondition[] = []) {
     removeCondition,
     toggleNegate,
     clearConditions,
-    getValidConditions,
   };
 }
