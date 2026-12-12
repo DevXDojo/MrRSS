@@ -10,16 +10,16 @@ import (
 )
 
 // HandleContentOptions reads or saves per-feed full-text extraction settings.
-// @Summary Feed content extraction settings
-// @Description Get or save content and removal CSS selectors for one feed.
+// @Summary Save feed content extraction settings
+// @Description Save content and removal CSS selectors and an encrypted, exact-origin Cookie. Omit cookie to keep it or send an empty string to remove it. Responses return has_cookie and never include the saved credential.
 // @Tags feeds
 // @Accept json
 // @Produce json
 // @Param id query int64 true "Feed ID"
+// @Param options body database.FeedContentOptions true "Extraction settings"
 // @Success 200 {object} database.FeedContentOptions
 // @Failure 400 {object} map[string]string
 // @Failure 404 {object} map[string]string
-// @Router /feeds/content-options [get]
 // @Router /feeds/content-options [post]
 func HandleContentOptions(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodPost {
@@ -50,6 +50,19 @@ func HandleContentOptions(h *core.Handler, w http.ResponseWriter, r *http.Reques
 			return
 		}
 	}
+	writeContentOptions(h, w, r, id)
+}
+
+// @Summary Get feed content extraction settings
+// @Description Read content and removal CSS selectors and the has_cookie flag. The saved Cookie is never returned.
+// @Tags feeds
+// @Produce json
+// @Param id query int64 true "Feed ID"
+// @Success 200 {object} database.FeedContentOptions
+// @Failure 400 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /feeds/content-options [get]
+func writeContentOptions(h *core.Handler, w http.ResponseWriter, r *http.Request, id int64) {
 	options, err := h.DB.GetFeedContentOptions(r.Context(), id)
 	if err != nil {
 		response.Error(w, err, http.StatusInternalServerError)

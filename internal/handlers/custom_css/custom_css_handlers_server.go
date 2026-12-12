@@ -25,7 +25,7 @@ const customCSSFileName = "custom_article.css"
 // @Accept       json
 // @Produce      json
 // @Success      501  {object}  map[string]string  "Not implemented error"
-// @Router       /custom-css/dialog [post]
+// @Router       /custom-css/upload-dialog [post]
 func HandleUploadCSSDialog(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	log.Printf("File dialog not available in server mode")
 	w.WriteHeader(http.StatusNotImplemented)
@@ -176,7 +176,7 @@ func HandleGetCSS(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 // @Produce      json
 // @Success      200  {object}  map[string]string  "Delete success (status, message)"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /custom-css [delete]
+// @Router       /custom-css/delete [delete]
 func HandleDeleteCSS(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodDelete && r.Method != http.MethodPost {
 		response.Error(w, nil, http.StatusMethodNotAllowed)

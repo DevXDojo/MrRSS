@@ -27,7 +27,7 @@ import (
 // @Failure      400  {object}  map[string]string  "Bad request (missing required fields)"
 // @Failure      401  {object}  map[string]string  "Authentication failed"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /email/imap/test [post]
+// @Router       /feeds/test-imap [post]
 func HandleTestIMAPConnection(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	log.Printf("[IMAP Test] Handler called, method: %s", r.Method)
 

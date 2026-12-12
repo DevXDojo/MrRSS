@@ -68,7 +68,7 @@ func HandleGetWindowState(h *core.Handler, w http.ResponseWriter, r *http.Reques
 // @Success      200  {string}  string  "Window state saved successfully"
 // @Failure      400  {object}  map[string]string  "Bad request"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /window/state [post]
+// @Router       /window/save [post]
 func HandleSaveWindowState(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		response.Error(w, nil, http.StatusMethodNotAllowed)

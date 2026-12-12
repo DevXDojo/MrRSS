@@ -221,7 +221,7 @@ func HandleOPMLExport(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 // @Success      200  {object}  map[string]interface{}  "Import success (status, feedCount, filePath)"
 // @Success      501  {object}  map[string]string  "Not implemented in server mode"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /opml/import/dialog [post]
+// @Router       /opml/import-dialog [post]
 func HandleOPMLImportDialog(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if h.App == nil {
 		log.Printf("File dialog not available")
@@ -383,7 +383,7 @@ func HandleOPMLImportDialog(h *core.Handler, w http.ResponseWriter, r *http.Requ
 // @Success      200  {object}  map[string]interface{}  "Export success (status, filePath)"
 // @Success      501  {object}  map[string]string  "Not implemented in server mode"
 // @Failure      500  {object}  map[string]string  "Internal server error"
-// @Router       /opml/export/dialog [post]
+// @Router       /opml/export-dialog [post]
 func HandleOPMLExportDialog(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	if h.App == nil {
 		log.Printf("File dialog not available")

@@ -36,7 +36,7 @@ import (
 // @description     MrRSS is a modern, cross-platform desktop RSS reader with auto-translation, smart feed discovery, and AI-powered summarization.
 
 // @contact.name   API Support
-// @contact.url    https://github.com/DevXDojojo/MrRSS
+// @contact.url    https://github.com/DevXDojo/MrRSS
 // @contact.email  mail@ch3nyang.top
 
 // @license.name  GPL-3.0
