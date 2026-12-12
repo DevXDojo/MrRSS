@@ -116,6 +116,19 @@ const en: TranslationMessages = {
       viewModeExternal: 'Open in Browser',
       viewOriginal: 'View Original',
     },
+    speech: {
+      body: 'Read aloud',
+      summary: 'Read summary aloud',
+      controls: 'Read aloud controls',
+      resume: 'Resume',
+      stop: 'Stop',
+      voice: 'Local voice',
+      auto: 'Match language',
+      empty: 'There is no text to read aloud.',
+      unsupported: 'This browser or app does not support speech synthesis.',
+      noVoices: 'No local voice is available. Install a speech voice in your system settings and try again.',
+      failed: 'Could not read aloud. Check your system speech settings or try a different local voice.',
+    },
     audioPlayer: {
       audioPlaybackError:
         'Failed to play audio. The file may be unavailable or in an unsupported format.',

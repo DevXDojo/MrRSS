@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { PhSpinnerGap, PhTranslate, PhArrowsClockwise, PhRss } from '@phosphor-icons/vue';
+import { PhSpinnerGap, PhTranslate, PhArrowsClockwise, PhRss, PhSpeakerHigh } from '@phosphor-icons/vue';
 import FeedIcon from '@/components/common/FeedIcon.vue';
 import type { Article } from '@/types/models';
 import { useArticleDateFormat } from '@/composables/article/useArticleDateFormat';
@@ -9,6 +9,7 @@ import { useAppStore } from '@/stores/app';
 
 interface Props {
   article: Article;
+  canReadAloud?: boolean;
   translatedTitle: string;
   isTranslatingTitle: boolean;
   translationEnabled: boolean;
@@ -28,6 +29,7 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const emit = defineEmits<{
+  'read-aloud': [];
   'force-translate': [];
   'translate-title': [];
 }>();
@@ -85,13 +87,24 @@ function selectArticleFeed() {
           {{ article.author }}
         </span>
       </div>
-      <time
-        class="tabular-nums"
-        :datetime="article.published_at"
-        :title="formatArticleDateTime(article.published_at)"
-      >
-        {{ formatDateWithI18n(article.published_at) }}
-      </time>
+      <div class="flex flex-wrap items-center gap-3">
+        <time
+          class="tabular-nums"
+          :datetime="article.published_at"
+          :title="formatArticleDateTime(article.published_at)"
+        >
+          {{ formatDateWithI18n(article.published_at) }}
+        </time>
+        <button
+          v-if="canReadAloud"
+          type="button"
+          class="inline-flex min-h-6 items-center gap-1 rounded-sm text-accent hover:underline"
+          @click="emit('read-aloud')"
+        >
+          <PhSpeakerHigh :size="15" aria-hidden="true" />
+          {{ t('article.speech.body') }}
+        </button>
+      </div>
     </div>
 
     <h1
