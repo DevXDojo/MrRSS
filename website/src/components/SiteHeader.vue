@@ -1,373 +1,316 @@
-<script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
-import { PhArrowUpRight } from '@phosphor-icons/vue';
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { PhArrowUpRight, PhList, PhX, PhTranslate, PhArrowDown } from '@phosphor-icons/vue';
+import IconGithub from '../icons/IconGithub.vue';
+import { t, repo, docs, selectedFeature, reducedMotion, paused } from '../site';
+import { chapterIds } from '../features';
 
-const props = defineProps({
-  isDark: {
-    type: Boolean,
-    default: false,
-  },
+const menu = ref(false);
+const toggle = ref<HTMLButtonElement>();
+const active = ref('overview');
+const pinned = ref(false);
+const localeLink = computed(() => {
+  const id = active.value === 'features' ? chapterIds[selectedFeature.value] : active.value;
+  return t('/en/', '/') + (id === 'overview' ? '' : '#' + id);
 });
-
-const isScrolled = ref(false);
-const isMobileMenuOpen = ref(false);
-
-const handleScroll = () => {
-  isScrolled.value = window.scrollY > 50;
-};
-
-const toggleMobileMenu = () => {
-  isMobileMenuOpen.value = !isMobileMenuOpen.value;
-  // Prevent body scroll when menu is open
-  document.body.style.overflow = isMobileMenuOpen.value ? 'hidden' : '';
-};
-
-const closeMobileMenu = () => {
-  isMobileMenuOpen.value = false;
-  document.body.style.overflow = '';
-};
-
+const links = computed(() => [
+  ['features', t('AI 阅读', 'AI reading')],
+  ['integrations', t('扩展生态', 'Integrations')],
+  ['sources', t('订阅方式', 'Sources')],
+]);
+const current = computed(() =>
+  active.value === 'features'
+    ? selectedFeature.value === 4
+      ? 'sources'
+      : selectedFeature.value === 3
+        ? 'integrations'
+        : 'features'
+    : active.value
+);
+function select(id: string) {
+  if (paused.value || reducedMotion.value)
+    selectedFeature.value = id === 'sources' ? 4 : id === 'integrations' ? 3 : 0;
+}
+let sections: HTMLElement[] = [];
+function track() {
+  pinned.value = window.scrollY > 12;
+  active.value =
+    sections.findLast((section) => section.getBoundingClientRect().top <= innerHeight * 0.35)?.id ??
+    'overview';
+}
+function escape() {
+  if (menu.value) {
+    menu.value = false;
+    toggle.value?.focus();
+  }
+}
+function closeOnExit(event: FocusEvent) {
+  const { currentTarget, relatedTarget } = event;
+  if (
+    currentTarget instanceof HTMLElement &&
+    relatedTarget instanceof Node &&
+    !currentTarget.contains(relatedTarget)
+  ) {
+    menu.value = false;
+  }
+}
 onMounted(() => {
-  window.addEventListener('scroll', handleScroll);
+  sections = Array.from(document.querySelectorAll('main > section'));
+  track();
+  window.addEventListener('scroll', track, { passive: true });
 });
-
-onUnmounted(() => {
-  window.removeEventListener('scroll', handleScroll);
-  document.body.style.overflow = '';
-});
+onUnmounted(() => window.removeEventListener('scroll', track));
 </script>
 
 <template>
-  <header class="site-header" :class="{ scrolled: isScrolled, 'dark-mode': isDark }">
-    <div class="header-container">
-      <!-- Logo -->
-      <a href="#" class="header-logo">
-        <img src="../../assets/logo.svg" alt="MrRSS Logo" width="36" height="36" />
-        <span class="logo-text">MrRSS</span>
-      </a>
-
-      <!-- Navigation -->
-      <nav class="header-nav">
-        <a href="#features" class="nav-link">Features</a>
-        <a href="#download" class="nav-link">Download</a>
-        <a href="https://github.com/DevXDojo/MrRSS/blob/main/README.md" class="nav-link"
-          >Documentation</a
+  <header :class="{ pinned, open: menu }" @keydown.esc="escape" @focusout="closeOnExit">
+    <div class="wrap top">
+      <a class="brand" href="#overview" @click="menu = false"
+        ><img src="/mrrss.png" alt="" />MrRSS</a
+      >
+      <nav id="navigation" :aria-label="t('主导航', 'Main navigation')" @click="menu = false">
+        <a
+          v-for="[id, label] in links"
+          :key="id"
+          :href="'#' + id"
+          @click="select(id)"
+          :aria-current="current === id ? 'location' : undefined"
+          >{{ label }}</a
         >
-        <a href="https://github.com/DevXDojo/MrRSS" target="_blank" class="nav-link">GitHub</a>
+        <a class="text-link" :href="docs()" target="_blank" rel="noopener"
+          >{{ t('文档', 'Docs') }} <PhArrowUpRight weight="bold"
+        /></a>
+        <a class="mobile" :href="repo" target="_blank" rel="noopener">GitHub <PhArrowUpRight /></a>
       </nav>
-
-      <!-- CTA Button -->
-      <div class="header-actions">
-        <a href="#download" class="cta-button">
-          Get Started
-          <PhArrowUpRight :size="16" weight="bold" />
+      <div class="actions">
+        <a
+          class="lang"
+          :href="localeLink"
+          :hreflang="t('en', 'zh-CN')"
+          :aria-label="t('Switch to English', '切换中文')"
+        >
+          <PhTranslate :size="20" />{{ t('EN', '中文') }}
         </a>
-
-        <!-- Mobile Menu Toggle -->
-        <button class="mobile-toggle" @click="toggleMobileMenu" :aria-expanded="isMobileMenuOpen">
-          <span class="hamburger-line"></span>
-          <span class="hamburger-line"></span>
-          <span class="hamburger-line"></span>
+        <a class="github" :href="repo" target="_blank" rel="noopener" aria-label="GitHub"
+          ><IconGithub
+        /></a>
+        <a href="#download" class="btn" @click="menu = false"
+          >{{ t('下载', 'Download') }}<PhArrowDown weight="bold"
+        /></a>
+        <button
+          class="mobile"
+          ref="toggle"
+          aria-controls="navigation"
+          :aria-label="t('菜单', 'Menu')"
+          :aria-expanded="menu"
+          @click="menu = !menu"
+        >
+          <PhX v-if="menu" /><PhList v-else />
         </button>
       </div>
     </div>
-
-    <!-- Mobile Menu -->
-    <div class="mobile-menu" :class="{ active: isMobileMenuOpen }">
-      <nav class="mobile-nav">
-        <a href="#features" class="mobile-nav-link" @click="closeMobileMenu">Features</a>
-        <a href="#download" class="mobile-nav-link" @click="closeMobileMenu">Download</a>
-        <a href="#" class="mobile-nav-link" @click="closeMobileMenu">Documentation</a>
-        <a href="https://github.com/mrrss/app" target="_blank" class="mobile-nav-link">GitHub</a>
-        <a href="#download" class="mobile-cta" @click="closeMobileMenu">Get Started</a>
-      </nav>
-    </div>
+    <div v-if="menu" class="scrim" @click="menu = false"></div>
   </header>
 </template>
 
 <style scoped>
-.site-header {
+header {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  z-index: 1000;
-  transition: all 0.3s ease;
-  background: transparent;
-  padding: 1.25rem 0;
+  inset: 0 0 auto;
+  z-index: 10;
+  transition:
+    background 0.25s,
+    border-color 0.25s;
+  border-bottom: 1px solid transparent;
 }
-
-.site-header.scrolled {
-  background: rgba(255, 255, 255, 0.95);
+.pinned,
+.open {
+  background: #07090dee;
+  border-color: var(--line);
   backdrop-filter: blur(20px);
-  box-shadow: 0 2px 20px rgba(0, 0, 0, 0.06);
-  padding: 0.875rem 0;
 }
-
-.site-header.dark-mode {
-  background: rgba(13, 17, 23, 0.95);
-}
-
-.site-header.dark-mode.scrolled {
-  background: rgba(13, 17, 23, 0.98);
-  box-shadow: 0 2px 20px rgba(0, 0, 0, 0.3);
-}
-
-.header-container {
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 0 2rem;
+.top,
+nav,
+.actions,
+.lang {
   display: flex;
   align-items: center;
+}
+.top {
+  height: var(--nav);
   justify-content: space-between;
-  gap: 2rem;
 }
-
-.header-logo {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  text-decoration: none;
-  transition: transform 0.3s ease;
+nav {
+  gap: clamp(24px, 3vw, 50px);
+  font-weight: 600;
+  font-size: 14px;
+  color: #acacb0;
 }
-
-.header-logo:hover {
-  transform: scale(1.02);
-}
-
-.header-logo svg {
-  color: #007bff;
-  flex-shrink: 0;
-}
-
-.logo-text {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #007bff;
-  transition: color 0.3s ease;
-}
-
-.site-header.dark-mode .logo-text {
-  color: #58a6ff;
-}
-
-.header-nav {
-  display: flex;
-  align-items: center;
-  gap: 2.5rem;
-}
-
-.nav-link {
-  font-size: 0.9375rem;
-  font-weight: 500;
-  color: rgba(0, 0, 0, 0.7);
-  text-decoration: none;
-  transition: all 0.3s ease;
+nav a {
   position: relative;
+  transition: color 0.2s;
 }
-
-.site-header.dark-mode .nav-link {
-  color: rgba(240, 246, 252, 0.7);
+nav a[aria-current],
+nav a:hover,
+.lang:hover,
+.github:hover {
+  color: white;
 }
-
-.nav-link::after {
+nav a[aria-current]::before {
   content: '';
   position: absolute;
-  bottom: -4px;
-  left: 0;
-  width: 0;
-  height: 2px;
-  background: #007bff;
-  transition: width 0.3s ease;
+  left: -13px;
+  top: calc(50% - 2.5px);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
 }
-
-.site-header.dark-mode .nav-link::after {
-  background: #58a6ff;
+.actions {
+  gap: 24px;
 }
-
-.nav-link:hover {
-  color: #007bff;
+.lang {
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+  gap: 6px;
+  height: 40px;
 }
-
-.site-header.dark-mode .nav-link:hover {
-  color: #58a6ff;
+.lang,
+.github {
+  color: #ccc;
 }
-
-.nav-link:hover::after {
-  width: 100%;
+.github :deep(svg) {
+  width: 23px;
 }
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
+.btn {
+  background: #f7f6f3;
+  color: var(--ink);
+  height: 39px;
+  font-size: 14px;
+  padding-inline: 20px;
+  gap: 9px;
 }
-
-.cta-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1.5rem;
-  background: linear-gradient(135deg, #007bff, #0056b3);
-  color: white;
-  border-radius: 10px;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  text-decoration: none;
-  transition: all 0.3s ease;
-  box-shadow: 0 4px 14px rgba(0, 123, 255, 0.2);
+.btn:hover {
+  background: var(--accent);
 }
-
-.cta-button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(0, 123, 255, 0.3);
-}
-
-.cta-button svg {
-  transition: transform 0.3s ease;
-}
-
-.cta-button:hover svg {
-  transform: translate(3px, -3px);
-}
-
-.mobile-toggle {
-  display: none;
-  flex-direction: column;
-  gap: 5px;
-  padding: 0.5rem;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-}
-
-.hamburger-line {
-  width: 24px;
-  height: 2px;
-  background: #1a1a1a;
-  border-radius: 2px;
-  transition: all 0.3s ease;
-}
-
-.site-header.dark-mode .hamburger-line {
-  background: #f0f6fc;
-}
-
-.mobile-menu {
+.mobile,
+.scrim {
   display: none;
 }
-
-.site-header.dark-mode .mobile-menu {
-  background: rgba(13, 17, 23, 0.98);
-  border-top: 1px solid rgba(240, 246, 252, 0.1);
-}
-
-@media (max-width: 768px) {
-  .site-header {
-    padding: 1rem 0;
+@media (max-width: 900px) {
+  .actions {
+    gap: 16px;
   }
-
-  .header-container {
-    padding: 0 1.5rem;
-    gap: 1rem;
+  nav {
+    gap: 20px;
+    font-size: 13px;
   }
-
-  .header-nav {
+  .github {
     display: none;
   }
-
-  .mobile-toggle {
+}
+@media (max-width: 740px) {
+  .mobile {
     display: flex;
+    align-items: center;
+    gap: 6px;
   }
-
-  .mobile-toggle[aria-expanded='true'] .hamburger-line:nth-child(1) {
-    transform: rotate(45deg) translate(5px, 5px);
+  button.mobile {
+    font-size: 24px;
+    height: 40px;
   }
-
-  .mobile-toggle[aria-expanded='true'] .hamburger-line:nth-child(2) {
-    opacity: 0;
+  .btn {
+    height: 34px;
+    padding-inline: 14px;
+    font-size: 13px;
   }
-
-  .mobile-toggle[aria-expanded='true'] .hamburger-line:nth-child(3) {
-    transform: rotate(-45deg) translate(7px, -6px);
+  .actions {
+    gap: 14px;
   }
-
-  .mobile-menu {
+  nav {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    background: var(--ink);
+    border-bottom: 1px solid var(--line);
+    padding: 10px 9% 22px;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0;
+    font-size: 17px;
+  }
+  nav a {
+    padding-block: 16px;
+  }
+  .open nav {
+    display: flex;
+    animation: rise 0.38s var(--ease);
+  }
+  .scrim {
     display: block;
     position: absolute;
     top: 100%;
-    left: 0;
     width: 100%;
-    background: rgba(255, 255, 255, 0.98);
-    backdrop-filter: blur(20px);
-    border-top: 1px solid rgba(0, 0, 0, 0.06);
-    padding: 0;
-    max-height: 0;
-    overflow: hidden;
-    transition: all 0.3s ease;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-  }
-
-  .mobile-menu.active {
-    max-height: 400px;
-    padding: 2rem 1.5rem;
-  }
-
-  .mobile-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-
-  .mobile-nav-link {
-    display: block;
-    padding: 1rem;
-    font-size: 1rem;
-    font-weight: 500;
-    color: rgba(0, 0, 0, 0.7);
-    text-decoration: none;
-    border-radius: 10px;
-    transition: all 0.3s ease;
-  }
-
-  .site-header.dark-mode .mobile-nav-link {
-    color: rgba(240, 246, 252, 0.7);
-  }
-
-  .mobile-nav-link:hover {
-    background: rgba(0, 123, 255, 0.08);
-    color: #007bff;
-  }
-
-  .site-header.dark-mode .mobile-nav-link:hover {
-    background: rgba(88, 166, 255, 0.15);
-    color: #58a6ff;
-  }
-
-  .mobile-cta {
-    display: block;
-    padding: 1rem;
-    background: linear-gradient(135deg, #007bff, #0056b3);
-    color: white;
-    text-align: center;
-    border-radius: 10px;
-    font-weight: 600;
-    text-decoration: none;
-    margin-top: 1rem;
-  }
-
-  .site-header.dark-mode .mobile-cta {
-    background: linear-gradient(135deg, #58a6ff, #1f6feb);
+    height: 100dvh;
+    background: #0009;
+    z-index: -1;
   }
 }
 
-@media (max-width: 640px) {
-  .logo-text {
-    font-size: 1.25rem;
+@media (max-width: 420px) {
+  .actions {
+    gap: 11px;
   }
-
-  .cta-button {
+  .btn {
+    padding-inline: 12px;
+  }
+  .lang svg,
+  .btn svg {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .actions {
+    gap: 9px;
+  }
+  .brand {
+    font-size: 19px;
+    gap: 6px;
+  }
+  .brand img {
+    width: 34px;
+    height: 34px;
+  }
+  .btn {
+    font-size: 12px;
+    padding-inline: 9px;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  header::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--accent);
+    transform-origin: left;
+    animation: progress linear both;
+    animation-timeline: scroll(root);
+  }
+  @keyframes progress {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  header::after {
     display: none;
   }
 }

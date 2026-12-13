@@ -13,7 +13,15 @@ export default [
         sourceType: 'module',
       },
       globals: {
+        document: 'readonly',
+        DOMRect: 'readonly',
+        HTMLElement: 'readonly',
+        Path2D: 'readonly',
+        SVGPathElement: 'readonly',
+        HTMLCanvasElement: 'readonly',
+        ImageData: 'readonly',
         navigator: 'readonly',
+        window: 'readonly',
       },
     },
     plugins: {
