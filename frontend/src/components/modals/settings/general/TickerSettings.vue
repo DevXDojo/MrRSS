@@ -285,14 +285,16 @@ onUnmounted(() => {
   color: var(--ticker-ink);
   font-size: var(--ticker-size);
   overflow: hidden;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ticker-ink) 12%, transparent);
 }
 .preview-source {
   flex-shrink: 0;
-  max-width: 120px;
+  max-width: min(7.5rem, 40%);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.75rem;
-  opacity: 0.65;
+  font-size: 0.6875rem;
+  font-weight: 400;
+  letter-spacing: 0.02em;
 }
 </style>

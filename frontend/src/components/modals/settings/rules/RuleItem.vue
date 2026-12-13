@@ -206,7 +206,7 @@ function formatActions(rule: Rule): string {
 
 /* The actual rule item */
 .rule-item {
-  @apply px-3 py-1 transition-colors hover:bg-bg-secondary;
+  @apply px-3 py-1 transition-colors hover:bg-[var(--ui-hover)] focus-within:bg-[var(--ui-hover)];
   min-height: var(--setting-list-row-height);
   position: relative;
   cursor: default;
@@ -219,8 +219,8 @@ function formatActions(rule: Rule): string {
   transition: all 0.2s;
 }
 
-.drag-handle:hover {
-  @apply bg-bg-tertiary;
+.drag-handle:is(:hover, :focus-visible) {
+  color: var(--ui-accent-text);
 }
 
 /* Dragging state - lifted effect */
@@ -267,6 +267,11 @@ function formatActions(rule: Rule): string {
 
 .rule-detail {
   @apply inline-flex min-w-0 items-center gap-1 break-all;
+}
+
+.rule-detail:last-child {
+  color: var(--ui-accent-text);
+  font-weight: 500;
 }
 
 .rule-detail svg {

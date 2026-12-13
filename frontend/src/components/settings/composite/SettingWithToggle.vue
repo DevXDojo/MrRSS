@@ -21,7 +21,14 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <SettingItem :icon="icon" :title="title" :description="description" :description-display="descriptionDisplay" :required="required">
+  <SettingItem
+    :class="{ 'setting-disabled': disabled }"
+    :icon="icon"
+    :title="title"
+    :description="description"
+    :description-display="descriptionDisplay"
+    :required="required"
+  >
     <ToggleControl
       :model-value="modelValue"
       :disabled="disabled"

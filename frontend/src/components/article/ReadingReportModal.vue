@@ -180,23 +180,24 @@ async function copyReport() {
                 type="search"
                 :aria-label="t('article.report.filterArticles')"
                 :placeholder="t('article.report.filterArticles')"
-                class="min-w-0 flex-1 rounded-lg border border-border bg-bg-secondary px-3 py-2"
+                class="input-field flex-1"
               />
               <button
                 type="button"
                 :aria-pressed="selectedOnly"
-                class="rounded-lg border border-border px-2 py-2 hover:bg-bg-tertiary"
-                :class="{ 'text-accent': selectedOnly }"
+                class="overlay-button overlay-secondary"
                 @click="selectedOnly = !selectedOnly"
               >
                 {{ t('article.report.selectedOnly') }}
               </button>
             </div>
             <ul
-              class="overlay-divider max-h-48 divide-y divide-[var(--overlay-line)] overflow-y-auto border-y"
+              class="overlay-divider max-h-48 overflow-y-auto rounded-[var(--ui-radius-control)] border"
             >
               <li v-for="article in filteredCandidates.slice(0, visibleLimit)" :key="article.id">
-                <label class="flex items-start gap-2 rounded px-1 py-1 hover:bg-bg-secondary">
+                <label
+                  class="flex cursor-pointer items-start gap-2 px-2 py-1 hover:bg-[var(--ui-hover)] has-checked:font-medium has-checked:text-[var(--ui-accent-text)]"
+                >
                   <input
                     type="checkbox"
                     :checked="selected.has(article.id)"
@@ -244,7 +245,7 @@ async function copyReport() {
                 maxlength="500"
                 rows="3"
                 :placeholder="t('article.report.focusPlaceholder')"
-                class="block w-full rounded-lg border border-border bg-bg-secondary px-3 py-2"
+                class="input-field block w-full"
                 data-testid="report-focus"
               />
             </label>
@@ -259,7 +260,9 @@ async function copyReport() {
           <ol class="mt-3 max-h-52 space-y-2 overflow-y-auto">
             <li v-for="source in sources" :key="source.id" class="text-sm">
               <details>
-                <summary class="cursor-pointer">
+                <summary
+                  class="cursor-pointer marker:text-accent hover:text-[var(--ui-accent-text)]"
+                >
                   <span class="font-medium">[{{ source.id }}] {{ source.title }}</span>
                   <span class="text-xs text-text-secondary"
                     >· {{ t(`article.report.${source.kind}`)
@@ -298,7 +301,9 @@ async function copyReport() {
         role="status"
         class="flex items-center gap-2 text-sm text-text-secondary"
       >
-        <PhSparkle :size="18" class="text-accent" />{{ t('article.report.generating') }}
+        <PhSparkle weight="duotone" :size="18" class="text-accent" />{{
+          t('article.report.generating')
+        }}
       </p>
       <section v-if="result" class="report-result space-y-5" data-testid="report-result">
         <div class="flex flex-wrap items-center justify-between gap-3">

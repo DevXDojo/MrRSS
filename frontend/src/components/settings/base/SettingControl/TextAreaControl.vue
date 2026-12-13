@@ -46,21 +46,10 @@ function handleInput(event: Event) {
 
 <style scoped>
 @reference "../../../../style.css";
-.input-field {
-  @apply p-1.5 sm:p-2.5 border border-border bg-bg-secondary text-text-primary focus:border-accent focus:outline-none transition-colors text-xs sm:text-sm;
-  border-radius: var(--ui-radius-control);
-}
-
-.input-field:disabled {
-  @apply cursor-not-allowed;
-}
-
 .textarea {
-  @apply block w-full;
-}
-
-.textarea::placeholder {
-  @apply text-text-secondary;
+  @apply block w-full resize-y wrap-anywhere;
+  line-height: 1.5;
+  tab-size: 2;
 }
 
 @media (min-width: 760px) and (pointer: fine) {

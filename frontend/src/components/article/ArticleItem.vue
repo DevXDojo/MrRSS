@@ -255,15 +255,13 @@ function handleImageError(event: Event) {
           </span>
         </h4>
         <!-- Non-compact mode with translation: separate lines -->
-        <div v-else class="flex-1">
+        <div v-else class="min-w-0 flex-1">
           <h4
             class="m-0 mb-0 sm:mb-0.5 text-base sm:text-base font-semibold leading-snug text-text-primary article-title"
           >
             {{ article.translated_title }}
           </h4>
-          <div
-            class="article-original-title sm:text-xs text-text-secondary italic mb-0.5 sm:mb-1 article-title"
-          >
+          <div class="article-original-title text-text-secondary mb-0.5 sm:mb-1">
             {{ article.title }}
           </div>
         </div>
@@ -305,23 +303,21 @@ function handleImageError(event: Event) {
       </div>
 
       <!-- Feed source name and time - shown in both normal and compact mode -->
-      <div
-        class="flex justify-between items-center text-[11px] sm:text-xs text-text-secondary"
-        :class="{
-          'mt-0 sm:mt-1': !compactMode,
-          'mt-0': compactMode,
-        }"
-      >
+      <div class="article-meta flex items-center justify-between text-text-secondary tabular-nums">
         <span class="flex items-center gap-1.5 truncate flex-1 min-w-0 mr-2">
-          <span class="font-medium text-accent">{{ article.feed_title }}</span>
-          <template v-if="article.author && article.author !== article.feed_title">
-            <span
-              class="text-[11px] sm:text-[11px] text-text-secondary opacity-75 truncate max-w-[120px]"
-              >{{ article.author }}</span
-            >
-          </template>
+          <span class="article-source truncate font-normal" :title="article.feed_title">{{
+            article.feed_title
+          }}</span>
+          <span
+            v-if="article.author && article.author !== article.feed_title"
+            class="article-author truncate"
+            :title="article.author"
+            >{{ article.author }}</span
+          >
         </span>
-        <div class="flex items-center gap-1 sm:gap-2 shrink-0 min-h-[14px] sm:min-h-[18px]">
+        <div
+          class="flex items-center gap-1 sm:gap-2 shrink-0 max-w-[80%] min-h-[14px] sm:min-h-[18px]"
+        >
           <!-- Icons only shown in normal mode -->
           <template v-if="!compactMode">
             <PhClockCountdown
@@ -353,7 +349,7 @@ function handleImageError(event: Event) {
               alt="RSSHub"
             />
           </template>
-          <span class="whitespace-nowrap" :title="formatArticleDateTime(article.published_at)">{{
+          <span class="truncate" :title="formatArticleDateTime(article.published_at)">{{
             formatDateWithI18n(article.published_at)
           }}</span>
         </div>
@@ -365,51 +361,80 @@ function handleImageError(event: Event) {
 <style scoped>
 @reference "../../style.css";
 .article-card {
-  @apply py-2 px-1.5 sm:p-3 border-b border-border cursor-pointer transition-colors flex gap-2 sm:gap-3 relative border-l-2 sm:border-l-[3px] border-l-transparent;
+  @apply border-b border-border py-2 px-2 sm:p-3 cursor-pointer transition-colors flex gap-2 sm:gap-3 relative;
 }
 
 /* Compact mode: reduce padding */
 .article-card.compact {
-  @apply py-1 px-2;
-}
-
-.article-card:hover {
-  @apply bg-bg-tertiary;
-}
-
-.article-card.active {
-  @apply bg-bg-tertiary border-l-accent;
-}
-
-.article-card.selected {
-  @apply bg-accent/10 border-l-accent;
+  @apply py-1 ps-3 pe-2;
 }
 
 .article-card.read h4 {
   @apply text-text-secondary font-normal;
 }
 
-.article-card.read .text-sm {
-  @apply text-text-secondary opacity-80;
+.article-meta {
+  font-size: calc(0.75rem * var(--ui-font-scale));
+  line-height: 1.4;
+}
+
+.article-author {
+  min-width: min(40%, 4em);
+  max-width: 7.5rem;
+}
+
+.article-source {
+  color: var(--ui-accent-text);
+}
+
+.article-card.read .article-source {
+  color: var(--ui-muted);
+}
+
+.article-author::before {
+  content: '·';
+  margin-inline-end: 0.375rem;
 }
 
 .article-card.favorite {
-  background-color: rgba(255, 215, 0, 0.05);
+  --article-mark: #ffbf18;
 }
 
 .article-card.read-later {
-  background-color: rgba(59, 130, 246, 0.05);
+  --article-mark: var(--accent-color);
+}
+
+.article-card:is(.favorite, .read-later):not(.selected, .active, :hover, .hidden) {
+  background-image: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--article-mark) 3%, transparent),
+    color-mix(in srgb, var(--article-mark) 10%, transparent)
+  );
 }
 
 .article-card.hidden {
-  @apply opacity-60 bg-gray-100 dark:bg-gray-800;
+  @apply opacity-60 bg-bg-secondary;
 }
 
 .article-card.hidden:hover {
   @apply opacity-80;
 }
 
-.article-title {
+.article-card:hover {
+  background-color: var(--ui-hover);
+}
+
+.article-card:is(.active, .selected) {
+  background-color: var(--ui-selected);
+  background-image: linear-gradient(
+    110deg,
+    transparent 55%,
+    color-mix(in srgb, var(--accent-color) 6%, transparent)
+  );
+}
+
+.article-title,
+.article-original-title {
   word-break: break-word;
   overflow-wrap: anywhere;
   -webkit-line-clamp: 2;
@@ -424,32 +449,21 @@ function handleImageError(event: Event) {
 }
 
 .article-original-title {
-  font-size: calc(0.5625rem * var(--ui-font-scale, 1));
-  line-height: calc(0.75rem * var(--ui-font-scale, 1));
+  font-size: calc(0.75rem * var(--ui-font-scale));
+  line-height: 1.35;
 }
 
-/* Compact mode: read article title styling */
-.article-card.read .read-title {
-  @apply text-text-secondary opacity-70;
-}
-
-/* Compact mode: translated title when article is read */
-.article-card.read .read-translated-title {
-  @apply text-text-secondary opacity-75 font-normal;
-}
-
-/* Compact mode: original title displayed inline */
 .original-title-inline {
-  @apply text-text-secondary text-xs font-normal opacity-50 italic ml-2;
+  @apply ml-2 text-xs font-normal text-text-secondary;
 }
 
-/* Compact mode: original title when article is read */
-.article-card.read .original-title-inline {
-  @apply opacity-40;
+.article-thumbnail,
+.article-thumbnail-placeholder {
+  border-radius: var(--ui-radius-control);
 }
 
 .article-thumbnail {
-  @apply w-16 h-12 sm:w-20 sm:h-[60px] object-cover rounded bg-bg-tertiary shrink-0 border border-border;
+  @apply w-16 h-12 sm:w-20 sm:h-[60px] object-cover bg-bg-tertiary shrink-0;
   dynamic-range-limit: standard;
   /* Performance optimizations */
   contain: layout style paint;
@@ -468,7 +482,7 @@ function handleImageError(event: Event) {
 }
 
 .article-thumbnail-placeholder {
-  @apply w-16 h-12 sm:w-20 sm:h-[60px] shrink-0 border border-border rounded overflow-hidden bg-bg-tertiary;
+  @apply w-16 h-12 sm:w-20 sm:h-[60px] shrink-0 overflow-hidden bg-bg-tertiary;
   /* Prevent layout shift and optimize rendering */
   contain: layout style;
   flex-shrink: 0;
@@ -494,37 +508,14 @@ function handleImageError(event: Event) {
     height: 42px !important;
   }
 
-  /* Smaller title font */
-  .article-card .article-title {
-    font-size: calc(0.938rem * var(--ui-font-scale, 1)) !important;
+  .article-card:not(.compact) .article-title {
+    font-size: calc(0.9375rem * var(--ui-font-scale));
   }
 
-  /* Smaller metadata font */
-  .article-card .text-xs {
-    font-size: calc(0.688rem * var(--ui-font-scale, 1)) !important;
-  }
-
-  .article-card .text-\[11px\] {
-    font-size: calc(0.688rem * var(--ui-font-scale, 1)) !important;
-  }
-
-  /* Tighter spacing */
-  .article-card {
-    padding: 0.5rem 0.5rem !important; /* py-2 px-1.5 -> py-2 px-1.5 (8px 6px) */
-    gap: 0.5rem !important; /* gap-2 sm:gap-3 -> gap-2 */
-  }
-
-  /* Smaller icon sizes */
-  .article-card .text-sm {
-    font-size: calc(0.75rem * var(--ui-font-scale, 1)) !important;
-  }
-
-  .article-card .article-original-title {
-    font-size: calc(0.563rem * var(--ui-font-scale, 1)) !important;
-  }
-
-  .article-card .text-\[11px\] {
-    font-size: calc(0.688rem * var(--ui-font-scale, 1)) !important;
+  .article-card:not(.compact) {
+    padding-block: 0.5rem;
+    padding-inline: 0.75rem;
+    gap: 0.5rem;
   }
 }
 </style>

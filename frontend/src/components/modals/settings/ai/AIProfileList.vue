@@ -141,8 +141,8 @@ function getTestError(profileId: number): string {
 
 <template>
   <SettingGroup
+    :plain="!profiles.length"
     data-setting-id="setting.ai.aiProfiles"
-    :icon="PhRobot"
     :title="t('setting.ai.aiProfiles')"
     :description="t('setting.ai.isDanger')"
   >
@@ -150,7 +150,7 @@ function getTestError(profileId: number): string {
       <button
         data-setting-id="setting.ai.addProfile"
         type="button"
-        class="btn-secondary text-xs"
+        class="overlay-button overlay-primary text-xs"
         aria-haspopup="dialog"
         @click="openEditor($event)"
       >
@@ -181,9 +181,12 @@ function getTestError(profileId: number): string {
     </div>
 
     <!-- Empty State -->
-    <div v-else-if="profiles.length === 0" class="px-3 py-2">
-      <div class="text-sm text-text-secondary">{{ t('setting.ai.noProfiles') }}</div>
-      <div class="text-xs text-text-tertiary">{{ t('setting.ai.noProfilesHint') }}</div>
+    <div v-else-if="profiles.length === 0" class="setting-empty">
+      <PhRobot :size="20" weight="duotone" aria-hidden="true" />
+      <div>
+        <p>{{ t('setting.ai.noProfiles') }}</p>
+        <p>{{ t('setting.ai.noProfilesHint') }}</p>
+      </div>
     </div>
 
     <!-- Profiles List -->
@@ -234,14 +237,14 @@ function getTestError(profileId: number): string {
                 class="status-indicator status-success"
                 :title="t('setting.ai.connectionSuccess')"
               >
-                <PhCheck :size="14" class="text-green-500" />
+                <PhCheck :size="14" class="text-[var(--overlay-success)]" />
               </div>
               <div
                 v-else-if="getTestStatus(profile.id) === 'error'"
                 class="status-indicator status-error"
                 :title="getTestError(profile.id)"
               >
-                <PhX :size="14" class="text-red-500" />
+                <PhX :size="14" class="text-[var(--overlay-danger)]" />
               </div>
             </div>
 
@@ -285,7 +288,7 @@ function getTestError(profileId: number): string {
               testResults.get(profile.id)?.error_message && getTestStatus(profile.id) === 'error'
             "
             role="status"
-            class="mt-1.5 rounded bg-red-500/5 px-2 py-1 text-xs break-words text-red-500"
+            class="setting-error mt-1.5 break-words text-xs"
           >
             {{ getTestError(profile.id) }}
           </div>
@@ -310,7 +313,7 @@ function getTestError(profileId: number): string {
 }
 
 .profile-item:hover {
-  @apply bg-bg-secondary;
+  background-color: var(--ui-hover);
 }
 
 @container settings-pane (min-width: 36rem) {
@@ -341,15 +344,7 @@ function getTestError(profileId: number): string {
 
 /* Status indicator */
 .status-indicator {
-  @apply w-6 h-6 flex items-center justify-center rounded-full bg-bg-tertiary;
-}
-
-.status-indicator.status-success {
-  @apply bg-green-500/10;
-}
-
-.status-indicator.status-error {
-  @apply bg-red-500/10;
+  @apply w-6 h-6 flex items-center justify-center;
 }
 
 /* Loading spinner */

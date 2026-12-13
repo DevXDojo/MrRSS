@@ -91,7 +91,7 @@ watch(
     <!-- Header -->
     <template #header>
       <div class="min-w-0">
-        <h2 class="text-base sm:text-xl font-bold text-text-primary">
+        <h2 class="text-base sm:text-lg font-semibold text-text-primary">
           {{ t('modal.discovery.discoverAllFeeds') }}
         </h2>
         <p class="text-xs sm:text-sm text-text-secondary mt-1">
@@ -111,7 +111,7 @@ watch(
       />
 
       <!-- Error State -->
-      <div v-else-if="errorMessage" role="alert" class="space-y-2 text-sm">
+      <div v-else-if="errorMessage" role="alert" class="discovery-error space-y-2 text-sm">
         <p>{{ errorMessage }}</p>
         <button
           type="button"
@@ -122,7 +122,11 @@ watch(
         </button>
       </div>
 
-      <div v-else-if="infoMessage" class="space-y-2 text-sm text-text-secondary" role="status">
+      <div
+        v-else-if="infoMessage"
+        class="space-y-2 py-1 text-sm text-[var(--ui-muted)]"
+        role="status"
+      >
         <p>{{ infoMessage }}</p>
         <button
           type="button"

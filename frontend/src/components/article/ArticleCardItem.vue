@@ -153,14 +153,6 @@ function handleImageError(event: Event) {
     @click="emit('click', $event)"
     @contextmenu="emit('contextmenu', $event)"
   >
-    <span
-      v-if="selectionMode"
-      class="absolute left-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-md bg-bg-primary/90 text-accent shadow"
-      aria-hidden="true"
-    >
-      <PhCheckSquare v-if="selected" :size="20" weight="fill" />
-      <PhSquare v-else :size="20" />
-    </span>
     <!-- Thumbnail area - only shown when image exists -->
     <div v-if="shouldShowImage" ref="imageContainerRef" class="card-thumbnail">
       <img
@@ -180,6 +172,10 @@ function handleImageError(event: Event) {
     <div class="card-content">
       <!-- Title row with indicators on the right -->
       <div class="card-title-row">
+        <span v-if="selectionMode" class="card-checkbox shrink-0 text-accent" aria-hidden="true">
+          <PhCheckSquare v-if="selected" :size="20" weight="fill" />
+          <PhSquare v-else :size="20" />
+        </span>
         <div class="card-title-wrapper">
           <!-- Title -->
           <h4 class="card-title" :class="{ 'read-title': article.is_read }">
@@ -244,20 +240,28 @@ function handleImageError(event: Event) {
 <style scoped>
 @reference "../../style.css";
 .article-card-item {
-  @apply flex-1 bg-bg-primary border border-border rounded-lg overflow-hidden cursor-pointer;
-  transition: border-color var(--ui-transition-fast);
+  @apply flex-1 bg-bg-primary border overflow-hidden cursor-pointer;
+  border-color: var(--overlay-line);
+  border-radius: var(--ui-radius-surface);
+  transition:
+    border-color var(--ui-transition-fast),
+    box-shadow var(--ui-transition-fast);
   display: flex;
   flex-direction: column;
   position: relative;
 }
 
-.article-card-item:hover {
-  border-color: var(--accent-color);
+.article-card-item:is(:hover, :focus-within) {
+  border-color: var(--ui-hairline);
+  box-shadow: var(--ui-shadow);
 }
 
-.article-card-item:is(.active, .selected) {
+.article-card-item:not(.active):is(:hover, :focus-within) .card-title {
+  color: var(--ui-accent-text);
+}
+
+.article-card-item.selected {
   border-color: var(--accent-color);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-color) 25%, transparent);
 }
 
 .article-card-item.hidden-article {
@@ -266,7 +270,7 @@ function handleImageError(event: Event) {
 
 /* Thumbnail area - fixed height */
 .card-thumbnail {
-  @apply w-full bg-bg-secondary relative overflow-hidden flex-shrink-0 border-b border-border;
+  @apply w-full bg-bg-secondary relative overflow-hidden flex-shrink-0;
   aspect-ratio: 16 / 9;
   max-height: 11rem;
 }
@@ -364,7 +368,8 @@ function handleImageError(event: Event) {
 }
 
 .feed-name {
-  @apply font-medium truncate flex-1;
+  @apply font-normal truncate flex-1;
+  color: var(--ui-accent-text);
 }
 
 .publish-date {
@@ -389,6 +394,7 @@ function handleImageError(event: Event) {
 
   .has-thumbnail .card-content {
     grid-area: 1 / 1;
+    align-self: stretch;
     min-width: 0;
     padding: 0;
   }

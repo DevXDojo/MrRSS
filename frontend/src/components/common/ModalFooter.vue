@@ -51,7 +51,7 @@ const alignClasses = computed(() => {
 
 // Button type classes
 function getButtonClasses(type: NonNullable<ButtonAction['type']>) {
-  return ['overlay-button', props.textOnly ? 'overlay-ghost' : `overlay-${type}`];
+  return ['overlay-button relative', props.textOnly ? 'overlay-ghost' : `overlay-${type}`];
 }
 
 // Handle button clicks
@@ -95,8 +95,13 @@ function handleDangerClick() {
       :disabled="secondaryButton.disabled || secondaryButton.loading"
       @click="handleSecondaryClick"
     >
-      <PhSpinnerGap v-if="secondaryButton.loading" :size="18" class="animate-spin" aria-hidden="true" />
-      <span :class="secondaryButton.loading ? 'sr-only' : ''">{{ secondaryButton.label }}</span>
+      <PhSpinnerGap
+        v-if="secondaryButton.loading"
+        :size="18"
+        class="absolute animate-spin"
+        aria-hidden="true"
+      />
+      <span :class="secondaryButton.loading ? 'opacity-0' : ''">{{ secondaryButton.label }}</span>
     </button>
 
     <!-- Danger button -->
@@ -107,8 +112,13 @@ function handleDangerClick() {
       :disabled="dangerButton.disabled || dangerButton.loading"
       @click="handleDangerClick"
     >
-      <PhSpinnerGap v-if="dangerButton.loading" :size="18" class="animate-spin" aria-hidden="true" />
-      <span :class="dangerButton.loading ? 'sr-only' : ''">{{ dangerButton.label }}</span>
+      <PhSpinnerGap
+        v-if="dangerButton.loading"
+        :size="18"
+        class="absolute animate-spin"
+        aria-hidden="true"
+      />
+      <span :class="dangerButton.loading ? 'opacity-0' : ''">{{ dangerButton.label }}</span>
     </button>
 
     <button
@@ -118,8 +128,13 @@ function handleDangerClick() {
       :disabled="primaryButton.disabled || primaryButton.loading"
       @click="handlePrimaryClick"
     >
-      <PhSpinnerGap v-if="primaryButton.loading" :size="18" class="animate-spin" aria-hidden="true" />
-      <span :class="primaryButton.loading ? 'sr-only' : ''">{{ primaryButton.label }}</span>
+      <PhSpinnerGap
+        v-if="primaryButton.loading"
+        :size="18"
+        class="absolute animate-spin"
+        aria-hidden="true"
+      />
+      <span :class="primaryButton.loading ? 'opacity-0' : ''">{{ primaryButton.label }}</span>
     </button>
 
     <!-- Right side buttons (custom content) -->

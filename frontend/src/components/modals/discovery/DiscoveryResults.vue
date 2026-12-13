@@ -29,11 +29,19 @@ function selectAll() {
 </script>
 
 <template>
-  <div class="discovery-results-header overlay-divider flex flex-wrap items-center justify-between gap-x-2 border-b pb-2">
+  <div
+    class="discovery-results-header overlay-divider flex flex-wrap items-center justify-between gap-2 border-b py-2"
+  >
     <p class="discovery-results-title">
       {{ t('modal.discovery.foundFeeds', { count: discoveredFeeds.length }) }}
     </p>
-    <button type="button" class="overlay-button overlay-secondary" :disabled="busy" @click="selectAll">
+    <button
+      type="button"
+      class="overlay-button overlay-secondary"
+      :aria-pressed="allSelected"
+      :disabled="busy"
+      @click="selectAll"
+    >
       {{ allSelected ? t('common.action.deselectAll') : t('common.search.selectAll') }}
     </button>
   </div>
@@ -52,7 +60,8 @@ function selectAll() {
 
 <style scoped>
 .discovery-results-title {
-  font: 700 calc(1.25rem * var(--ui-font-scale)) / 1.25 var(--ui-font-family);
+  font: 600 calc(1.0625rem * var(--ui-font-scale)) / 1.25 var(--ui-font-family);
+  font-variant-numeric: tabular-nums;
 }
 
 .discovery-results-header {
@@ -60,5 +69,6 @@ function selectAll() {
   top: 0;
   z-index: 1;
   background: var(--overlay-paper);
+  color: var(--ui-heading);
 }
 </style>

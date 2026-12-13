@@ -299,8 +299,15 @@ const menuStyle = computed(() => ({
 }
 
 .context-subject {
-  border-bottom: 1px solid var(--overlay-line);
-  margin-bottom: 0.25rem;
+  padding-block: 0.625rem;
+  margin-bottom: 0.375rem;
+  background: linear-gradient(100deg, var(--ui-selected), var(--overlay-inset));
+  color: var(--ui-heading);
+  line-height: 1.4;
+}
+
+.overlay-menu-item:not(.is-danger):is(:hover, :focus-visible) > .text-text-secondary {
+  color: var(--ui-accent-text);
 }
 
 .animate-fade-in {
@@ -309,7 +316,7 @@ const menuStyle = computed(() => ({
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: scale(0.95);
+    transform: scale(0.985);
   }
   to {
     opacity: 1;

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhChartLine, PhArrowCounterClockwise } from '@phosphor-icons/vue';
+import { PhChartLine, PhArrowCounterClockwise, PhInfinity } from '@phosphor-icons/vue';
 import { SettingGroup, SettingItem, StatusBoxGroup } from '@/components/settings';
 import '@/components/settings/styles.css';
 import type { SettingsData } from '@/types/settings';
@@ -125,14 +125,6 @@ const statusType = computed(() => {
   return 'success';
 });
 
-// Token display value
-const tokenDisplay = computed(() => {
-  if (currentUsageLimit.value > 0) {
-    return `${aiUsage.value.usage.toLocaleString()} / ${currentUsageLimit.value.toLocaleString()}`;
-  }
-  return `${aiUsage.value.usage.toLocaleString()} / ∞`;
-});
-
 function handleSettingsUpdated() {
   void fetchAIUsage();
 }
@@ -156,15 +148,22 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <SettingGroup data-setting-id="setting.ai.aiUsage" :icon="PhChartLine" :title="t('setting.ai.aiUsage')" :description="t('setting.ai.aiUsageCounting')">
+  <SettingGroup
+    data-setting-id="setting.ai.aiUsage"
+    :title="t('setting.ai.aiUsage')"
+    :description="t('setting.ai.aiUsageCounting')"
+  >
     <!-- AI Usage Display -->
     <StatusBoxGroup
       data-testid="ai-usage-status"
+      class="usage-meter"
+      :style="{ '--usage': usagePercentage + '%', '--usage-turn': usagePercentage / 100 }"
+      :data-status="statusType"
       :statuses="[
         {
           label: t('setting.ai.aiUsageTokens'),
-          value: tokenDisplay,
-          unit: currentUsageLimit > 0 ? t('setting.ai.tokens') : '',
+          value: aiUsage.usage.toLocaleString(),
+          limit: currentUsageLimit ? currentUsageLimit.toLocaleString() : '∞',
           type: statusType,
         },
       ]"
@@ -173,15 +172,25 @@ onUnmounted(() => {
         icon: PhArrowCounterClockwise,
         onClick: resetAIUsage,
       }"
-      :status-info="
-        currentUsageLimit > 0
-          ? {
-              label: t('common.text.progress'),
-              time: usagePercentage.toFixed(2) + '%',
-            }
-          : undefined
-      "
-    />
+    >
+      <template #visual>
+        <div
+          v-if="currentUsageLimit"
+          class="usage-dial"
+          role="meter"
+          :aria-label="t('setting.ai.aiUsageTokens')"
+          :aria-valuenow="usagePercentage"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        >
+          <span>{{ usagePercentage.toFixed(2) }}%</span>
+          <span v-if="usagePercentage" class="usage-tip" aria-hidden="true"></span>
+        </div>
+        <div v-else class="usage-dial unlimited" aria-hidden="true">
+          <PhInfinity :size="30" weight="bold" />
+        </div>
+      </template>
+    </StatusBoxGroup>
     <!-- Set AI Usage Limit -->
     <SettingItem
       data-setting-id="setting.ai.setUsageLimit"
@@ -210,11 +219,123 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-@reference "../../../../style.css";
-.input-field {
-  @apply border border-border bg-bg-secondary px-2 text-text-primary transition-colors focus:border-accent focus:outline-none;
-  min-height: var(--ui-control-height);
-  border-radius: var(--ui-radius-control);
+.usage-meter {
+  --meter-color: var(--accent-color);
+  --meter-start: var(--accent-companion);
+  padding-inline: clamp(0.875rem, 3cqi, 1.625rem);
+  background:
+    radial-gradient(
+      ellipse 40% 120% at 5% 115%,
+      color-mix(in srgb, var(--accent-companion) 11%, transparent),
+      transparent
+    ),
+    linear-gradient(110deg, var(--ui-tint), transparent 80%);
 }
 
+.usage-meter :deep(.status-value) {
+  font-size: clamp(1.375rem, 4cqi, 1.875rem);
+}
+
+.usage-meter :deep(.status-measures) {
+  gap: clamp(0.75rem, 3.5cqi, 1.75rem);
+}
+
+.usage-meter :deep(.status-value span) {
+  font-size: 0.6em;
+}
+
+.usage-dial {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  flex: none;
+  width: clamp(5rem, 14cqi, 5.875rem);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--bg-primary) 53%, transparent 54%),
+    repeating-conic-gradient(var(--ui-control-border) 0deg 1deg, transparent 1deg 6deg);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--accent-color) 8%, transparent);
+  aspect-ratio: 1;
+  font-size: clamp(0.75rem, 2cqi, 0.875rem);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-heading);
+}
+
+.usage-dial::before {
+  content: '';
+  position: absolute;
+  inset: 6%;
+  z-index: -1;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--meter-start),
+    var(--meter-color) var(--usage),
+    var(--ui-line) var(--usage)
+  );
+  mask-image: radial-gradient(circle closest-side, transparent 80%, black 82%);
+}
+
+.usage-tip {
+  position: absolute;
+  inset: 10% 0;
+  rotate: calc(var(--usage-turn) * 1turn);
+}
+
+.usage-tip::before {
+  content: '';
+  display: block;
+  width: 0.625rem;
+  aspect-ratio: 1;
+  margin: -0.3125rem auto;
+  border-radius: 50%;
+  background: var(--meter-color);
+  box-shadow:
+    0 0 0 2px var(--bg-primary),
+    0 0 9px var(--meter-color);
+}
+
+.usage-dial.unlimited {
+  color: var(--ui-accent-text);
+}
+
+.usage-dial.unlimited::before {
+  background: linear-gradient(145deg, var(--meter-start), var(--meter-color));
+  opacity: 0.38;
+}
+
+.usage-meter:is([data-status='warning'], [data-status='error']) {
+  --meter-start: var(--meter-color);
+}
+
+.usage-meter[data-status='warning'] {
+  --meter-color: var(--overlay-warning);
+}
+
+.usage-meter[data-status='error'] {
+  --meter-color: var(--overlay-danger);
+}
+
+@container settings-pane (max-width: 24rem) {
+  .usage-meter {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.5rem 1rem;
+    padding-block: 0.875rem;
+  }
+
+  .usage-meter :deep(.status-measures) {
+    display: contents;
+  }
+
+  .usage-dial {
+    grid-row: 1 / 3;
+  }
+
+  .usage-meter :deep(.status-actions) {
+    margin-inline-start: 0;
+    justify-content: flex-start;
+  }
+}
 </style>

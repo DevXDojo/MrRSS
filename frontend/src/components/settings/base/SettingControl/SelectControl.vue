@@ -40,7 +40,7 @@ const widthClass = (width?: string) => {
     :options="options"
     :disabled="disabled"
     :width="widthClass(width)"
-    :class="{ 'opacity-50 cursor-not-allowed': disabled }"
+    class="max-w-full"
     @update:model-value="emit('update:modelValue', $event)"
   />
 </template>

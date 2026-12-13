@@ -657,21 +657,21 @@ function handleFilterDragEnd() {
       role="complementary"
       :aria-label="drawerTitle"
       class="w-[280px] min-w-[280px] max-w-[80vw] md:w-[280px] md:min-w-[280px] flex flex-col h-full flex-shrink-0 relative border-r border-border feed-drawer-width z-20"
-      :class="isPinned ? 'bg-bg-primary' : 'overlay-surface feed-drawer-floating'"
+      :class="isPinned ? 'feed-drawer-pinned' : 'overlay-surface feed-drawer-floating'"
     >
       <!-- Drawer Header -->
-      <div
-        class="flex min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border px-2 py-1.5 sm:px-4 sm:py-2"
-        :class="isPinned ? 'bg-bg-primary' : 'overlay-heading overlay-heading--soft'"
-      >
-        <h3 class="m-0 truncate text-base font-semibold sm:text-lg" :title="drawerTitle">
+      <div class="flex min-h-10 shrink-0 items-center justify-between gap-2 px-3 py-2 sm:px-4">
+        <h3
+          class="m-0 truncate text-base font-bold text-[var(--ui-heading)] sm:text-lg"
+          :title="drawerTitle"
+        >
           {{ drawerTitle }}
         </h3>
-        <div class="flex shrink-0 items-center gap-1 sm:gap-2">
+        <div class="flex shrink-0 items-center gap-0.5">
           <!-- Pin/Unpin Button -->
           <button
-            class="text-text-secondary hover:text-text-primary hover:bg-bg-tertiary p-1 sm:p-1.5 rounded transition-colors"
-            :class="isPinned ? 'text-accent' : ''"
+            class="toolbar-button"
+            :aria-pressed="isPinned"
             :title="isPinned ? t('sidebar.feedList.unpin') : t('sidebar.feedList.pin')"
             @click="handleTogglePin"
           >
@@ -688,7 +688,7 @@ function handleFilterDragEnd() {
           >
             <button
               type="button"
-              class="text-text-secondary hover:text-text-primary hover:bg-bg-tertiary p-1 sm:p-1.5 rounded transition-colors"
+              class="toolbar-button"
               :title="`${t('sidebar.order.sort')}: ${currentSidebarSortLabel}`"
               :aria-label="t('sidebar.order.sort')"
               :aria-expanded="showSortMenu"
@@ -716,22 +716,20 @@ function handleFilterDragEnd() {
                   :aria-pressed="sidebarSortMode === mode"
                   @click="selectSidebarSortMode(mode)"
                 >
-                  <PhCheck
-                    :size="14"
-                    class="shrink-0"
-                    :class="sidebarSortMode === mode ? 'opacity-100' : 'opacity-0'"
-                  />
                   <span>{{ t(`sidebar.order.${mode}`) }}</span>
+                  <PhCheck
+                    v-if="sidebarSortMode === mode"
+                    :size="14"
+                    weight="bold"
+                    class="ms-auto shrink-0"
+                    aria-hidden="true"
+                  />
                 </button>
               </div>
             </Transition>
           </div>
           <!-- Close Button -->
-          <button
-            class="text-text-secondary hover:text-text-primary hover:bg-bg-tertiary p-1 sm:p-1.5 rounded transition-colors"
-            :title="t('common.close')"
-            @click="handleClose"
-          >
+          <button class="toolbar-button" :title="t('common.close')" @click="handleClose">
             <PhX :size="18" class="sm:w-5 sm:h-5" />
           </button>
         </div>
@@ -742,7 +740,7 @@ function handleFilterDragEnd() {
         <!-- Feeds Drawer (for all filters including imageGallery) -->
         <template v-if="drawerType === 'feeds'">
           <!-- Search Box -->
-          <div class="shrink-0 border-b border-border bg-bg-primary">
+          <div class="shrink-0 border-b border-border">
             <div class="list-search-row">
               <div class="relative min-w-0 flex-1">
                 <input
@@ -750,26 +748,26 @@ function handleFilterDragEnd() {
                   type="text"
                   :aria-label="t('common.search.searchFeeds')"
                   :placeholder="t('common.search.searchFeeds')"
-                  class="list-search-input list-search-input--with-icon"
+                  class="input-field list-search-input"
                 />
                 <button
                   v-if="searchQuery"
                   type="button"
                   :aria-label="t('common.clear')"
                   :title="t('common.clear')"
-                  class="list-search-clear list-search-clear--with-icon"
+                  class="list-search-clear"
                   @click="searchQuery = ''"
                 >
                   <PhX :size="12" />
                 </button>
                 <span class="list-search-icon" aria-hidden="true">
-                  <PhMagnifyingGlass :size="16" />
+                  <PhMagnifyingGlass :size="16" weight="bold" />
                 </span>
               </div>
               <!-- Edit Toggle Button -->
               <button
                 type="button"
-                class="list-search-action"
+                class="toolbar-button list-search-action self-center"
                 :title="isEditMode ? t('common.done') : t('common.edit')"
                 :aria-pressed="isEditMode"
                 @click="toggleEditMode"
@@ -792,7 +790,7 @@ function handleFilterDragEnd() {
               :children="data._children"
               :level="0"
               :is-open="checkIsCategoryOpen(name)"
-              :is-active="store.currentCategory === name"
+              :current-category="store.currentCategory"
               :unread-count="categoryUnreadCounts[name] || 0"
               :current-feed-id="store.currentFeedId"
               :feed-unread-counts="feedUnreadCounts"
@@ -832,7 +830,7 @@ function handleFilterDragEnd() {
                 checkIsCategoryOpen('uncategorized') ||
                 (filteredTree.uncategorized.length === 0 && isDragging)
               "
-              :is-active="store.currentCategory === ''"
+              :current-category="store.currentCategory"
               :is-uncategorized="true"
               :unread-count="categoryUnreadCounts['uncategorized'] || 0"
               :current-feed-id="store.currentFeedId"
@@ -884,10 +882,7 @@ function handleFilterDragEnd() {
 
               <!-- Save Current Filter Button -->
               <button
-                :class="[
-                  'bg-transparent border-0 cursor-pointer text-text-secondary rounded transition-all duration-200 flex items-center justify-center hover:not(:disabled):bg-bg-tertiary hover:not(:disabled):text-accent disabled:opacity-40 disabled:cursor-not-allowed',
-                  'w-8 h-8',
-                ]"
+                class="toolbar-button"
                 :disabled="!hasActiveFilters"
                 :title="
                   !hasActiveFilters
@@ -976,8 +971,39 @@ function handleFilterDragEnd() {
 </template>
 
 <style scoped>
+.feed-drawer-width .toolbar-button[aria-pressed='true']:not(:hover) {
+  background-color: transparent;
+  color: var(--ui-accent-text);
+}
+
+.feed-drawer-pinned {
+  background: var(--bg-primary);
+}
+
 .feed-drawer-floating {
   border-radius: 0 var(--overlay-dialog-radius) var(--overlay-dialog-radius) 0;
+}
+
+.feed-drawer-width :deep(.unread-badge) {
+  flex: none;
+  min-width: 1rem;
+  padding-inline: 0.25rem;
+  color: var(--ui-muted);
+  background-color: color-mix(in srgb, var(--text-secondary) 14%, transparent);
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.feed-drawer-width :deep(.category-header > .unread-badge) {
+  font-weight: 700;
+}
+
+.feed-drawer-width :deep(.active > .unread-badge) {
+  color: var(--ui-accent-text);
 }
 
 .sidebar-hover-scrollbar {
@@ -985,7 +1011,7 @@ function handleFilterDragEnd() {
 }
 
 .sidebar-hover-scrollbar::-webkit-scrollbar {
-  width: 10px;
+  width: 5px;
 }
 
 .sidebar-hover-scrollbar::-webkit-scrollbar-button {
@@ -1025,16 +1051,5 @@ function handleFilterDragEnd() {
     width: min(17rem, calc(100vw - 3.25rem)) !important;
     min-width: min(17rem, calc(100vw - 3.25rem)) !important;
   }
-}
-</style>
-
-<style>
-.dark-mode .sidebar-hover-scrollbar:hover::-webkit-scrollbar-thumb,
-.dark-mode .sidebar-hover-scrollbar:focus-within::-webkit-scrollbar-thumb {
-  background: #444;
-}
-
-.dark-mode .sidebar-hover-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #666;
 }
 </style>

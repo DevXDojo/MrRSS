@@ -207,7 +207,7 @@ function openDocumentation() {
             :placeholder="t('setting.ai.profileNamePlaceholder')"
             :aria-invalid="requiredField === 'name' || undefined"
             :aria-describedby="requiredField === 'name' ? paneId + '-name-error' : undefined"
-            class="input-field"
+            class="input-field w-full"
             required
           />
           <small v-if="requiredField === 'name'" :id="paneId + '-name-error'" class="profile-error">
@@ -223,7 +223,7 @@ function openDocumentation() {
             :placeholder="t('setting.ai.aiModelPlaceholder')"
             :aria-invalid="requiredField === 'model' || undefined"
             :aria-describedby="requiredField === 'model' ? paneId + '-model-error' : undefined"
-            class="input-field"
+            class="input-field w-full"
             required
           />
           <small
@@ -241,7 +241,7 @@ function openDocumentation() {
             v-model="formData.endpoint"
             type="text"
             :placeholder="t('setting.ai.aiEndpointPlaceholder')"
-            class="input-field"
+            class="input-field w-full"
             :aria-invalid="requiredField === 'endpoint' || undefined"
             :aria-describedby="`${paneId}-endpoint-hint${requiredField === 'endpoint' ? ` ${paneId}-endpoint-error` : ''}`"
             required
@@ -263,7 +263,7 @@ function openDocumentation() {
             v-model="formData.api_key"
             type="password"
             :placeholder="t('setting.ai.aiApiKeyPlaceholder')"
-            class="input-field"
+            class="input-field w-full"
           />
         </label>
       </div>
@@ -385,22 +385,12 @@ function openDocumentation() {
   font-size: 0.8125rem;
 }
 
+.profile-field:focus-within > :is(label, span):first-child {
+  color: var(--ui-accent-text);
+}
+
 .profile-field-wide {
   grid-column: 1 / -1;
-}
-
-.input-field {
-  width: 100%;
-  min-height: var(--ui-control-height);
-  padding: 0.375rem 0.625rem;
-  border: 1px solid var(--overlay-line);
-  border-radius: var(--ui-radius-control);
-  background-color: var(--overlay-inset);
-  color: var(--text-primary);
-}
-
-.input-field[aria-invalid='true'] {
-  border-color: var(--overlay-danger);
 }
 
 .profile-error {
@@ -421,6 +411,8 @@ function openDocumentation() {
 }
 
 .profile-test-details {
+  width: 100%;
+  padding-block: 0.625rem;
   display: flex;
   flex-wrap: wrap;
   gap: 0.375rem 1rem;
@@ -434,6 +426,8 @@ function openDocumentation() {
 }
 
 .profile-test-details dd {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
 

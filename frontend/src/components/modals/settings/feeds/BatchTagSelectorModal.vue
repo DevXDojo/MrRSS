@@ -118,7 +118,7 @@ function handleClose() {
         type="search"
         :aria-label="t('modal.tag.searchTags')"
         :placeholder="t('modal.tag.searchTags')"
-        class="tag-search w-full rounded-md border px-3 py-2 text-sm"
+        class="tag-search input-field w-full"
       />
       <ul
         v-if="visibleTags.length"
@@ -135,7 +135,7 @@ function handleClose() {
               class="size-4 shrink-0 accent-accent"
             />
             <span
-              class="size-2.5 shrink-0 rounded-full"
+              class="size-2.5 shrink-0 rounded-full ring-1 ring-[var(--overlay-line)]"
               :style="{ backgroundColor: tag.color }"
               aria-hidden="true"
             />
@@ -196,12 +196,11 @@ function handleClose() {
 </template>
 
 <style scoped>
-.tag-search {
-  border-color: var(--overlay-line);
-  background-color: var(--overlay-inset);
-}
-
-.tag-option:is(:hover, :has(:checked)) {
+.tag-option:is(:hover, :focus-within) {
   background-color: var(--overlay-hover);
+}
+.tag-option:has(:checked) {
+  color: var(--ui-accent-text);
+  font-weight: 600;
 }
 </style>

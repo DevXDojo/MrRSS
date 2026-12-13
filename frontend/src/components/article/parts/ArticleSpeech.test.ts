@@ -216,6 +216,28 @@ describe('article speech', () => {
     expect(view.text()).toBe('');
   });
 
+  it('previews the sentence while dragging and commits a seek without resuming', async () => {
+    const { view, engine } = setup();
+    const root = body('One. Two. Three.');
+    view.vm.start(root);
+    await view.vm.$nextTick();
+    const slider = view.get<HTMLInputElement>('input[type="range"]');
+    const pause = view.get('button');
+    await pause.trigger('click');
+    slider.element.value = '2';
+    await slider.trigger('input');
+    expect(slider.attributes('aria-valuetext')).toBe('Sentence 3 of 3');
+    expect(highlighted(root)).toBe('One.');
+    await slider.trigger('change');
+    expect(highlighted(root)).toBe('Three.');
+    expect(engine.speak).toHaveBeenCalledOnce();
+    await pause.trigger('click');
+    expect(engine.speak.mock.lastCall?.[0].text).toBe('Three.');
+    view.vm.start(body('Just one.'));
+    await view.vm.$nextTick();
+    expect(view.find('input[type="range"]').exists()).toBe(false);
+  });
+
   it('waits for local voices and cleans up on unmount', async () => {
     const { view, engine } = setup([]);
     const root = body('Hello.');

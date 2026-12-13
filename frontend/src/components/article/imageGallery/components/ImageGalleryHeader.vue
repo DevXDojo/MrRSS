@@ -39,11 +39,11 @@ const { t } = useI18n();
 
 <template>
   <div
-    class="flex-shrink-0 bg-bg-primary border-b border-border p-2 sm:p-4 flex items-center gap-3"
+    class="flex-shrink-0 bg-bg-primary border-b border-border px-3 py-2 sm:px-4 sm:py-2.5 flex flex-wrap items-center gap-2"
   >
     <!-- Sidebar toggle button (mobile only) -->
     <button
-      class="p-2 rounded-lg hover:bg-bg-tertiary text-text-primary transition-colors md:hidden"
+      class="toolbar-button md:hidden"
       :title="t('shortcut.toggle.sidebar')"
       @click="emit('toggleSidebar')"
     >
@@ -51,15 +51,17 @@ const { t } = useI18n();
     </button>
 
     <!-- Title -->
-    <div class="flex items-center gap-2 sm:gap-2 flex-1">
-      <h1 class="text-base sm:text-lg font-bold text-text-primary line-height-fixed-32">
+    <div class="flex min-w-0 items-center gap-2 flex-auto">
+      <h1
+        class="text-base sm:text-lg font-bold truncate text-[var(--ui-heading)] line-height-fixed-32"
+      >
         {{ title }}
       </h1>
     </div>
 
-    <div class="flex items-center gap-2">
+    <div class="ms-auto flex max-w-full flex-wrap items-center justify-end gap-1">
       <div
-        class="flex items-center rounded-md bg-bg-secondary p-0.5"
+        class="ui-segments gallery-filters"
         role="group"
         :aria-label="t('article.imageGallery.mediaFilter')"
       >
@@ -67,8 +69,8 @@ const { t } = useI18n();
           v-for="filter in ['all', 'images', 'videos'] as MediaTypeFilter[]"
           :key="filter"
           type="button"
-          class="cursor-pointer rounded px-2 py-1 text-xs text-text-secondary transition-colors hover:bg-bg-tertiary hover:text-text-primary"
-          :class="mediaType === filter ? 'bg-bg-tertiary text-text-primary' : ''"
+          class="ui-segment"
+          :aria-pressed="mediaType === filter"
           @click="emit('updateMediaType', filter)"
         >
           {{ t(`article.imageGallery.filter.${filter}`) }}
@@ -77,7 +79,7 @@ const { t } = useI18n();
 
       <!-- Publication date sort order -->
       <button
-        class="p-1 sm:p-1.5 rounded hover:bg-bg-tertiary text-text-secondary transition-colors cursor-pointer"
+        class="toolbar-button"
         :title="
           sortOrder === 'newest'
             ? t('article.action.sortOldestFirst')
@@ -91,8 +93,8 @@ const { t } = useI18n();
 
       <!-- Show only unread toggle button -->
       <button
-        class="p-1 sm:p-1.5 rounded hover:bg-bg-tertiary text-text-secondary transition-colors cursor-pointer"
-        :class="showOnlyUnread ? 'text-accent' : ''"
+        class="toolbar-button"
+        :aria-pressed="showOnlyUnread"
         :title="
           showOnlyUnread
             ? t('setting.reading.showAllArticles')
@@ -105,7 +107,8 @@ const { t } = useI18n();
 
       <!-- Toggle text overlay button -->
       <button
-        class="p-1 sm:p-1.5 rounded hover:bg-bg-tertiary text-text-secondary transition-colors cursor-pointer"
+        class="toolbar-button"
+        :aria-pressed="showTextOverlay"
         :title="showTextOverlay ? t('setting.reading.hideText') : t('setting.reading.showText')"
         @click="emit('toggleTextOverlay')"
       >
@@ -114,7 +117,7 @@ const { t } = useI18n();
       </button>
 
       <button
-        class="p-1 sm:p-1.5 rounded hover:bg-bg-tertiary text-text-secondary transition-colors cursor-pointer"
+        class="toolbar-button"
         :title="t('article.imageGallery.markAllRead')"
         @click="emit('markAllRead')"
       >
@@ -122,7 +125,7 @@ const { t } = useI18n();
       </button>
 
       <button
-        class="p-1 sm:p-1.5 rounded hover:bg-bg-tertiary text-text-secondary transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+        class="toolbar-button"
         :title="t('article.action.refresh')"
         :disabled="isRefreshing"
         @click="emit('refresh')"
@@ -132,3 +135,21 @@ const { t } = useI18n();
     </div>
   </div>
 </template>
+
+<style scoped>
+.gallery-filters {
+  --ui-control-height: 1.625rem;
+}
+
+.gallery-filters button {
+  padding-inline: 0.375rem;
+  font-size: 0.8125rem;
+  min-width: 3.25rem;
+}
+
+@media (pointer: coarse) {
+  .gallery-filters {
+    --ui-control-height: 2.75rem;
+  }
+}
+</style>

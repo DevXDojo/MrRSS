@@ -92,7 +92,10 @@ function close() {
       </div>
 
       <!-- Empty state -->
-      <p v-if="conditions.length === 0" class="border border-dashed border-border p-4 text-sm text-text-secondary">
+      <p
+        v-if="conditions.length === 0"
+        class="py-4 text-center text-sm leading-relaxed text-[var(--ui-muted)]"
+      >
         {{ t('modal.filter.emptyDraft') }}
       </p>
 
@@ -152,6 +155,7 @@ function close() {
 }
 
 .filter-heading h4 {
+  color: var(--ui-heading);
   font-size: 0.875rem;
   font-weight: 650;
 }

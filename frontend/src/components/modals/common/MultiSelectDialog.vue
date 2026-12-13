@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { PhMagnifyingGlass } from '@phosphor-icons/vue';
 import BaseModal from '@/components/common/BaseModal.vue';
 import ModalFooter from '@/components/common/ModalFooter.vue';
 import type { MultiSelectOption } from '@/types/global';
@@ -65,18 +66,23 @@ function handleCancel() {
   <BaseModal :title="title" size="md" :closable="false" :z-index="150" @close="handleCancel">
     <!-- Body -->
     <div class="px-4 py-3 sm:px-5 sm:py-4">
-      <p v-if="message" class="m-0 mb-3 text-text-primary text-sm sm:text-base">
+      <p v-if="message" class="m-0 mb-3 text-sm leading-relaxed text-[var(--ui-muted)]">
         {{ message }}
       </p>
 
       <!-- Search Input -->
-      <div v-if="searchable" class="mb-3">
+      <div v-if="searchable" class="relative mb-2">
+        <PhMagnifyingGlass
+          :size="16"
+          aria-hidden="true"
+          class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-text-secondary"
+        />
         <input
           v-model="searchQuery"
           type="text"
           :aria-label="t('common.select.searchPlaceholder')"
           :placeholder="t('common.select.searchPlaceholder')"
-          class="selection-search w-full rounded-md border px-3 py-2 text-sm"
+          class="selection-search input-field w-full ps-9"
         />
       </div>
 
@@ -85,7 +91,7 @@ function handleCancel() {
         <label
           v-for="option in filteredOptions"
           :key="option.value"
-          class="selection-option flex min-h-9 cursor-pointer items-center gap-3 px-2 py-1.5"
+          class="selection-option flex min-h-9 cursor-pointer items-center gap-2.5 px-2 py-1.5"
         >
           <input
             v-model="selectedValues"
@@ -94,17 +100,13 @@ function handleCancel() {
             class="size-4 shrink-0 accent-accent"
           />
 
-          <!-- Option Label -->
-          <span class="min-w-0 flex-1 break-words text-sm">
-            {{ option.label }}
-          </span>
-
-          <!-- Color Indicator -->
           <span
             v-if="option.color"
-            class="w-4 h-4 rounded-full border border-border"
+            class="size-2.5 shrink-0 rounded-full ring-1 ring-[var(--overlay-line)]"
             :style="{ backgroundColor: option.color }"
+            aria-hidden="true"
           />
+          <span class="min-w-0 flex-1 break-words text-sm">{{ option.label }}</span>
         </label>
 
         <!-- Empty State -->
@@ -132,7 +134,7 @@ function handleCancel() {
         }"
       >
         <template #left>
-          <p role="status" class="me-auto text-xs text-text-secondary">
+          <p role="status" class="me-auto text-xs tabular-nums text-[var(--ui-muted)]">
             {{
               t('common.search.totalAndSelected', {
                 total: options.length,
@@ -147,17 +149,13 @@ function handleCancel() {
 </template>
 
 <style scoped>
-.selection-search {
-  border-color: var(--overlay-line);
-  background-color: var(--overlay-inset);
-}
-
-.selection-option + .selection-option {
-  border-top: 1px solid var(--overlay-line);
-}
-
-.selection-option:is(:hover, :has(:checked)) {
+.selection-option:is(:hover, :focus-within) {
   background-color: var(--overlay-hover);
+}
+
+.selection-option:has(:checked) {
+  color: var(--ui-accent-text);
+  font-weight: 600;
 }
 
 @media (pointer: coarse) {

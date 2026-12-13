@@ -127,7 +127,7 @@ const handleDeleteCSS = async () => {
 </script>
 
 <template>
-  <SettingGroup data-setting-id="setting.tab.customization" :icon="PhPalette" :title="t('setting.tab.customization')">
+  <SettingGroup data-setting-id="setting.tab.customization" :title="t('setting.tab.customization')">
     <!-- Custom CSS Setting -->
     <SettingItem
       data-setting-id="setting.customization.css"
@@ -136,8 +136,8 @@ const handleDeleteCSS = async () => {
       :description="t('setting.customization.cssDesc')"
     >
       <template v-if="hasCustomCSS" #meta>
-        <span class="inline-flex items-center gap-1">
-          <PhCheck :size="14" class="text-green-500" aria-hidden="true" />
+        <span class="inline-flex items-center gap-1 py-0.5 text-[var(--overlay-success)]">
+          <PhCheck :size="14" aria-hidden="true" />
           {{ t('setting.customization.cssApplied') }}
         </span>
       </template>

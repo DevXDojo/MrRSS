@@ -49,7 +49,7 @@ function handleUpdate(value: string | number): void {
 
 <template>
   <div class="action-row">
-    <span class="text-xs text-text-secondary">{{ index + 1 }}.</span>
+    <span class="action-number text-xs text-text-secondary tabular-nums">{{ index + 1 }}.</span>
     <BaseSelect
       :model-value="action"
       :options="actionSelectOptions"
@@ -67,8 +67,10 @@ function handleUpdate(value: string | number): void {
 .action-row {
   @apply grid min-w-0 items-center gap-2;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  padding: 0.625rem 0.75rem;
-  border-inline-start: 2px solid var(--overlay-line);
-  background: var(--overlay-inset);
+  padding-block: 0.375rem;
+}
+
+.action-row:focus-within .action-number {
+  color: var(--ui-accent-text);
 }
 </style>

@@ -234,7 +234,7 @@ onBeforeUnmount(() => {
       :aria-controls="outlineId"
       @click="open = !open"
     >
-      <PhListBullets :size="16" aria-hidden="true" />
+      <PhListBullets class="text-[var(--ui-ink)]" :size="16" aria-hidden="true" />
       <span class="shrink-0 font-medium">{{ t('article.content.outline') }}</span>
       <span v-if="items[activeIndex]" class="min-w-0 truncate text-text-secondary">{{ items[activeIndex].text }}</span>
       <span class="ms-auto shrink-0 tabular-nums text-text-secondary">{{ articleProgress }}%</span>
@@ -298,7 +298,7 @@ onBeforeUnmount(() => {
 .outline-toggle:hover,
 .outline-entry:hover,
 .outline-top:hover {
-  background: var(--bg-tertiary);
+  background: var(--overlay-hover);
 }
 
 .outline-panel {
@@ -308,8 +308,10 @@ onBeforeUnmount(() => {
   inset-inline: 0;
   inset-block-start: 100%;
   max-height: min(55dvh, 23rem);
-  background: var(--bg-primary);
-  border-bottom: 1px solid var(--border-color);
+  background: var(--overlay-paper);
+  border-bottom: 1px solid var(--overlay-line);
+  border-radius: 0 0 var(--overlay-radius) var(--overlay-radius);
+  overflow: hidden;
   box-shadow: var(--overlay-shadow);
 }
 
@@ -331,7 +333,7 @@ onBeforeUnmount(() => {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  padding-block: 0.375rem;
+  padding: 0.375rem;
 }
 
 .outline-entry {
@@ -346,14 +348,11 @@ onBeforeUnmount(() => {
   line-height: 1.4;
   cursor: pointer;
   outline-offset: -2px;
-  border-inline-start: 2px solid transparent;
 }
 
 .outline-entry[aria-current] {
-  color: var(--accent-color);
+  color: var(--ui-accent-text);
   font-weight: 600;
-  border-inline-start-color: var(--accent-color);
-  background: var(--overlay-hover);
 }
 
 .outline-section-progress {
@@ -361,7 +360,7 @@ onBeforeUnmount(() => {
   height: 1px;
   inset-inline-start: 0;
   bottom: 0;
-  background: color-mix(in srgb, var(--accent-color) 50%, transparent);
+  background: linear-gradient(90deg, var(--accent-companion), var(--accent-color));
 }
 
 .outline-top {
@@ -401,7 +400,8 @@ onBeforeUnmount(() => {
     height: 100%;
     max-height: none;
     box-shadow: none;
-    background: var(--bg-secondary);
+    background: var(--ui-canvas);
+    border-radius: 0;
     border-bottom: 0;
   }
 

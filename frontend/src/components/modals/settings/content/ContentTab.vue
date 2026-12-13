@@ -39,14 +39,10 @@ function handleUpdateSettings(updatedSettings: SettingsData) {
 <template>
   <div class="space-y-3">
     <!-- Validation Warning -->
-    <div
-      v-if="!isValid"
-      role="alert"
-      class="flex items-start gap-2 rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2"
-    >
-      <PhWarning :size="16" class="mt-0.5 shrink-0 text-red-500" :weight="'fill'" aria-hidden="true" />
+    <div v-if="!isValid" role="alert" class="setting-error flex items-start gap-2">
+      <PhWarning :size="16" class="mt-0.5 shrink-0" :weight="'fill'" aria-hidden="true" />
       <div class="flex-1">
-        <div class="text-sm font-semibold text-red-500">
+        <div class="text-sm font-semibold">
           {{ t('common.form.requiredField') }}
         </div>
         <div class="text-xs text-text-secondary">

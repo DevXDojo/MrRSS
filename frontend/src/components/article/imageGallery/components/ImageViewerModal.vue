@@ -279,20 +279,15 @@ onBeforeUnmount(() => {
       <div class="col-start-1 row-start-1 flex items-center gap-2">
         <div
           v-if="!isVideo && allImages.length > 1"
-          class="px-2 py-1 text-center text-sm font-medium tabular-nums"
+          class="overlay-viewer-chrome px-2 py-1 text-center text-sm font-medium tabular-nums"
         >
-          {{ localImageIndex + 1 }} / {{ allImages.length }}
+          <strong>{{ localImageIndex + 1 }}</strong>
+          <span class="opacity-75">/ {{ allImages.length }}</span>
         </div>
-        <div
-          v-else-if="isYouTube"
-          class="px-2 py-1 rounded bg-red-600/80 text-white text-sm font-medium backdrop-blur-sm flex items-center gap-1"
-        >
+        <div v-else-if="isYouTube" class="overlay-viewer-chrome px-2 py-1 text-sm font-medium">
           YouTube
         </div>
-        <div
-          v-else-if="isBilibili"
-          class="px-2 py-1 rounded bg-pink-600/80 text-white text-sm font-medium backdrop-blur-sm flex items-center gap-1"
-        >
+        <div v-else-if="isBilibili" class="overlay-viewer-chrome px-2 py-1 text-sm font-medium">
           Bilibili
         </div>
       </div>
@@ -399,7 +394,7 @@ onBeforeUnmount(() => {
     <!-- Navigation buttons (available for both images and videos) -->
     <template v-if="viewer.canNavigatePrevious.value">
       <button
-        class="absolute top-[calc(50%-64px-8px)] left-4 -translate-y-1/2 w-12 h-12 rounded text-white text-4xl flex items-center justify-center transition-all duration-200 hover:scale-110 hover:bg-white/10 active:scale-95 z-10"
+        class="viewer-nav-button top-[calc(50%-64px-8px)] left-4"
         style="
           text-shadow:
             0 1px 3px rgba(0, 0, 0, 0.8),
@@ -413,7 +408,7 @@ onBeforeUnmount(() => {
     </template>
     <template v-if="viewer.canNavigateNext.value">
       <button
-        class="absolute top-[calc(50%-64px-8px)] right-4 -translate-y-1/2 w-12 h-12 rounded text-white text-4xl flex items-center justify-center transition-all duration-200 hover:scale-110 hover:bg-white/10 active:scale-95 z-10"
+        class="viewer-nav-button top-[calc(50%-64px-8px)] right-4"
         style="
           text-shadow:
             0 1px 3px rgba(0, 0, 0, 0.8),
@@ -437,7 +432,7 @@ onBeforeUnmount(() => {
           <iframe
             :src="youtubeEmbedUrl"
             :title="article?.title || ''"
-            class="w-full h-full border-none rounded-lg"
+            class="w-full h-full border-none"
             allow="
               accelerometer;
               autoplay;
@@ -461,7 +456,7 @@ onBeforeUnmount(() => {
           <iframe
             :src="bilibiliVideoUrl"
             :title="article?.title || ''"
-            class="w-full h-full border-none rounded-lg"
+            class="w-full h-full border-none"
             allow="
               accelerometer;
               autoplay;
@@ -482,7 +477,7 @@ onBeforeUnmount(() => {
         :key="article?.id"
         :src="safeVideoUrl(article?.video_url)"
         :aria-label="article?.title"
-        class="w-full max-w-5xl max-h-[80vh] rounded-lg"
+        class="w-full max-w-5xl max-h-[80vh]"
         controls
         playsinline
         preload="metadata"
@@ -547,7 +542,7 @@ onBeforeUnmount(() => {
     <!-- Info bar -->
     <div
       v-if="!fullscreen.isFullscreen.value"
-      class="overlay-viewer-chrome mt-2 shrink-0 px-3 py-3"
+      class="overlay-viewer-chrome mt-2 shrink-0 px-3 py-2"
       @click.stop
     >
       <!-- Basic info -->

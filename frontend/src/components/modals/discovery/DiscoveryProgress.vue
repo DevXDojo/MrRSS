@@ -26,7 +26,9 @@ defineProps<Props>();
       <p>{{ t('modal.discovery.discovering') }}</p>
     </div>
     <p v-if="progressMessage" class="text-sm text-text-secondary">{{ progressMessage }}</p>
-    <p v-if="progressDetail" class="break-all text-xs text-text-tertiary font-mono">{{ progressDetail }}</p>
+    <p v-if="progressDetail" class="break-all text-xs text-text-secondary font-mono">
+      {{ progressDetail }}
+    </p>
     <div v-if="progressCounts.total > 0" class="min-w-0">
       <div
         class="w-full bg-bg-tertiary rounded-full h-1.5 overflow-hidden mb-2"
@@ -36,7 +38,7 @@ defineProps<Props>();
         :aria-valuemax="progressCounts.total"
       >
         <div
-          class="bg-accent h-full motion-safe:transition-[width] duration-300"
+          class="progress-fill h-full rounded-full motion-safe:transition-[width] duration-300"
           :style="{ width: Math.min(100, (progressCounts.current / progressCounts.total) * 100) + '%' }"
         ></div>
       </div>
@@ -54,9 +56,11 @@ defineProps<Props>();
 .discovery-progress {
   display: grid;
   gap: 0.75rem;
-  padding: 1rem;
-  border-inline-start: 2px solid var(--accent-color);
-  background: var(--overlay-inset);
+  padding-block: 0.75rem;
+}
+
+.progress-fill {
+  background: linear-gradient(90deg, var(--accent-color), var(--accent-companion));
 }
 
 .progress-heading {

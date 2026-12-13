@@ -1,7 +1,15 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhPause, PhPlay, PhStop, PhSpinnerGap } from '@phosphor-icons/vue';
+import {
+  PhPause,
+  PhPlay,
+  PhStop,
+  PhSpinnerGap,
+  PhCaretDown,
+  PhUserSound,
+  PhWaveform,
+} from '@phosphor-icons/vue';
 import { prepareArticleSpeech, speechChunks } from '@/utils/articleSpeech';
 
 const props = defineProps<{ articleId: number }>();
@@ -12,6 +20,16 @@ const voices = shallowRef<SpeechSynthesisVoice[]>([]);
 const voiceURI = ref('');
 const rate = ref(1);
 const paused = ref(false);
+const preview = ref<number>();
+const index = computed(() => preview.value ?? sentence.value);
+const pauseLabel = computed(() =>
+  t(paused.value ? 'article.speech.resume' : 'article.audioPlayer.pause')
+);
+const voiceName = computed(
+  () =>
+    voices.value.find((voice) => voice.voiceURI === voiceURI.value)?.name ??
+    t('article.speech.auto')
+);
 let chunks: string[] = [];
 let position = 0;
 let current: SpeechSynthesisUtterance | undefined;
@@ -32,6 +50,7 @@ function stop() {
   article.value?.dispose();
   article.value = undefined;
   paused.value = false;
+  preview.value = undefined;
   voices.value = [];
   chunks = [];
 }
@@ -50,6 +69,11 @@ function seek(index: number) {
   chunks = speechChunks(reading.sentences[index].text);
   reading.highlight(index);
   if (voices.value.length) playChunk();
+}
+
+function finishSeek(event: Event) {
+  preview.value = undefined;
+  seek((event.target as HTMLInputElement).valueAsNumber);
 }
 
 function playChunk() {
@@ -127,7 +151,7 @@ function togglePause() {
 
 watch(() => props.articleId, stop, { flush: 'sync' });
 onBeforeUnmount(stop);
-defineExpose({ start, stop });
+defineExpose({ start, stop, active: computed(() => !!article.value) });
 </script>
 
 <template>
@@ -135,54 +159,172 @@ defineExpose({ start, stop });
     v-if="article"
     role="group"
     :aria-label="t('article.speech.controls')"
-    class="flex shrink-0 flex-wrap items-center justify-center gap-2 border-b border-border bg-bg-secondary px-3 py-1.5 text-xs text-text-primary"
+    class="speech-strip shrink-0"
     @keydown.enter.stop
     @keydown.space.stop
   >
-    <span class="font-medium tabular-nums" :title="t('article.speech.seek')">
-      {{ t('article.speech.body') }} · {{ sentence + 1 }} / {{ article.sentences.length }}
-    </span>
-    <template v-if="voices.length">
+    <div class="speech-controls mx-auto flex max-w-3xl items-center text-xs tabular-nums">
       <button
+        v-if="voices.length"
         type="button"
-        class="inline-flex min-h-7 items-center gap-1 rounded-md px-2 text-accent hover:bg-bg-tertiary"
+        class="reader-play size-8"
+        :aria-label="pauseLabel"
+        :title="pauseLabel"
         @click="togglePause"
       >
-        <PhPlay v-if="paused" :size="15" weight="fill" aria-hidden="true" />
-        <PhPause v-else :size="15" weight="fill" aria-hidden="true" />
-        {{ paused ? t('article.speech.resume') : t('article.audioPlayer.pause') }}
+        <PhPlay v-if="paused" class="ms-0.5" :size="16" weight="fill" aria-hidden="true" />
+        <PhPause v-else :size="16" weight="fill" aria-hidden="true" />
       </button>
-      <select
-        v-model="voiceURI"
-        class="h-7 min-w-0 max-w-44 rounded-md border border-border bg-bg-primary px-1"
-        :aria-label="t('article.speech.voice')"
-        @change="playChunk"
+      <span v-else class="grid size-8 place-items-center text-accent" role="status">
+        <PhSpinnerGap :size="18" class="motion-safe:animate-spin" aria-hidden="true" />
+        <span class="sr-only">{{ t('common.state.loading') }}</span>
+      </span>
+      <button
+        type="button"
+        class="toolbar-button size-8 shrink-0"
+        :title="t('article.speech.stop')"
+        :aria-label="t('article.speech.stop')"
+        @click="stop"
       >
-        <option value="">{{ t('article.speech.auto') }}</option>
-        <option v-for="voice in voices" :key="voice.voiceURI" :value="voice.voiceURI">
-          {{ voice.name }} ({{ voice.lang }})
-        </option>
-      </select>
-      <select
-        v-model.number="rate"
-        class="h-7 rounded-md border border-border bg-bg-primary px-1 tabular-nums"
-        :aria-label="t('article.audioPlayer.playbackSpeed')"
-        @change="playChunk"
-      >
-        <option v-for="speed in [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]" :key="speed" :value="speed">
-          {{ speed }}×
-        </option>
-      </select>
-    </template>
-    <PhSpinnerGap v-else :size="16" class="motion-safe:animate-spin" aria-hidden="true" />
-    <button
-      type="button"
-      class="inline-flex min-h-7 items-center gap-1 rounded-md px-2 text-text-secondary hover:bg-bg-tertiary hover:text-text-primary"
-      @click="stop"
-    >
-      <PhStop :size="14" weight="fill" aria-hidden="true" />
-      {{ t('article.speech.stop') }}
-    </button>
-    <span class="text-text-secondary">{{ t('article.speech.seek') }}</span>
+        <PhStop :size="16" weight="fill" aria-hidden="true" />
+      </button>
+      <div class="speech-position">
+        <div class="flex items-center justify-between gap-1 leading-4">
+          <span class="speech-label items-center gap-1 font-medium text-[var(--ui-heading)]">
+            <PhWaveform
+              :size="16"
+              weight="bold"
+              :class="paused ? 'text-text-secondary' : 'text-accent'"
+              aria-hidden="true"
+            />
+            {{ t('article.speech.body') }}
+          </span>
+          <span class="text-text-secondary"
+            ><strong class="text-[var(--ui-accent-text)]">{{ index + 1 }}</strong> /
+            {{ article.sentences.length }}</span
+          >
+        </div>
+        <input
+          v-if="article.sentences.length > 1"
+          type="range"
+          class="reader-slider w-full"
+          min="0"
+          :max="article.sentences.length - 1"
+          :value="index"
+          :style="{ '--played': (index / (article.sentences.length - 1)) * 100 + '%' }"
+          :aria-label="t('article.speech.position')"
+          :aria-valuetext="
+            t('article.speech.sentence', { current: index + 1, total: article.sentences.length })
+          "
+          @input="preview = ($event.target as HTMLInputElement).valueAsNumber"
+          @change="finishSeek"
+          @blur="preview = undefined"
+          @pointercancel="preview = undefined"
+          @keydown.stop
+        />
+      </div>
+      <template v-if="voices.length">
+        <label class="speech-choice speech-voice" :title="voiceName">
+          <PhUserSound :size="17" class="shrink-0 text-[var(--ui-ink)]" aria-hidden="true" />
+          <span class="truncate" aria-hidden="true">{{ voiceName }}</span>
+          <PhCaretDown :size="12" class="shrink-0" aria-hidden="true" />
+          <select v-model="voiceURI" :aria-label="t('article.speech.voice')" @change="playChunk">
+            <option value="">{{ t('article.speech.auto') }}</option>
+            <option v-for="voice in voices" :key="voice.voiceURI" :value="voice.voiceURI">
+              {{ voice.name }} ({{ voice.lang }})
+            </option>
+          </select>
+        </label>
+        <label class="speech-choice font-semibold" :title="t('article.audioPlayer.playbackSpeed')">
+          <span aria-hidden="true">{{ rate }}×</span>
+          <PhCaretDown :size="12" aria-hidden="true" />
+          <select
+            v-model.number="rate"
+            :aria-label="t('article.audioPlayer.playbackSpeed')"
+            @change="playChunk"
+          >
+            <option v-for="speed in [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]" :key="speed" :value="speed">
+              {{ speed }}×
+            </option>
+          </select>
+        </label>
+      </template>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.speech-strip {
+  container: speech / inline-size;
+  background: linear-gradient(105deg, var(--ui-tint), var(--bg-primary) 80%);
+  box-shadow: inset 0 -1px var(--ui-line);
+}
+
+.speech-controls {
+  padding: 0.5rem clamp(0.5rem, 3cqi, 1.5rem);
+  gap: 0.125rem;
+  color: var(--ui-muted);
+}
+
+.speech-position {
+  flex: 1;
+  margin-inline: 0.25rem clamp(0.375rem, 3cqi, 1.5rem);
+}
+
+.speech-label {
+  display: flex;
+}
+
+.speech-choice {
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2rem;
+  border-radius: var(--ui-radius-control);
+  padding-inline: 0.5rem;
+  white-space: nowrap;
+}
+
+.speech-choice select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.speech-voice {
+  max-width: min(34cqi, 13rem);
+}
+
+.speech-choice:is(:hover, :focus-within) {
+  background: var(--ui-selected);
+  color: var(--ui-accent-text);
+}
+
+.speech-choice:has(:focus-visible) {
+  outline: 2px solid var(--accent-color);
+}
+
+@container speech (max-width: 31rem) {
+  .speech-label {
+    display: none;
+  }
+  .speech-choice {
+    gap: 0.25rem;
+    padding-inline: 0.25rem;
+  }
+  .speech-voice {
+    max-width: 36cqi;
+  }
+}
+
+@container speech (max-width: 22rem) {
+  .speech-voice span {
+    display: none;
+  }
+}
+</style>

@@ -190,6 +190,14 @@ describe('Settings editor dialogs', () => {
     cy.viewport(390, 740);
     cy.contains(`${modal} nav button`, /^Feeds$/).click();
     cy.get(`${modal} [data-testid="feed-list-grid"]`).should('contain.text', 'Design Weekly');
+    cy.get(`${modal} .feed-management-toolbar`).should(($toolbar) => {
+      const field = $toolbar.find('[data-testid="feed-sort-select"]')[0].getBoundingClientRect();
+      const direction = $toolbar
+        .find('[data-testid="feed-sort-direction"]')[0]
+        .getBoundingClientRect();
+      expect(direction.top + direction.height / 2).to.be.closeTo(field.top + field.height / 2, 1);
+      expect(direction.left).to.be.at.least(field.right);
+    });
     cy.get(`${modal} [data-testid="feed-select-all"]`).check();
     cy.get(
       `${modal} .feed-management-toolbar-selected [data-setting-id="common.action.deleteSelected"]`

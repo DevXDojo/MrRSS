@@ -93,7 +93,7 @@
 .prose h1 {
   color: var(--text-primary);
   font-weight: 700;
-  font-size: 2.25em;
+  font-size: 1.875em;
   line-height: 1.3;
   margin-top: 0;
   margin-bottom: 0.8888889em;
@@ -101,19 +101,19 @@
 }
 
 .prose h2 {
-  color: var(--text-primary);
+  color: var(--ui-heading);
   font-weight: 700;
-  font-size: 1.875em;
+  font-size: 1.5em;
   line-height: 1.3333333;
-  margin-top: 2em;
-  margin-bottom: 1em;
+  margin-top: 1.5em;
+  margin-bottom: 0.625em;
   letter-spacing: -0.02em;
 }
 
 .prose h3 {
-  color: var(--text-primary);
+  color: var(--ui-heading);
   font-weight: 600;
-  font-size: 1.5em;
+  font-size: 1.3125em;
   line-height: 1.4;
   margin-top: 1.6em;
   margin-bottom: 0.6em;
@@ -165,10 +165,11 @@
 }
 
 .prose a {
-  color: var(--accent-color);
+  color: var(--ui-accent-text);
   text-decoration: underline;
   text-decoration-thickness: 1px;
-  text-underline-offset: 2px;
+  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+  text-underline-offset: 0.18em;
   cursor: pointer;
   font-weight: 500;
   transition: all 0.2s ease-in-out;
@@ -194,15 +195,11 @@
   display: block;
   max-width: 100%;
   height: auto;
-  border-radius: 0.5rem;
+  border-radius: var(--ui-radius-control);
   margin: 1.5em auto;
   cursor: pointer;
   /* Keep the image at the same brightness when hover changes its compositing. */
   dynamic-range-limit: standard;
-  transition: box-shadow 0.3s ease-in-out;
-  box-shadow:
-    0 4px 6px -1px rgba(0, 0, 0, 0.1),
-    0 2px 4px -1px rgba(0, 0, 0, 0.06);
 }
 
 /* Only treat very small images as inline (emojis, icons) */
@@ -230,12 +227,6 @@
   border-radius: 0.25rem;
 }
 
-.prose img:hover {
-  box-shadow:
-    0 10px 15px -3px rgba(0, 0, 0, 0.1),
-    0 4px 6px -2px rgba(0, 0, 0, 0.05);
-}
-
 .prose pre {
   background-color: var(--code-bg-color);
   padding: 1em 1.25em;
@@ -246,9 +237,6 @@
   border: 1px solid var(--code-border-color);
   font-size: 0.875em;
   line-height: 1.7;
-  box-shadow:
-    0 1px 3px 0 rgba(0, 0, 0, 0.1),
-    0 1px 2px 0 rgba(0, 0, 0, 0.06);
   position: relative;
   /* Better text rendering */
   -webkit-font-smoothing: auto;
@@ -338,7 +326,7 @@
 }
 
 .prose blockquote {
-  border-left: 4px solid var(--accent-color);
+  border-inline-start: 3px solid var(--ui-hairline);
   padding-left: 1.25em;
   padding-right: 1.25em;
   padding-top: 0.75em;
@@ -347,7 +335,6 @@
   font-style: italic;
   color: var(--text-secondary);
   background-color: var(--bg-secondary);
-  border-radius: 0 0.5rem 0.5rem 0;
 }
 
 .prose blockquote p {
@@ -361,7 +348,7 @@
 /* Nested blockquotes */
 .prose blockquote blockquote {
   margin: 0.75em 0;
-  border-left-color: var(--border-color);
+  border-inline-start-color: var(--border-color);
 }
 
 .prose ul,
@@ -410,11 +397,11 @@
 }
 
 .prose ul > li::marker {
-  color: var(--text-secondary);
+  color: var(--ui-ink);
 }
 
 .prose ol > li::marker {
-  color: var(--text-secondary);
+  color: var(--ui-ink);
   font-weight: 600;
 }
 
@@ -464,7 +451,7 @@
 
 /* Translation-only mode: heading translations */
 .translation-only-mode .prose h1 + .translation-text {
-  font-size: 2.25em;
+  font-size: 1.875em;
   font-weight: 700;
   line-height: 1.3;
   margin-top: 0;
@@ -487,7 +474,7 @@
   margin-bottom: 1.6em;
 }
 
-/* Base translation style - consistent dashed line separator */
+/* Keep each translation close to its source, including within table cells. */
 .prose .translation-text {
   display: block;
   color: var(--text-secondary);
@@ -495,8 +482,6 @@
   margin-top: 0.2em;
   margin-bottom: 0;
   padding-top: 0.2em;
-  border-top: 1px dashed var(--border-color);
-  opacity: 0.9;
 }
 
 .prose *:has(+ .translation-text) {
@@ -525,7 +510,7 @@
 
 /* Heading translations - same size and weight, different color */
 .prose h1 + .translation-text {
-  font-size: 2.25em;
+  font-size: 1.875em;
   font-weight: 700;
   line-height: 1.3;
   letter-spacing: -0.025em;
@@ -533,7 +518,7 @@
 }
 
 .prose h2 + .translation-text {
-  font-size: 1.875em;
+  font-size: 1.5em;
   font-weight: 700;
   line-height: 1.3333333;
   letter-spacing: -0.02em;
@@ -541,7 +526,7 @@
 }
 
 .prose h3 + .translation-text {
-  font-size: 1.5em;
+  font-size: 1.3125em;
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: -0.01em;
@@ -616,7 +601,8 @@
   color: var(--accent-color);
   text-decoration: underline;
   text-decoration-thickness: 1px;
-  text-underline-offset: 2px;
+  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+  text-underline-offset: 0.18em;
   cursor: pointer;
   font-weight: 500;
   transition: all 0.2s ease-in-out;
@@ -702,9 +688,6 @@
   max-width: 100%;
   min-height: 54px;
   margin: 1.5em 0;
-  border-radius: 0.75rem;
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--border-color);
 }
 
 /* Audio container for enhanced podcast display */
@@ -713,11 +696,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.75em;
-  padding: 1em;
   margin: 1.5em 0;
-  background-color: var(--bg-secondary);
-  border-radius: 0.75rem;
-  border: 1px solid var(--border-color);
 }
 
 /* Video player styling */
@@ -726,11 +705,8 @@
   max-width: 100%;
   height: auto;
   margin: 1.5em 0;
-  border-radius: 0.75rem;
+  border-radius: var(--ui-radius-control);
   background-color: #000;
-  box-shadow:
-    0 4px 6px -1px rgba(0, 0, 0, 0.1),
-    0 2px 4px -1px rgba(0, 0, 0, 0.06);
 }
 
 /* Video container for enhanced display */
@@ -739,12 +715,9 @@
   position: relative;
   width: 100%;
   margin: 1.5em 0;
-  border-radius: 0.75rem;
+  border-radius: var(--ui-radius-control);
   overflow: hidden;
   background-color: #000;
-  box-shadow:
-    0 4px 6px -1px rgba(0, 0, 0, 0.1),
-    0 2px 4px -1px rgba(0, 0, 0, 0.06);
 }
 
 .prose .video-container video,
@@ -760,12 +733,9 @@
   max-width: 100%;
   aspect-ratio: 16 / 9;
   margin: 1.5em 0;
-  border-radius: 0.75rem;
+  border-radius: var(--ui-radius-control);
   border: none;
   background-color: #000;
-  box-shadow:
-    0 4px 6px -1px rgba(0, 0, 0, 0.1),
-    0 2px 4px -1px rgba(0, 0, 0, 0.06);
 }
 
 /* Responsive iframe container */
@@ -777,12 +747,9 @@
   padding-bottom: 56.25%;
   /* 16:9 aspect ratio */
   margin: 1.5em 0;
-  border-radius: 0.75rem;
+  border-radius: var(--ui-radius-control);
   overflow: hidden;
   background-color: #000;
-  box-shadow:
-    0 4px 6px -1px rgba(0, 0, 0, 0.1),
-    0 2px 4px -1px rgba(0, 0, 0, 0.06);
 }
 
 .prose .iframe-container iframe,
@@ -821,10 +788,10 @@
 /* Enclosure media container styling (RSS media enclosures) */
 .prose .media-enclosure {
   margin: 1.5em 0;
-  padding: 1em;
-  background-color: var(--bg-secondary);
-  border-radius: 0.75rem;
-  border: 1px solid var(--border-color);
+}
+
+.prose :is(.media-enclosure, .audio-container, .podcast-player) > :is(audio, video) {
+  margin: 0;
 }
 
 /* Enhanced table styling with better visual design */
@@ -835,11 +802,7 @@
   font-size: 0.875em;
   line-height: 1.5;
   border: 1px solid var(--border-color);
-  border-radius: 0.5rem;
   overflow: hidden;
-  box-shadow:
-    0 1px 3px 0 rgba(0, 0, 0, 0.1),
-    0 1px 2px 0 rgba(0, 0, 0, 0.06);
 }
 
 .prose thead {
@@ -896,9 +859,9 @@
 /* Enhanced horizontal rule styling */
 .prose hr {
   border: none;
-  border-top: 1px solid var(--border-color);
   margin: 3em 0;
-  height: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border-color) 18% 82%, transparent);
 }
 
 /* Enhanced definition list styling */
@@ -975,7 +938,8 @@
   text-decoration: underline dotted;
   cursor: help;
   text-decoration-thickness: 1px;
-  text-underline-offset: 2px;
+  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+  text-underline-offset: 0.18em;
 }
 
 /* Subscript and superscript styling */
@@ -1033,10 +997,8 @@
 .prose address {
   font-style: normal;
   margin: 1.25em 0;
-  padding: 1em;
-  background-color: var(--bg-secondary);
-  border-left: 4px solid var(--border-color);
-  border-radius: 0 0.375rem 0.375rem 0;
+  color: var(--ui-muted);
+  line-height: 1.6;
 }
 
 .prose cite {
@@ -1048,7 +1010,6 @@
 .prose details {
   margin: 1.25em 0;
   padding: 1em;
-  background-color: var(--bg-secondary);
   border: 1px solid var(--border-color);
   border-radius: 0.5rem;
 }
@@ -1066,7 +1027,7 @@
 }
 
 .prose summary:hover {
-  background-color: var(--bg-primary);
+  background-color: var(--ui-hover);
 }
 
 .prose details[open] summary {
@@ -1327,6 +1288,83 @@
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+/* Auxiliary content in the reading column shares the summary's spacing and light. */
+.reader-panel {
+  --panel-inset: 0.75rem;
+  border-radius: var(--ui-radius-surface);
+  background-color: var(--bg-secondary);
+  background-image: radial-gradient(ellipse 15rem 6rem at left top, var(--ui-selected), transparent);
+  padding: 0.375rem var(--panel-inset);
+  color: var(--text-primary);
+}
+
+@media (min-width: 640px) {
+  .reader-panel {
+    --panel-inset: 0.875rem;
+  }
+}
+
+.reader-panel-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  color: var(--ui-accent-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.reader-panel-heading > svg {
+  flex: none;
+  color: var(--accent-color);
+}
+
+/* Shared transport controls for narration and embedded audio. */
+.reader-play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: white;
+  border-radius: 50%;
+  cursor: pointer;
+  background: linear-gradient(145deg, var(--accent-fill), var(--ui-strong-fill));
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--accent-fill) 22%, transparent);
+}
+
+.reader-play:hover {
+  background: var(--accent-fill-hover);
+}
+
+.reader-slider {
+  display: block;
+  min-width: 0;
+  height: 1rem;
+  appearance: none;
+  cursor: pointer;
+  background: linear-gradient(
+    to right,
+    var(--accent-color) var(--played),
+    var(--ui-control-border) var(--played) var(--buffered, 0%),
+    var(--ui-line) var(--buffered, 0%)
+  ) center / 100% 4px no-repeat;
+}
+
+.reader-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent-color);
+}
+
+.reader-slider::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: none;
+  background: var(--accent-color);
 }
 
 /* External link indicator */

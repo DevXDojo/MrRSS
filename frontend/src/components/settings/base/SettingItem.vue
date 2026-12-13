@@ -28,7 +28,8 @@ withDefaults(defineProps<Props>(), {
           :is="icon"
           v-if="icon"
           :size="16"
-          class="mt-0.5 shrink-0 text-text-secondary"
+          weight="duotone"
+          class="setting-glyph mt-0.5 shrink-0 text-text-secondary"
           aria-hidden="true"
         />
       </slot>
@@ -36,23 +37,29 @@ withDefaults(defineProps<Props>(), {
         <div class="setting-label-line">
           <SettingInfo v-if="description && descriptionDisplay === 'info' && !$slots.description" :label="title">
             <template #label>
-              <span class="text-sm font-medium">{{ title }} <span v-if="required" class="text-red-500">*</span></span>
+              <span class="min-w-0 wrap-anywhere text-sm font-medium"
+                >{{ title }}
+                <span v-if="required" class="text-[var(--overlay-danger)]">*</span></span
+              >
             </template>
             {{ description }}
           </SettingInfo>
           <div v-else class="min-w-0 wrap-anywhere text-sm font-medium">
-            {{ title }} <span v-if="required" class="text-red-500">*</span>
+            {{ title }} <span v-if="required" class="text-[var(--overlay-danger)]">*</span>
           </div>
           <span v-if="$slots.meta" class="setting-row-meta"><slot name="meta" /></span>
         </div>
         <slot name="description">
-          <div v-if="description && descriptionDisplay === 'inline'" class="text-xs text-text-secondary">
+          <div
+            v-if="description && descriptionDisplay === 'inline'"
+            class="mt-0.5 wrap-anywhere text-xs leading-relaxed text-text-secondary"
+          >
             {{ description }}
           </div>
         </slot>
       </div>
     </div>
-    <div v-if="layout === 'row'" class="setting-item-action">
+    <div v-if="layout === 'row'" class="setting-item-action setting-inline-value">
       <slot name="action">
         <slot />
       </slot>
@@ -72,6 +79,10 @@ withDefaults(defineProps<Props>(), {
   min-height: var(--setting-row-height, 2.5rem);
   padding-block: var(--setting-row-padding, 0.375rem);
   padding-inline: var(--settings-row-inline, 0.75rem);
+}
+
+.setting-item:is(:hover, :focus-within) .setting-glyph {
+  color: var(--ui-accent-text);
 }
 
 .setting-item-action {

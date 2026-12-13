@@ -3,7 +3,6 @@ import { useI18n } from 'vue-i18n';
 import { computed } from 'vue';
 import { formatExactDateTime } from '@/utils/date';
 import {
-  PhArticle,
   PhBrowser,
   PhCalendarBlank,
   PhClock,
@@ -58,7 +57,10 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
 </script>
 
 <template>
-  <SettingGroup data-setting-id="setting.tab.articleDisplay" :icon="PhArticle" :title="t('setting.tab.articleDisplay')">
+  <SettingGroup
+    data-setting-id="setting.tab.articleDisplay"
+    :title="t('setting.tab.articleDisplay')"
+  >
     <SettingWithSelect
       data-setting-id="setting.reading.dateFormat"
       :icon="PhCalendarBlank"
@@ -87,7 +89,11 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
       width="md"
       @update:model-value="updateSetting('time_format', $event)"
     >
-      <template #meta>{{ t('setting.reading.dateTimePreview', { value: datePreview }) }}</template>
+      <template #meta
+        ><span class="tabular-nums text-[var(--ui-accent-text)]">{{
+          t('setting.reading.dateTimePreview', { value: datePreview })
+        }}</span></template
+      >
     </SettingWithSelect>
     <SettingWithToggle
       data-setting-id="setting.reading.relativeTime"

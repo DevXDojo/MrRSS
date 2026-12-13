@@ -300,7 +300,8 @@ const imageStyle = computed<CSSProperties>(() => ({
   <div class="overlay-viewer fixed inset-0 z-50 flex flex-col" data-image-viewer="true" role="dialog" aria-modal="true" :aria-label="t('common.imageViewer.title')">
     <header class="viewer-header">
       <span v-if="hasMultipleImages" class="image-counter">
-        {{ currentImageNumber }} / {{ totalImages }}
+        <strong>{{ currentImageNumber }}</strong>
+        <span class="opacity-75">/ {{ totalImages }}</span>
       </span>
       <button type="button" class="overlay-viewer-chrome close-btn" :aria-label="t('common.close')" @click="close">
         <PhX :size="20" aria-hidden="true" />
@@ -331,13 +332,13 @@ const imageStyle = computed<CSSProperties>(() => ({
       <template v-if="hasMultipleImages">
         <button
           type="button"
-          class="nav-btn nav-btn-prev"
+          class="viewer-nav-button nav-btn-prev"
           :aria-label="t('common.imageViewer.previousImage')"
           @click.stop="previousImage"
         ><PhCaretLeft :size="22" aria-hidden="true" /></button>
         <button
           type="button"
-          class="nav-btn nav-btn-next"
+          class="viewer-nav-button nav-btn-next"
           :aria-label="t('common.imageViewer.nextImage')"
           @click.stop="nextImage"
         ><PhCaretRight :size="22" aria-hidden="true" /></button>
@@ -401,11 +402,8 @@ const imageStyle = computed<CSSProperties>(() => ({
 }
 
 /* Navigation buttons */
-.nav-btn {
-  @apply absolute top-1/2 -translate-y-1/2 w-12 h-12 rounded;
-  @apply text-white bg-black/55;
-  @apply cursor-pointer flex items-center justify-center transition-colors;
-  @apply z-10;
+.viewer-nav-button {
+  top: 50%;
 }
 
 .nav-btn-prev {
@@ -416,13 +414,9 @@ const imageStyle = computed<CSSProperties>(() => ({
   @apply right-4;
 }
 
-.nav-btn:hover {
-  @apply bg-black/80;
-}
-
 /* Controls container */
 .controls-container {
-  @apply mx-auto my-2 flex max-w-[calc(100%-1rem)] shrink-0 items-center justify-center gap-1 px-2 py-1 sm:my-3;
+  @apply mx-auto my-2 flex flex-wrap max-w-[calc(100%-1rem)] shrink-0 items-center justify-center gap-1 px-2 py-1 sm:my-3;
 }
 
 .controls-divider {
@@ -430,7 +424,7 @@ const imageStyle = computed<CSSProperties>(() => ({
 }
 
 .control-btn {
-  @apply cursor-pointer px-2 py-1.5 rounded transition-colors flex items-center justify-center min-w-[40px];
+  @apply cursor-pointer px-2 py-1.5 rounded-[var(--ui-radius-control)] transition-colors flex items-center justify-center min-w-[40px];
   @apply text-white hover:bg-white/10 active:bg-white/20;
   background-color: transparent;
 }
@@ -440,7 +434,7 @@ const imageStyle = computed<CSSProperties>(() => ({
 }
 
 .scale-display {
-  @apply text-sm font-medium w-[60px] text-center;
+  @apply text-sm font-medium tabular-nums w-[60px] text-center;
 }
 
 /* Image container cursor */

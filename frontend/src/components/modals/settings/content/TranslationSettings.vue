@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhGlobe, PhTranslate, PhBroom } from '@phosphor-icons/vue';
+import { PhTranslate, PhBroom } from '@phosphor-icons/vue';
 import {
   SettingGroup,
   SettingWithToggle,
@@ -120,7 +120,6 @@ async function clearTranslationCache() {
 <template>
   <SettingGroup
     data-setting-id="setting.content.translation"
-    :icon="PhGlobe"
     :title="t('setting.content.translation')"
   >
     <SettingWithToggle
@@ -602,10 +601,10 @@ async function clearTranslationCache() {
         <button
           type="button"
           :disabled="isClearingCache"
-          class="btn-secondary"
+          class="btn-secondary cache-clear"
           @click="clearTranslationCache"
         >
-          <PhBroom :size="16" class="sm:w-5 sm:h-5" />
+          <PhBroom :size="16" />
           {{
             isClearingCache
               ? t('setting.database.cleaning')

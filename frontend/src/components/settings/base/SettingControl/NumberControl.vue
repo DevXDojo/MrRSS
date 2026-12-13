@@ -68,10 +68,8 @@ function handleChange(event: Event) {
 <style scoped>
 @reference "../../../../style.css";
 .number-control {
-  @apply flex shrink-0 items-center gap-1 border border-border bg-bg-secondary px-2 text-sm text-text-primary transition-colors focus-within:border-accent;
+  @apply flex shrink-0 items-center gap-1;
   width: var(--setting-number-width, 7.25rem);
-  min-height: var(--ui-control-height);
-  border-radius: var(--ui-radius-control);
 }
 
 .number-input:disabled {
@@ -79,12 +77,16 @@ function handleChange(event: Event) {
 }
 
 .number-input {
-  @apply min-w-0 flex-1 border-0 bg-transparent p-0 text-start outline-none tabular-nums;
+  @apply min-w-0 flex-1 border-0 bg-transparent p-0 text-end outline-none tabular-nums;
   width: 0;
 }
 
 .number-unit {
-  @apply shrink-0 text-xs text-text-secondary;
+  @apply shrink-0 ms-0.5 text-xs text-text-secondary;
+}
+
+.number-control:focus-within .number-unit {
+  color: var(--ui-accent-text);
 }
 
 /* Remove number input spinners */

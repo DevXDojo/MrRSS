@@ -893,104 +893,14 @@ const emit = defineEmits<{ 'update:settings': [settings: SettingsData] }>();
 
 ## Styling Patterns
 
-### Semantic Color Classes
+### Shared controls and colors
 
-Use these semantic class combinations for consistent theming:
+[style.css](../frontend/src/style.css) defines the theme colors and imports [controls.css](../frontend/src/styles/controls.css) and [overlays.css](../frontend/src/styles/overlays.css). Use `--accent-color` for the current article marker, `--accent-fill` for filled actions and `--ui-accent-text` for accent text. The fill and text colors adapt separately in dark mode.
 
-#### Buttons
-
-```html
-<!-- Primary button -->
-<button class="btn-primary">{{ t('save') }}</button>
-
-<!-- Secondary button -->
-<button class="btn-secondary">{{ t('cancel') }}</button>
-
-<!-- Danger button -->
-<button class="btn-danger">{{ t('delete') }}</button>
-```
-
-#### Form Elements
-
-```html
-<!-- Text input -->
-<input
-  class="input-field"
-  type="text"
-  :placeholder="t('enterText')"
-/>
-
-<!-- Textarea -->
-<textarea class="input-field" rows="4"></textarea>
-
-<!-- Select dropdown -->
-<select class="input-field">
-  <option value="">{{ t('selectOption') }}</option>
-</select>
-```
-
-#### Cards and Containers
-
-```html
-<div class="bg-bg-primary border border-border rounded-lg p-4">
-  <h3 class="text-text-primary font-semibold">{{ t('title') }}</h3>
-  <p class="text-text-secondary text-sm">{{ t('description') }}</p>
-</div>
-```
-
-### CSS Variables
-
-Theme-aware colors using CSS variables:
-
-```css
-:root {
-  --color-bg-primary: #ffffff;
-  --color-bg-secondary: #f8fafc;
-  --color-text-primary: #1e293b;
-  --color-text-secondary: #64748b;
-  --color-border: #e2e8f0;
-  --color-accent: #3b82f6;
-}
-
-.dark-mode {
-  --color-bg-primary: #0f172a;
-  --color-bg-secondary: #1e293b;
-  --color-text-primary: #f1f5f9;
-  --color-text-secondary: #94a3b8;
-  --color-border: #334155;
-  --color-accent: #60a5fa;
-}
-```
-
-### Component Styles
-
-#### Button Styles
-
-```css
-.btn-primary {
-  @apply px-4 py-2 bg-accent text-white rounded-lg font-medium transition-colors;
-}
-
-.btn-primary:hover {
-  @apply brightness-110;
-}
-
-.btn-primary:disabled {
-  @apply opacity-50 cursor-not-allowed;
-}
-```
-
-#### Input Styles
-
-```css
-.input-field {
-  @apply w-full px-3 py-2 border border-border rounded-lg bg-bg-primary text-text-primary;
-}
-
-.input-field:focus {
-  @apply outline-none ring-2 ring-accent;
-}
-```
+- Use `ModalFooter` for dialog actions. For standalone buttons, use `overlay-button overlay-primary` for the main action and `btn-secondary` for secondary actions.
+- Use `input-field` for text inputs and `BaseSelect` for dropdowns. Check the control boundary before hover, the keyboard focus indicator and the disabled state.
+- Keep the label and actions in the same `SettingGroup` when a list becomes empty. Set `plain` on the group and use `setting-empty` for the message, as in [RulesTab.vue](../frontend/src/components/modals/settings/rules/RulesTab.vue).
+- For a setting with measurements, use `StatusBoxGroup`. Its `visual` slot holds the illustration or meter. Keep the actual values in `statuses` so they remain readable independently of the graphic.
 
 ### Multimedia Styling
 
@@ -1011,17 +921,11 @@ Theme-aware colors using CSS variables:
 }
 ```
 
-#### Audio Players
+#### Reader panels and playback
 
-```css
-.prose :deep(audio) {
-  width: 100%;
-  margin: 1.5em 0;
-  border-radius: 0.75rem;
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-}
-```
+[ArticleContent.css](../frontend/src/components/article/ArticleContent.css) defines `.reader-panel` and `.reader-panel-heading` for summaries, podcast audio, the full article action and related articles. Keep these controls outside `.prose-content` so article text styles stay scoped to the body.
+
+[ArticleSpeech.vue](../frontend/src/components/article/parts/ArticleSpeech.vue) and [AudioPlayer.vue](../frontend/src/components/article/parts/AudioPlayer.vue) share `.reader-play` and `.reader-slider`. Use a native range input with a localized accessible name and value. Speech uses sentence positions and audio uses elapsed time. Keep the slider's keyboard events local to prevent article shortcuts from firing.
 
 #### Video Players
 

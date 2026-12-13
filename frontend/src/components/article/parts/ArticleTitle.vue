@@ -68,12 +68,12 @@ function selectArticleFeed() {
 <template>
   <header class="mb-4 sm:mb-5" @keydown.enter.stop @keydown.space.stop>
     <div
-      class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-border pb-2.5 text-xs text-text-secondary"
+      class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-[var(--ui-line)] pb-2.5 text-xs text-text-secondary"
     >
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <button
           type="button"
-          class="inline-flex min-h-6 min-w-0 items-center gap-2 rounded-sm text-left text-sm font-semibold text-text-primary transition-colors hover:text-accent"
+          class="inline-flex min-h-6 min-w-0 items-center gap-2 rounded-sm cursor-pointer text-left text-sm font-semibold text-[var(--ui-accent-text)] transition-colors hover:underline"
           :title="t('article.action.goToFeed')"
           :aria-label="feedTitle ? undefined : t('article.action.goToFeed')"
           @click="selectArticleFeed"
@@ -98,7 +98,7 @@ function selectArticleFeed() {
         <button
           v-if="canReadAloud"
           type="button"
-          class="inline-flex min-h-6 items-center gap-1 rounded-sm text-accent hover:underline"
+          class="toolbar-button h-7 w-auto gap-1 border border-[var(--ui-control-border)] px-2 text-[var(--ui-accent-text)]"
           @click="emit('read-aloud')"
         >
           <PhSpeakerHigh :size="15" aria-hidden="true" />
@@ -114,7 +114,7 @@ function selectArticleFeed() {
     </h1>
     <p
       v-if="showBilingualTitle && !translationOnlyMode"
-      class="mt-2.5 border-s-2 border-border ps-2.5 text-base leading-snug break-words text-text-secondary select-text @lg:text-xl"
+      class="mt-2.5 text-base leading-snug break-words text-text-secondary select-text @lg:text-xl"
     >
       {{ translatedTitle }}
     </p>
@@ -131,7 +131,7 @@ function selectArticleFeed() {
         <button
           v-if="translationSkipped"
           type="button"
-          class="grid size-5 shrink-0 place-items-center rounded transition-colors hover:bg-bg-tertiary disabled:opacity-50"
+          class="toolbar-button size-6"
           :disabled="isTranslatingContent"
           :title="t('common.text.forceTranslate')"
           :aria-label="t('common.text.forceTranslate')"
@@ -150,7 +150,7 @@ function selectArticleFeed() {
         @click="emit('translate-title')"
       >
         <PhSpinnerGap v-if="isTranslatingTitle" :size="14" class="animate-spin" />
-        <PhTranslate v-else :size="14" />
+        <PhTranslate v-else weight="duotone" :size="14" />
         {{
           t(isTranslatingTitle ? 'article.translation.translatingTitle' : 'article.translation.translateTitle')
         }}
@@ -161,7 +161,8 @@ function selectArticleFeed() {
 
 <style scoped>
 .article-headline {
-  font-size: clamp(1.5rem, 1rem + 3cqi, 2.25rem);
-  line-height: 1.16;
+  color: var(--ui-heading);
+  font-size: clamp(1.5rem, 1rem + 2.5cqi, 2.125rem);
+  line-height: 1.24;
 }
 </style>

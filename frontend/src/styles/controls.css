@@ -1,0 +1,259 @@
+/* Shared by settings, editors, and portalled controls. Width and icon padding
+   stay with the caller, so compact fields and full-width forms can coexist. */
+@layer components {
+  .input-field,
+  .select-trigger {
+    min-width: 0;
+    min-height: var(--ui-control-height);
+    padding: 0.25rem 0.625rem;
+    border: 1px solid var(--ui-control-border);
+    border-radius: var(--ui-radius-control);
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-size: 0.875rem;
+    line-height: 1.4;
+    transition:
+      border-color var(--ui-transition-fast),
+      box-shadow var(--ui-transition-fast);
+  }
+
+  .input-field {
+    caret-color: var(--accent-color);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 4%);
+  }
+
+  .select-trigger {
+    background-image: linear-gradient(
+      transparent 40%,
+      color-mix(in srgb, var(--text-primary) 3%, transparent)
+    );
+    box-shadow: 0 1px 1px rgb(0 0 0 / 5%);
+  }
+
+  textarea.input-field {
+    padding-block: 0.5rem;
+  }
+
+  .input-field::placeholder {
+    color: var(--text-secondary);
+  }
+
+  :is(.input-field, .select-trigger):not(:disabled):hover {
+    border-color: color-mix(in srgb, var(--accent-color) 40%, var(--border-color));
+  }
+
+  .input-field:focus-within,
+  .select-trigger:is(:focus-visible, [aria-expanded='true']) {
+    border-color: var(--accent-color);
+    box-shadow: var(--ui-focus);
+  }
+
+  .input-field:is([aria-invalid='true'], .border-red-500) {
+    border-color: var(--overlay-danger);
+  }
+
+  :is(.input-field, .select-trigger, .toggle):disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+/* The field itself draws the focus ring, including around numeric units. */
+.input-field:focus-visible,
+.input-field > input:focus-visible,
+.select-trigger:focus-visible {
+  outline: none;
+}
+
+.toggle {
+  position: relative;
+  flex: none;
+  display: block;
+  appearance: none;
+  width: 2.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--text-secondary) 11%, var(--bg-tertiary));
+  box-shadow:
+    inset 0 1px 3px rgb(0 0 0 / 13%),
+    inset 0 0 0 1px var(--ui-control-border);
+  transition: background-color var(--ui-transition-fast);
+}
+
+.toggle:enabled {
+  cursor: pointer;
+}
+
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: 0.125rem;
+  left: 0.125rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: inherit;
+  background-color: white;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 20%);
+  transition: transform var(--ui-transition-fast);
+}
+
+.toggle:checked {
+  background-color: var(--ui-strong-fill);
+  box-shadow: none;
+}
+
+.toggle:checked::after {
+  transform: translateX(1rem);
+}
+
+.toggle:focus-visible {
+  outline-offset: 2px;
+}
+
+/* Keep the same hit targets across the list, reader, and gallery toolbars.
+   Utilities can still hide mobile-only actions and color individual states. */
+@layer components {
+  .toolbar-button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--ui-radius-control);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition:
+      background-color var(--ui-transition-fast),
+      color var(--ui-transition-fast);
+  }
+
+  .toolbar-button:not(:disabled):hover {
+    background: var(--overlay-hover);
+    color: var(--ui-accent-text);
+  }
+
+  .toolbar-button:is([aria-pressed='true'], [aria-expanded='true'], .is-active) {
+    background-color: var(--ui-selected);
+    color: var(--ui-accent-text);
+  }
+
+  .toolbar-button:focus-visible {
+    box-shadow: var(--ui-focus);
+  }
+
+  .toolbar-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .toolbar-button.is-danger:not(:disabled):hover {
+    color: var(--overlay-danger);
+    background-color: color-mix(in srgb, var(--overlay-danger) 10%, transparent);
+  }
+}
+
+.reader-navigation {
+  display: flex;
+  border-top: 1px solid var(--ui-line);
+  background-color: var(--bg-primary);
+  justify-content: space-between;
+  padding: 0.375rem 0.75rem;
+}
+
+.reader-nav-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--ui-radius-control);
+  color: var(--ui-accent-text);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .reader-nav-button > svg {
+    transition: transform var(--ui-transition-fast);
+  }
+
+  .reader-nav-button:hover > svg:first-child {
+    transform: translateX(-2px);
+  }
+
+  .reader-nav-button:hover > svg:last-child {
+    transform: translateX(2px);
+  }
+}
+
+.reader-nav-button:hover {
+  color: var(--ui-accent-text);
+  background: var(--overlay-hover);
+}
+
+/* One continuous control, including when tabs wrap to two rows. */
+.ui-segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  background: var(--ui-control-border);
+  border: 1px solid var(--ui-control-border);
+  border-radius: var(--ui-radius-control);
+  overflow: hidden;
+}
+
+.ui-segment {
+  display: flex;
+  background: var(--overlay-paper);
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--ui-control-height);
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  color: var(--ui-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: color var(--ui-transition-fast);
+}
+
+.ui-segment:where(:not(:disabled):hover) {
+  background-color: var(--ui-hover);
+  color: var(--text-primary);
+}
+
+.ui-segment:is([aria-selected='true'], [aria-pressed='true']),
+input:checked + .ui-segment {
+  background-color: var(--ui-selected);
+  color: var(--ui-accent-text);
+  font-weight: 700;
+}
+
+.ui-segment:disabled {
+  color: var(--text-tertiary);
+  cursor: not-allowed;
+}
+
+input:focus-visible + .ui-segment {
+  outline: 2px solid var(--accent-color);
+  outline-offset: -2px;
+}
+
+@media (pointer: coarse) {
+  .ui-segment {
+    min-height: 2.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle,
+  .toggle::after,
+  .ui-segment,
+  .input-field,
+  .select-trigger {
+    transition: none;
+  }
+}

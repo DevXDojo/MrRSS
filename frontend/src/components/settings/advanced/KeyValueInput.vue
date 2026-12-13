@@ -62,16 +62,8 @@ function onChange(event: Event) {
     type="text"
     :placeholder="placeholder"
     :aria-label="placeholder"
-    class="input-field"
+    class="input-field min-w-0 flex-1 font-mono text-xs"
     @input="onInput"
     @change="onChange"
   />
 </template>
-
-<style scoped>
-@reference "../../../style.css";
-.input-field {
-  @apply min-w-0 flex-1 rounded-md border border-border bg-bg-primary px-2 py-1 text-xs text-text-primary transition-colors focus:border-accent focus:outline-none;
-  min-height: var(--ui-control-height);
-}
-</style>

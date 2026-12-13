@@ -38,13 +38,16 @@ function removePrompt(index: number) {
 
 <template>
   <div class="w-full space-y-1">
-    <div v-if="prompts.length > 0" class="divide-y divide-border rounded-md border border-border bg-bg-primary">
+    <div v-if="prompts.length > 0" class="divide-y divide-[var(--ui-line)]">
       <div
         v-for="(prompt, index) in prompts"
         :key="`${prompt}-${index}`"
-        class="flex min-w-0 items-center gap-1 ps-2 pe-0.5"
+        class="flex min-w-0 items-center gap-1 ps-2 pe-0.5 hover:bg-[var(--ui-hover)] focus-within:text-accent"
       >
-        <span class="min-w-0 flex-1 truncate text-sm text-text-primary" :title="prompt">
+        <span
+          class="min-w-0 flex-1 line-clamp-2 wrap-anywhere text-sm text-text-primary"
+          :title="prompt"
+        >
           {{ prompt }}
         </span>
         <button
@@ -64,7 +67,7 @@ function removePrompt(index: number) {
         v-model="newPrompt"
         type="text"
         maxlength="500"
-        class="min-h-[var(--ui-control-height)] min-w-24 flex-1 rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary outline-none transition-colors focus:border-accent"
+        class="input-field min-w-24 flex-1"
         :placeholder="t('setting.ai.quickPromptPlaceholder')"
         :aria-label="t('setting.ai.quickPromptPlaceholder')"
         @keydown.enter.prevent="addPrompt"

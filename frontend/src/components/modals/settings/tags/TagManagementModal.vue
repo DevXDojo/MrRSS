@@ -3,7 +3,7 @@ import { computed, ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAppStore } from '@/stores/app';
 import type { Tag } from '@/types/models';
-import { PhPencil, PhTrash } from '@phosphor-icons/vue';
+import { PhPencil, PhTrash, PhTag } from '@phosphor-icons/vue';
 import BaseModal from '@/components/common/BaseModal.vue';
 import ModalFooter from '@/components/common/ModalFooter.vue';
 import TagFormModal from './TagFormModal.vue';
@@ -168,11 +168,7 @@ function close() {
         data-testid="tag-management-error"
       >
         <p>{{ t('modal.tag.loadFailed') }}</p>
-        <button
-          type="button"
-          class="mt-4 rounded-md bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent/90"
-          @click="fetchTags"
-        >
+        <button type="button" class="overlay-button overlay-primary mt-4" @click="fetchTags">
           {{ t('modal.tag.retry') }}
         </button>
       </div>
@@ -183,23 +179,23 @@ function close() {
           v-model="search"
           :aria-label="t('modal.tag.searchTags')"
           :placeholder="t('modal.tag.searchTags')"
-          class="tag-search mb-3 w-full rounded-md border px-3 py-2 text-sm"
+          class="tag-search mb-3 input-field w-full"
           type="search"
         />
         <ul class="divide-y divide-[var(--overlay-line)]">
           <li
             v-for="tag in visibleTags"
             :key="tag.id"
-            class="flex min-w-0 items-center gap-2 py-1.5"
+            class="flex min-w-0 items-center gap-2 px-2 py-1.5 hover:bg-[var(--ui-hover)] focus-within:text-accent"
           >
             <span
-              class="size-2.5 shrink-0 rounded-full"
+              class="size-3 shrink-0 rounded-full ring-1 ring-[var(--overlay-line)]"
               :style="{ backgroundColor: tag.color }"
               aria-hidden="true"
             />
             <div class="min-w-0 flex-1">
               <span class="block break-words text-sm font-medium">{{ tag.name }}</span>
-              <span class="block text-xs text-text-secondary">
+              <span class="block text-xs text-text-secondary tabular-nums">
                 {{ t('modal.tag.assignedFeeds', { count: getFeedCount(tag) }) }}
               </span>
             </div>
@@ -228,7 +224,12 @@ function close() {
           {{ t('common.select.noResults') }}
         </p>
       </template>
-      <p v-else class="py-2 text-sm text-text-secondary" data-testid="tag-management-empty">
+      <p
+        v-else
+        class="flex items-center gap-3 py-2 text-sm text-text-secondary"
+        data-testid="tag-management-empty"
+      >
+        <PhTag :size="26" weight="duotone" class="text-[var(--ui-ink)]" aria-hidden="true" />
         {{ t('modal.tag.noTags') }}
       </p>
     </div>
@@ -257,10 +258,6 @@ function close() {
 </template>
 
 <style scoped>
-.tag-search {
-  border-color: var(--overlay-line);
-  background-color: var(--overlay-inset);
-}
 .tag-delete:hover {
   color: var(--overlay-danger);
 }

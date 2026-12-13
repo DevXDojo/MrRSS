@@ -86,6 +86,31 @@ function openArticle() {
 }
 
 describe('Reading interactions', () => {
+  for (const layout of ['normal', 'compact', 'card', 'table']) {
+    it(`keeps feed names at regular weight in the ${layout} article list`, () => {
+      cy.viewport(1280, 800);
+      setup({
+        layout_mode: layout,
+        article_table_columns: JSON.stringify(['title', 'feed']),
+        translation_enabled: 'false',
+      });
+      const source = () => cy.contains('[data-article-id="1"] span', article.feed_title);
+      source().should('be.visible').and('have.css', 'font-weight', '400');
+      openArticle();
+      source().should('have.css', 'font-weight', '400');
+      cy.get('[data-article-id="1"].active').should(($row) => {
+        const row = $row[0];
+        const edge = row.querySelector(':scope > td:first-child') ?? row;
+        const marker = getComputedStyle(edge, '::before');
+        expect(marker.borderLeftStyle).to.equal('solid');
+        expect(marker.borderLeftWidth).to.equal('3px');
+      });
+      cy.get('[data-article-id="1"].active')
+        .find('.article-title, .card-title, button[aria-current] span.min-w-0')
+        .should('have.css', 'font-weight', '400');
+    });
+  }
+
   it('aligns the feed and article search bars while keeping the feed list filter and editor', () => {
     cy.viewport(1120, 760);
     setup({ translation_enabled: 'false' }, 'global', false, {
@@ -95,6 +120,7 @@ describe('Reading interactions', () => {
     });
 
     const sidebar = '[role="complementary"][aria-label="Feeds"]';
+    cy.get(`${sidebar} h3 svg, .article-list h3 svg`).should('not.exist');
     const feedSearch = `${sidebar} input[aria-label^="Search feeds"]`;
     cy.get(`${feedSearch}, [data-search-input]`).should(($inputs) => {
       expect($inputs).to.have.length(2);
@@ -274,6 +300,20 @@ describe('Reading interactions', () => {
     cy.get(dialog + ' [data-condition-value]').should('not.exist');
     cy.contains(dialog + ' button', 'Apply Filters').click();
     cy.get(dialog).should('not.exist');
+  });
+
+  it('keeps the selection indicator clear of the article title in card view', () => {
+    setup({ layout_mode: 'card', translation_enabled: 'false' });
+    cy.get('button[aria-label="More"]').click();
+    cy.contains('.overlay-popover button', 'Select articles').click();
+    cy.get('.article-card-item')
+      .first()
+      .should(($card) => {
+        const checkbox = $card.find('.card-checkbox')[0].getBoundingClientRect();
+        const title = $card.find('.card-title')[0].getBoundingClientRect();
+        expect(checkbox.width).to.be.greaterThan(0);
+        expect(checkbox.right).to.be.at.most(title.left);
+      });
   });
 
   it('exposes select all separately from the count and returns to More when bulk selection closes', () => {
@@ -670,7 +710,9 @@ describe('Reading interactions', () => {
     cy.contains('Translate on demand')
       .should('be.visible')
       .then(() => expect(calls).to.equal(0));
-    cy.get('button[title="Translate title"]').click();
+    cy.contains('button', /^\s*Translate title\s*$/)
+      .should('be.visible')
+      .click();
     cy.wait('@titleTranslation');
     cy.contains('翻译后的标题').should('be.visible');
     cy.get('.prose-content p').first().click({ ctrlKey: true });
@@ -745,6 +787,22 @@ describe('Reading interactions', () => {
       cy.get('[role="dialog"][aria-modal="true"]').should('not.exist');
     });
   }
+
+  it('keeps the unread marker and platform outside the gallery thumbnail', () => {
+    setup();
+    cy.intercept('GET', '/api/articles/images*', [
+      { ...article, video_url: 'https://www.bilibili.com/video/BV12345' },
+    ]).as('videos');
+    cy.get('[title="Multimedia Gallery"]').click();
+    cy.wait('@videos');
+    cy.get('[data-gallery-article="1"]').should(($card) => {
+      const thumbnail = $card.find('img[alt="English title"]')[0].getBoundingClientRect();
+      for (const selector of ['[data-testid="gallery-unread-badge"]', 'img[alt="Bilibili"]']) {
+        const marker = $card.find(selector)[0].getBoundingClientRect();
+        expect(marker.top).to.be.at.least(thumbnail.bottom);
+      }
+    });
+  });
 
   it('allows an explicit rendered feed preference to override global external mode', () => {
     setup({ default_view_mode: 'external' }, 'rendered');
@@ -987,19 +1045,19 @@ describe('Reading interactions', () => {
           req.reply({ summary: 'Generated on request.', sentence_count: 1, is_too_short: false });
         }).as('generateSummary');
         openArticle();
-        cy.contains('button', /^Generate Summary$/).should('be.visible');
+        cy.contains('button', /^\s*Generate Summary\s*$/).should('be.visible');
         cy.then(() => expect(requests).to.equal(0));
         cy.press(Cypress.Keyboard.Keys.TAB);
-        cy.contains('button', /^Generate Summary$/)
+        cy.contains('button', /^\s*Generate Summary\s*$/)
           .focus()
           .should('be.focused')
           .should(($button) => {
             expect(getComputedStyle($button[0]).boxShadow).not.to.equal('none');
           });
         if (activation === 'click') {
-          cy.contains('button', /^Generate Summary$/).click();
+          cy.contains('button', /^\s*Generate Summary\s*$/).click();
         } else if (activation === 'Enter') {
-          cy.contains('button', /^Generate Summary$/).type('{enter}');
+          cy.contains('button', /^\s*Generate Summary\s*$/).type('{enter}');
         } else {
           cy.press(Cypress.Keyboard.Keys.SPACE);
         }

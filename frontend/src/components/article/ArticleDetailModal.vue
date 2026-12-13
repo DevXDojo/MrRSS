@@ -388,10 +388,10 @@ function handleOverlayClick(e: MouseEvent) {
         </div>
 
         <!-- Navigation buttons -->
-        <div v-if="hasPreviousArticle || hasNextArticle" class="modal-navigation">
+        <div v-if="hasPreviousArticle || hasNextArticle" class="reader-navigation">
           <button
             v-if="hasPreviousArticle"
-            class="nav-btn"
+            class="reader-nav-button"
             :title="
               withShortcut(t('article.navigation.previousArticle'), [
                 'previousArticle',
@@ -407,7 +407,7 @@ function handleOverlayClick(e: MouseEvent) {
 
           <button
             v-if="hasNextArticle"
-            class="nav-btn"
+            class="reader-nav-button"
             :title="
               withShortcut(t('article.navigation.nextArticle'), ['nextArticle', 'nextArticleArrow'])
             "
@@ -444,17 +444,15 @@ function handleOverlayClick(e: MouseEvent) {
   @apply w-full max-w-4xl h-[90dvh] flex flex-col overflow-hidden;
 }
 
+@media (max-width: 639px) {
+  .article-modal {
+    height: calc(100dvh - 1rem);
+    border-radius: var(--ui-radius-surface);
+  }
+}
+
 .modal-content {
   @apply flex-1 overflow-hidden flex flex-col;
-}
-
-.modal-navigation {
-  @apply flex items-center justify-between px-3 py-2 border-t;
-  border-color: var(--overlay-line);
-}
-
-.nav-btn {
-  @apply flex items-center gap-1.5 px-3 py-1.5 rounded text-sm text-text-secondary hover:text-text-primary hover:bg-bg-secondary transition-colors;
 }
 
 /* Override ArticleContent styling inside modal */

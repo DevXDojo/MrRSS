@@ -42,14 +42,14 @@ function handleAction(action: string) {
   <button
     ref="trigger"
     type="button"
-    class="overlay-icon-button batch-more-btn"
+    class="overlay-icon-button overlay-secondary batch-more-btn"
     :aria-label="t('setting.feed.batchActions')"
     aria-haspopup="menu"
     :aria-expanded="Boolean(position)"
     :disabled="disabled"
     @click="toggleMenu"
   >
-    <PhDotsThree :size="16" aria-hidden="true" />
+    <PhDotsThree weight="bold" :size="16" aria-hidden="true" />
   </button>
   <Teleport to="body">
     <ContextMenu
@@ -68,7 +68,9 @@ function handleAction(action: string) {
 <style scoped>
 .batch-more-btn {
   min-height: var(--ui-control-height);
-  border: 1px solid var(--overlay-line);
-  background-color: var(--overlay-inset);
+  inline-size: var(--ui-control-height);
+}
+.batch-more-btn[aria-expanded='true'] {
+  color: var(--ui-accent-text);
 }
 </style>

@@ -238,6 +238,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     class="find-in-page-bar"
+    :class="{ 'find-empty': searchQuery && !totalMatches }"
     role="search"
     :aria-label="t('common.findInPage.findInPagePlaceholder')"
   >
@@ -247,7 +248,7 @@ onBeforeUnmount(() => {
         ref="searchInput"
         v-model="searchQuery"
         type="text"
-        class="find-input"
+        class="find-input input-field w-full px-8"
         :placeholder="t('common.findInPage.findInPagePlaceholder')"
         :aria-label="t('common.findInPage.findInPagePlaceholder')"
         @keydown.enter="findMatch"
@@ -264,9 +265,11 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="searchQuery" class="find-navigation">
-      <span class="find-count" role="status"> {{ currentIndex }} / {{ totalMatches }} </span>
+      <span class="find-count" role="status">
+        <strong>{{ currentIndex }}</strong> <span class="opacity-75">/ {{ totalMatches }}</span>
+      </span>
       <button
-        class="nav-button"
+        class="nav-button toolbar-button size-7"
         :disabled="totalMatches === 0"
         :title="t('common.findInPage.previousMatch')"
         @click="goToPrevious"
@@ -274,7 +277,7 @@ onBeforeUnmount(() => {
         <PhCaretUp :size="16" />
       </button>
       <button
-        class="nav-button"
+        class="nav-button toolbar-button size-7"
         :disabled="totalMatches === 0"
         :title="t('common.findInPage.nextMatch')"
         @click="goToNext"
@@ -285,7 +288,7 @@ onBeforeUnmount(() => {
 
     <button
       type="button"
-      class="nav-button"
+      class="nav-button toolbar-button size-7"
       :title="t('common.close')"
       :aria-label="t('common.close')"
       @click="close"
@@ -312,9 +315,12 @@ onBeforeUnmount(() => {
   @apply absolute left-2 text-text-secondary pointer-events-none;
 }
 
+.find-input-wrapper:focus-within .search-icon {
+  color: var(--ui-accent-text);
+}
+
 .find-input {
-  @apply w-full min-w-0 rounded-md border border-transparent py-1.5 pl-8 pr-8 text-sm text-text-primary;
-  background-color: var(--overlay-inset);
+  --ui-control-height: 2.125rem;
 }
 
 .clear-icon {
@@ -326,10 +332,16 @@ onBeforeUnmount(() => {
 }
 
 .find-count {
-  @apply px-1 text-center text-xs whitespace-nowrap text-text-secondary;
+  @apply px-1.5 py-0.5 text-center text-xs font-medium tabular-nums whitespace-nowrap;
+  color: var(--ui-accent-text);
+}
+.find-empty .find-count,
+.find-empty .find-input-wrapper .search-icon {
+  color: var(--overlay-danger);
 }
 
-.nav-button {
-  @apply flex items-center justify-center w-7 h-7 rounded hover:bg-bg-tertiary text-text-primary disabled:opacity-30 disabled:cursor-not-allowed transition-colors;
+.find-empty .find-input {
+  border-color: var(--overlay-danger);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--overlay-danger) 14%, transparent);
 }
 </style>

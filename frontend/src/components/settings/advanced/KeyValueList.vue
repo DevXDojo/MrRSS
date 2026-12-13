@@ -188,6 +188,10 @@ defineOptions({
 }
 
 @container settings-pane (max-width: 28rem) {
+  .key-value-pair + .key-value-pair {
+    padding-block-start: 0.5rem;
+    border-block-start: 1px solid var(--ui-line);
+  }
   .key-value-pair { grid-template-columns: minmax(0, 1fr) auto; }
   .key-value-pair > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
   .key-value-pair > button { grid-column: 2; grid-row: 1; }

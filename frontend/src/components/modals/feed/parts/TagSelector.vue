@@ -108,7 +108,7 @@ const pendingTagName = ref('');
 
 <template>
   <div class="mb-3 sm:mb-4">
-    <label class="block mb-1.5 font-semibold text-xs sm:text-sm text-text-secondary">{{
+    <label class="block mb-1.5 font-medium text-sm text-text-primary">{{
       t('modal.tag.selectTags')
     }}</label>
 
@@ -117,17 +117,17 @@ const pendingTagName = ref('');
       <span
         v-for="tagId in selectedTags"
         :key="tagId"
-        class="inline-flex min-w-0 items-center gap-1.5 rounded px-2 py-1 text-xs bg-bg-tertiary"
+        class="inline-flex min-w-0 items-center gap-1.5 ps-1 pe-1 py-0.5 text-xs"
       >
         <span
-          class="size-2 shrink-0 rounded-full"
+          class="size-2 shrink-0 rounded-full ring-1 ring-[var(--overlay-line)]"
           :style="{ backgroundColor: store.tagMap.get(tagId)?.color }"
           aria-hidden="true"
         />
         <span class="min-w-0 break-words">{{ store.tagMap.get(tagId)?.name }}</span>
         <button
           type="button"
-          class="shrink-0 text-text-secondary hover:text-accent"
+          class="grid size-5 shrink-0 place-items-center text-text-secondary hover:text-[var(--overlay-danger)] focus-visible:text-[var(--overlay-danger)]"
           :aria-label="t('modal.tag.removeTagName', { name: store.tagMap.get(tagId)?.name })"
           @click="removeTag(tagId)"
         >

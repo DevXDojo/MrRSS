@@ -66,7 +66,10 @@ function handleKeyDown(e: KeyboardEvent) {
   <BaseModal :title="title" size="md" :closable="false" :z-index="150" @close="handleClose">
     <!-- Body -->
     <div class="px-4 py-3 sm:px-5 sm:py-4">
-      <p v-if="message" class="m-0 mb-2 sm:mb-3 text-text-primary text-sm sm:text-base">
+      <p
+        v-if="message"
+        class="m-0 mb-2 wrap-anywhere text-sm leading-relaxed text-[var(--ui-muted)]"
+      >
         {{ message }}
       </p>
       <input
@@ -75,7 +78,7 @@ function handleKeyDown(e: KeyboardEvent) {
         :aria-label="placeholder || title"
         :placeholder="placeholder"
         :list="suggestions.length > 0 ? suggestionsId : undefined"
-        class="input-field w-full text-sm sm:text-base"
+        class="input-field w-full text-sm sm:text-base selection:bg-[var(--ui-selected)] selection:text-text-primary"
         @keydown="handleKeyDown"
       />
       <datalist v-if="suggestions.length > 0" :id="suggestionsId">
@@ -98,11 +101,3 @@ function handleKeyDown(e: KeyboardEvent) {
     </template>
   </BaseModal>
 </template>
-
-<style scoped>
-@reference "../../../style.css";
-.input-field {
-  @apply px-3 py-2 rounded-lg border border-border bg-bg-secondary text-text-primary;
-  @apply focus:border-accent;
-}
-</style>

@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './styles/overlays.css';
+@import './styles/controls.css';
 
 /* Decorative icons must not replace the button as the native tooltip target. */
 button[title] > svg,
@@ -10,38 +11,47 @@ button[title] > img {
 
 .list-search-row {
   @apply flex h-9 min-w-0 items-stretch;
+  border-top: 1px solid var(--border-color);
 }
 
 .list-search-input {
-  @apply block h-full w-full bg-bg-tertiary ps-3 pe-8 text-sm;
+  @apply block h-full w-full ps-3 pe-16 text-sm placeholder:text-text-secondary;
+  min-height: 0;
+  background: color-mix(in srgb, var(--ui-rail) 65%, var(--bg-tertiary));
+  border: none;
+  border-radius: 0;
+}
+
+.list-search-input:placeholder-shown {
+  padding-inline-end: 2.25rem;
+}
+
+.list-search-input:focus {
+  background: var(--bg-primary);
+  box-shadow: inset 0 0 0 1.5px var(--accent-color);
+}
+
+.list-search-action {
+  width: 2.25rem;
+  height: 100%;
+  border-radius: 0;
 }
 
 .list-search-input::-webkit-search-cancel-button {
   display: none;
 }
 
-.list-search-input--with-icon {
-  @apply pe-16;
-}
-
 .list-search-icon {
   @apply pointer-events-none absolute inset-y-0 end-0 flex w-9 items-center justify-center text-text-secondary;
 }
 
-.list-search-action {
-  @apply flex w-9 shrink-0 items-center justify-center text-text-secondary;
-}
-
-button.list-search-action:not(:disabled):is(:hover, [aria-pressed='true']) {
+.list-search-input:not(:placeholder-shown) ~ .list-search-icon,
+.list-search-input:focus ~ .list-search-icon {
   color: var(--accent-color);
 }
 
 .list-search-clear {
-  @apply absolute end-2 top-1/2 -translate-y-1/2 p-1 text-text-secondary hover:text-text-primary;
-}
-
-.list-search-clear--with-icon {
-  @apply end-9;
+  @apply absolute end-9 top-1/2 -translate-y-1/2 p-1.5 cursor-pointer rounded-md text-text-secondary hover:text-text-primary;
 }
 
 @layer base {
@@ -50,7 +60,7 @@ button.list-search-action:not(:disabled):is(:hover, [aria-pressed='true']) {
     --bg-secondary: #f8f9fa;
     --bg-tertiary: #e9ecef;
     --text-primary: #212529;
-    --text-secondary: #6c757d;
+    --text-secondary: #5f6976;
     --text-tertiary: #868e96;
     --border-color: #dee2e6;
     --mark-bg-color: rgba(255, 220, 100, 0.4);
@@ -60,10 +70,27 @@ button.list-search-action:not(:disabled):is(:hover, [aria-pressed='true']) {
     --ui-font-family: Inter, 'Noto Sans CJK SC', system-ui, sans-serif;
     --ui-font-size: 16px;
     --ui-font-scale: 1;
-    --ui-radius-control: 0.5rem;
+    --ui-radius-control: 0.4375rem;
     --ui-radius-surface: 0.75rem;
     --ui-control-height: 2.375rem;
     --ui-transition-fast: 150ms ease;
+    --ui-control-border: color-mix(in srgb, var(--text-secondary) 14%, var(--border-color));
+    --ui-heading: color-mix(in srgb, var(--text-primary) 87%, var(--accent-color));
+    --ui-ink: color-mix(in srgb, var(--accent-color) 54%, var(--text-secondary));
+    --ui-strong-fill: color-mix(in srgb, var(--accent-fill) 83%, #101925);
+    --ui-warm: #b6581a;
+    --ui-line: color-mix(in srgb, var(--border-color) 68%, var(--bg-primary));
+    --ui-canvas: color-mix(in srgb, var(--bg-secondary) 98%, var(--accent-color));
+    --ui-rail: color-mix(in srgb, var(--ui-canvas) 66%, var(--bg-tertiary));
+    --ui-hover: color-mix(in srgb, var(--text-secondary) 8%, var(--bg-primary));
+    --ui-selected: color-mix(in srgb, var(--accent-color) 12%, var(--bg-primary));
+    --ui-accent-text: color-mix(in srgb, var(--accent-color) 72%, var(--text-primary));
+    --ui-muted: color-mix(in srgb, var(--text-secondary) 78%, var(--text-primary));
+    --ui-tint: color-mix(in srgb, var(--accent-color) 5%, var(--bg-primary));
+    --ui-hairline: color-mix(in srgb, var(--accent-color) 20%, var(--border-color));
+    --ui-highlight: color-mix(in srgb, white 58%, transparent);
+    --ui-focus: 0 0 0 3px color-mix(in srgb, var(--accent-color) 15%, transparent);
+    --ui-shadow: 0 1px 2px rgb(25 37 56 / 5%), 0 4px 12px rgb(25 37 56 / 3%);
   }
 
   .dark-mode {
@@ -71,9 +98,12 @@ button.list-search-action:not(:disabled):is(:hover, [aria-pressed='true']) {
     --bg-secondary: #252526;
     --bg-tertiary: #2d2d2d;
     --text-primary: #e0e0e0;
-    --text-secondary: #a0a0a0;
+    --text-secondary: #acb1ba;
     --text-tertiary: #808080;
     --border-color: #3e3e42;
+    --ui-highlight: rgb(255 255 255 / 5%);
+    --ui-warm: #ffac74;
+    --ui-shadow: 0 1px 3px rgb(0 0 0 / 18%), 0 5px 14px rgb(0 0 0 / 8%);
     --mark-bg-color: rgba(255, 220, 100, 0.25);
     --table-stripe-color: rgba(255, 255, 255, 0.06);
     --code-bg-color: #1e1e1e;
@@ -83,6 +113,7 @@ button.list-search-action:not(:disabled):is(:hover, [aria-pressed='true']) {
   :root,
   [data-theme-color='blue'] {
     --accent-light: #007bff;
+    --accent-companion: #14b8b0;
     --accent-light-hover: #0056b3;
     --accent-dark: #4daafc;
     --accent-dark-hover: #2b87d9;
@@ -92,6 +123,7 @@ button.list-search-action:not(:disabled):is(:hover, [aria-pressed='true']) {
 
   [data-theme-color='green'] {
     --accent-light: #166534;
+    --accent-companion: #20ad97;
     --accent-light-hover: #14532d;
     --accent-dark: #86efac;
     --accent-dark-hover: #bbf7d0;
@@ -101,6 +133,7 @@ button.list-search-action:not(:disabled):is(:hover, [aria-pressed='true']) {
 
   [data-theme-color='purple'] {
     --accent-light: #6d28d9;
+    --accent-companion: #7988ff;
     --accent-light-hover: #5b21b6;
     --accent-dark: #c4b5fd;
     --accent-dark-hover: #ddd6fe;
@@ -110,6 +143,7 @@ button.list-search-action:not(:disabled):is(:hover, [aria-pressed='true']) {
 
   [data-theme-color='orange'] {
     --accent-light: #9a4312;
+    --accent-companion: #ec9e28;
     --accent-light-hover: #7c2d12;
     --accent-dark: #fb923c;
     --accent-dark-hover: #fdba74;
@@ -119,6 +153,7 @@ button.list-search-action:not(:disabled):is(:hover, [aria-pressed='true']) {
 
   [data-theme-color='graphite'] {
     --accent-light: #30343b;
+    --accent-companion: #7e94b2;
     --accent-light-hover: #181a1f;
     --accent-dark: #d1d5db;
     --accent-dark-hover: #f3f4f6;
@@ -197,10 +232,19 @@ textarea,
   user-select: text;
 }
 
+/* Native controls without a component-specific cursor. */
+:where(button:enabled, summary, select:enabled, [role='button']:not([aria-disabled='true'])) {
+  cursor: pointer;
+}
+
+:where(button:disabled, [role='button'][aria-disabled='true']) {
+  cursor: not-allowed;
+}
+
 /* Keep keyboard focus feedback consistent across native and custom controls. */
 :where(button, a, input, textarea, select, [role='button']):focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent-color) 65%, transparent);
-  outline-offset: 2px;
+  outline: 2px solid var(--accent-color);
+  outline-offset: -2px;
 }
 
 /* Allow text selection in article content area */
@@ -319,8 +363,8 @@ input[type='checkbox']:not(.toggle) {
 }
 
 input[type='checkbox']:not(.toggle):checked {
-  background-color: var(--accent-color);
-  border-color: var(--accent-color);
+  background-color: var(--accent-fill);
+  border-color: var(--accent-fill);
 }
 
 input[type='checkbox']:not(.toggle):checked::after {
@@ -329,38 +373,6 @@ input[type='checkbox']:not(.toggle):checked::after {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-}
-
-input[type='checkbox']:not(.toggle):focus {
-  outline: none;
-}
-
-/* Dark mode checkbox (not .toggle) */
-.dark-mode input[type='checkbox']:not(.toggle) {
-  background-color: var(--bg-primary);
-  border-color: var(--border-color);
-}
-
-.dark-mode input[type='checkbox']:not(.toggle):checked {
-  background-color: var(--accent-color);
-  border-color: var(--accent-color);
-}
-
-/* Remove focus outline from all interactive elements */
-button,
-a,
-input,
-textarea,
-select {
-  outline: none !important;
-}
-
-button:focus,
-a:focus,
-input:focus,
-textarea:focus,
-select:focus {
-  outline: none !important;
 }
 
 /* Fixed line height utility */

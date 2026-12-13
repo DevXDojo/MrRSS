@@ -57,7 +57,7 @@ function formatKey(key: string): string {
   <div class="shortcut-row">
     <div class="flex items-center gap-2 flex-1 min-w-0">
       <component :is="item.icon" :size="15" class="shrink-0 text-text-secondary" aria-hidden="true" />
-      <span class="text-sm font-medium text-text-primary">{{ item.label }}</span>
+      <span class="text-sm font-medium">{{ item.label }}</span>
     </div>
     <button type="button" :class="['shortcut-key', isEditing ? 'recording' : '']" :title="isEditing ? t('common.action.escToClear') : item.label" @click="emit('edit')">
       <span v-if="isEditing" class="text-accent animate-pulse text-xs sm:text-sm">
@@ -75,23 +75,36 @@ function formatKey(key: string): string {
   min-height: var(--setting-row-height, 2.25rem);
 }
 
+.shortcut-row:has(.recording),
+.shortcut-row:has(.recording) svg {
+  color: var(--ui-accent-text);
+}
+
 .shortcut-key {
   @apply max-w-[45%] min-w-20 shrink-0 cursor-pointer border border-border bg-bg-secondary px-2 py-0.5 text-center font-mono text-xs break-words text-text-primary transition-colors;
   min-height: var(--ui-control-height);
   border-radius: var(--ui-radius-control);
+  background-image: linear-gradient(var(--ui-highlight), transparent);
+  box-shadow:
+    inset 0 -2px var(--ui-line),
+    0 1px 0 var(--border-color);
 }
 
 .shortcut-key:hover {
-  @apply border-accent bg-bg-tertiary;
+  @apply border-accent;
+  background-color: var(--ui-hover);
 }
 
 .shortcut-key.recording {
   @apply border-accent;
-  background-color: color-mix(in srgb, var(--accent-color) 10%, var(--bg-primary));
+  background-color: var(--ui-selected);
+  box-shadow: var(--ui-focus);
 }
 
 .animate-pulse {
-  animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
 }
 
 @keyframes pulse {

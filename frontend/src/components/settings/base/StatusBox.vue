@@ -8,6 +8,7 @@ export interface Status {
   label: string;
   value: string | number;
   unit?: string;
+  limit?: string;
   icon?: Component;
 }
 
@@ -28,11 +29,11 @@ defineOptions({
 const statusClass = computed(() => {
   switch (props.status.type) {
     case 'success':
-      return 'text-green-500';
+      return 'text-[var(--overlay-success)]';
     case 'error':
-      return 'text-red-500';
+      return 'text-[var(--overlay-danger)]';
     case 'warning':
-      return 'text-yellow-500';
+      return 'text-[var(--overlay-warning)]';
     default:
       return 'text-text-secondary';
   }
@@ -46,12 +47,34 @@ const displayIcon = computed(() => {
 </script>
 
 <template>
-  <div class="status-box flex min-w-0 flex-wrap items-baseline gap-x-2">
-    <dt class="text-xs text-text-secondary">{{ status.label }}</dt>
-    <dd class="m-0 flex flex-wrap items-center gap-x-1.5">
-      <component :is="displayIcon" v-if="showIcon && displayIcon" :size="14" class="shrink-0" :class="statusClass" aria-hidden="true" />
-      <span class="break-words text-sm leading-tight font-semibold text-text-primary tabular-nums">{{ status.value }}</span>
-      <span v-if="status.unit" class="text-xs text-text-secondary">{{ status.unit }}</span>
+  <div class="status-box grid min-w-0 gap-1">
+    <dt class="flex items-center gap-1.5 text-xs text-[var(--ui-muted)]">
+      <component
+        :is="displayIcon"
+        v-if="showIcon && displayIcon"
+        :size="14"
+        class="shrink-0"
+        :class="statusClass"
+        aria-hidden="true"
+      />
+      {{ status.label }}
+    </dt>
+    <dd class="flex min-w-0 items-baseline gap-1.5 tabular-nums">
+      <span
+        class="status-value min-w-0 wrap-anywhere font-semibold leading-tight text-[var(--ui-heading)]"
+        >{{ status.value
+        }}<span v-if="status.limit" class="text-sm font-normal text-text-secondary">
+          / {{ status.limit }}</span
+        ></span
+      >
+      <span v-if="status.unit" class="shrink-0 text-xs text-text-secondary">{{ status.unit }}</span>
     </dd>
   </div>
 </template>
+
+<style scoped>
+.status-value {
+  font-size: clamp(1.25rem, 3.75cqi, 1.625rem);
+  letter-spacing: -0.02em;
+}
+</style>

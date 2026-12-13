@@ -27,7 +27,7 @@ MrRSS allows you to customize the appearance of the application and article cont
 ## How to Use
 
 1. Prepare a CSS file with your custom styles
-2. Go to **Settings** → **General** → **Reading & Display**
+2. Go to **Settings → Reading → Customization**
 3. Click **Upload CSS** button
 4. Select your CSS file
 5. Your custom styles apply immediately across the application
@@ -36,7 +36,15 @@ To remove custom CSS, click **Delete CSS** button in the same settings section.
 
 ## CSS Targeting
 
-Your custom CSS will be applied to article content rendered in the view mode. The article content is wrapped in a container with these classes:
+Use `.prose-content` for article text. The summary, podcast player, full article button and related articles sit outside the body and share `.reader-panel`. For example, this changes the heading color in those panels without changing article headings.
+
+```css
+.reader-panel .reader-panel-heading {
+  color: var(--text-primary);
+}
+```
+
+The rendered article body has these classes when custom CSS is active.
 
 ```html
 <div class="prose prose-content custom-css-active">

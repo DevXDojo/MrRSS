@@ -46,4 +46,8 @@ const { t } = useI18n();
   container: settings-pane / inline-size;
   --setting-row-height: 2.75rem;
 }
+
+.settings-editor-body :deep(:is(input, textarea, button)) {
+  scroll-margin-block: 0.75rem;
+}
 </style>

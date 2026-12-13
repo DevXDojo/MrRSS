@@ -204,13 +204,18 @@ function handleBackdropClick() {
         v-if="title || $slots.header || closable"
         :class="[
           'overlay-heading overlay-dialog-header flex justify-between items-center shrink-0',
-          { 'modal-danger-header': tone === 'danger' },
+          {
+            'modal-danger-header': tone === 'danger',
+            'modal-compact-header': size === 'xs' || size === 'sm' || size === 'md',
+          },
           headerClass,
         ]"
       >
         <div v-if="title || $slots.header" :id="labelledBy ? undefined : titleId" class="min-w-0">
           <slot name="header">
-            <h3 class="m-0 break-words text-base font-semibold tracking-tight text-text-primary sm:text-lg">
+            <h3
+              class="m-0 wrap-anywhere text-balance text-base font-semibold tracking-tight text-text-primary sm:text-lg"
+            >
               {{ title }}
             </h3>
           </slot>
@@ -248,12 +253,14 @@ function handleBackdropClick() {
 </template>
 
 <style scoped>
-.modal-danger-header {
-  --overlay-glow: color-mix(in srgb, var(--overlay-danger) 9%, transparent);
+.modal-danger-header h3 {
+  color: var(--overlay-danger);
 }
 
-.modal-entrance {
-  animation: modalFadeIn 150ms ease-out;
+@media (prefers-reduced-motion: no-preference) {
+  .modal-entrance {
+    animation: modalFadeIn 150ms ease-out;
+  }
 }
 
 @keyframes modalFadeIn {

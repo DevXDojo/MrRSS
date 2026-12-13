@@ -247,13 +247,13 @@ onUnmounted(() =>
 </script>
 
 <template>
-  <SettingGroup data-setting-id="modal.feed.manageFeeds" :icon="PhRss" :title="t('modal.feed.manageFeeds')">
+  <SettingGroup data-setting-id="modal.feed.manageFeeds" :title="t('modal.feed.manageFeeds')">
     <template #actions>
       <ButtonControl
         data-setting-id="setting.feed.addFeed"
         :label="t('setting.feed.addFeed')"
         :icon="PhPlus"
-        type="secondary"
+        type="primary"
         class="text-xs"
         @click="emit('add-feed')"
       />
@@ -308,31 +308,32 @@ onUnmounted(() =>
             @set-image-mode="handleBatchSetImageMode"
             @unset-image-mode="handleBatchUnsetImageMode"
           />
-          <BaseSelect
-            :model-value="sortField"
-            :options="sortOptions"
-            size="xs"
-            width="w-32 sm:w-36"
-            bg-mode="secondary"
-            data-testid="feed-sort-select"
-            @update:model-value="handleSortField"
-          />
-          <button
-            type="button"
-            class="setting-icon-action"
-            :class="{ 'rotate-180': sortDirection === 'desc' }"
-            :disabled="sortField === 'original'"
-            :title="
-              sortDirection === 'asc'
-                ? t('modal.feed.sortAscending')
-                : t('modal.feed.sortDescending')
-            "
-            data-testid="feed-sort-direction"
-            @click="toggleSortDirection"
-          >
-            <PhSortAscending :size="18" />
-          </button>
-          <div class="relative min-w-36 flex-1 sm:w-40 sm:flex-none">
+          <div class="flex shrink-0 items-center gap-1">
+            <BaseSelect
+              :model-value="sortField"
+              :options="sortOptions"
+              size="xs"
+              width="w-32 sm:w-36"
+              data-testid="feed-sort-select"
+              @update:model-value="handleSortField"
+            />
+            <button
+              type="button"
+              class="setting-icon-action"
+              :class="{ 'rotate-180': sortDirection === 'desc' }"
+              :disabled="sortField === 'original'"
+              :title="
+                sortDirection === 'asc'
+                  ? t('modal.feed.sortAscending')
+                  : t('modal.feed.sortDescending')
+              "
+              data-testid="feed-sort-direction"
+              @click="toggleSortDirection"
+            >
+              <PhSortAscending :size="18" />
+            </button>
+          </div>
+          <div class="relative min-w-32 flex-1 sm:w-40 sm:flex-none">
             <PhMagnifyingGlass
               :size="15"
               class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-tertiary"
@@ -341,7 +342,7 @@ onUnmounted(() =>
               v-model="searchQuery"
               type="search"
               :placeholder="t('common.search.searchFeeds')"
-              class="h-[var(--ui-control-height)] w-full rounded-md border border-border bg-bg-primary pl-8 pr-8 text-sm text-text-primary outline-none transition-colors placeholder:text-text-tertiary focus:border-accent focus:ring-1 focus:ring-accent"
+              class="input-field w-full px-8"
               data-testid="feed-search"
             />
             <button
@@ -404,13 +405,16 @@ onUnmounted(() =>
           data-testid="feed-load-error"
         >
           <span
-            class="flex size-7 shrink-0 items-center justify-center rounded-md bg-yellow-100 text-yellow-600 dark:bg-yellow-950/40 dark:text-yellow-300"
+            class="flex size-7 shrink-0 items-center justify-center text-yellow-600 dark:text-yellow-300"
           >
             <PhWarningCircle :size="16" />
           </span>
           <div class="min-w-28 flex-1">
             <p class="text-sm font-medium text-text-primary">{{ t('modal.feed.loadFailed') }}</p>
-            <p class="mt-1 max-w-sm text-xs text-text-tertiary" :title="store.feedsLoadError || ''">
+            <p
+              class="mt-1 max-w-sm text-xs text-text-secondary"
+              :title="store.feedsLoadError || ''"
+            >
               {{ t('modal.feed.loadFailedDesc') }}
             </p>
           </div>
@@ -457,7 +461,7 @@ onUnmounted(() =>
                 'feed-table-row feed-entry group border-b border-border/70 transition-colors last:border-0',
                 feed.is_freshrss_source
                   ? 'cursor-default bg-info/5'
-                  : 'cursor-pointer bg-bg-primary hover:bg-bg-secondary',
+                  : 'cursor-pointer bg-bg-primary hover:bg-[var(--ui-hover)]',
               ]"
               data-testid="feed-row"
               @click="handleFeedClick(feed)"
@@ -473,7 +477,7 @@ onUnmounted(() =>
               />
 
               <div
-                class="feed-entry-avatar flex size-6 items-center justify-center overflow-hidden rounded-md bg-bg-tertiary text-text-tertiary"
+                class="feed-entry-avatar flex size-6 items-center justify-center overflow-hidden text-text-tertiary"
               >
                 <FeedIcon :feed="feed" lazy class="h-full w-full" />
               </div>
@@ -521,15 +525,15 @@ onUnmounted(() =>
                   <span
                     v-for="tag in (feed.tags || []).slice(0, 2)"
                     :key="tag.id"
-                    class="hidden max-w-20 shrink-0 truncate rounded px-1.5 py-0.5 text-[10px] text-white xl:inline"
-                    :style="{ backgroundColor: tag.color }"
+                    class="feed-tag hidden max-w-20 shrink-0 truncate ps-1 py-0.5 text-[11px] xl:inline"
+                    :style="{ '--tag-color': tag.color }"
                     :title="tag.name"
                   >
                     {{ tag.name }}
                   </span>
                 </div>
                 <div
-                  class="truncate text-xs text-text-tertiary"
+                  class="truncate text-xs text-text-secondary"
                   :title="getFeedSourceTitle(feed)"
                   data-testid="feed-source"
                 >
@@ -650,15 +654,11 @@ onUnmounted(() =>
 
 <style scoped>
 .feed-management {
-  border: 1px solid var(--border-color);
+  overflow: clip;
 }
 
 .feed-management-scroll {
   container-type: inline-size;
-}
-
-.feed-management-toolbar {
-  background: var(--settings-inset, var(--bg-secondary));
 }
 
 .feed-management-toolbar-selected {
@@ -667,14 +667,15 @@ onUnmounted(() =>
 
 .feed-table-row {
   display: grid;
-  grid-template-columns: 16px 24px minmax(110px, 1fr) 60px 80px 42px 36px 64px;
+  grid-template-columns: 16px 24px minmax(110px, 1fr) clamp(60px, 14cqi, 130px) 80px 42px 36px 64px;
   align-items: center;
   column-gap: 6px;
   padding-inline: 12px;
 }
 
 .feed-table-header {
-  background: var(--bg-tertiary);
+  background: var(--bg-primary);
+  font-weight: 600;
 }
 
 .feed-entry {
@@ -682,8 +683,26 @@ onUnmounted(() =>
   padding-block: 0.125rem;
 }
 
+.feed-entry:is(:hover, :focus-within) {
+  background-color: var(--ui-hover);
+}
+
 .feed-entry[data-selected] {
-  background-color: var(--overlay-hover);
+  background-color: var(--ui-selected);
+}
+
+.feed-tag {
+  color: var(--text-primary);
+}
+
+.feed-tag::before {
+  content: '';
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  margin-inline-end: 0.25rem;
+  background: var(--tag-color);
 }
 
 .feed-field-label {
@@ -745,8 +764,8 @@ onUnmounted(() =>
 
   .feed-field-label {
     display: block;
-    font-size: 0.625rem;
-    color: var(--text-tertiary);
+    font-size: 0.6875rem;
+    color: var(--text-secondary);
   }
 }
 </style>

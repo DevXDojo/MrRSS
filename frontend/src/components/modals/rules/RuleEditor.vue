@@ -264,7 +264,11 @@ function handleSave(): void {
         </ConditionGroups>
 
         <!-- Add condition button -->
-        <button type="button" class="overlay-button overlay-ghost" @click="addCondition">
+        <button
+          type="button"
+          class="overlay-button overlay-ghost hover:bg-[var(--ui-hover)]"
+          @click="addCondition"
+        >
           <PhPlus :size="16" />
           {{ t('modal.rule.addCondition') }}
         </button>
@@ -300,7 +304,7 @@ function handleSave(): void {
         <button
           ref="addActionButton"
           type="button"
-          class="overlay-button overlay-ghost"
+          class="overlay-button overlay-ghost hover:bg-[var(--ui-hover)]"
           :disabled="actions.length >= actionOptions.length"
           @click="addAction"
         >
@@ -312,7 +316,11 @@ function handleSave(): void {
 
     <!-- Footer -->
     <template #footer>
-      <p v-if="saveFailed" role="alert" class="mr-auto text-xs text-red-600 dark:text-red-400">
+      <p
+        v-if="saveFailed"
+        role="alert"
+        class="me-auto min-w-0 wrap-anywhere text-xs text-[var(--overlay-danger)]"
+      >
         {{ t('common.errors.savingSettings') }}
       </p>
       <button
@@ -334,13 +342,3 @@ function handleSave(): void {
     </template>
   </SettingsEditorDialog>
 </template>
-
-<style scoped>
-@reference "../../../style.css";
-.input-field {
-  @apply p-2 border rounded-md text-text-primary text-sm transition-colors;
-  min-height: var(--ui-control-height);
-  border-color: var(--overlay-line);
-  background-color: var(--overlay-inset);
-}
-</style>

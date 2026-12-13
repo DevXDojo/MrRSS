@@ -660,7 +660,6 @@ const currentSessionTitle = computed(() => {
           class="overlay-heading overlay-divider chat-panel-header flex items-center justify-between gap-2 border-b px-3 py-2"
         >
           <div class="flex min-w-0 items-center gap-2 flex-1">
-            <PhChatCircleText :size="20" class="shrink-0 text-accent" />
             <button
               v-if="saveHistory"
               class="flex min-w-0 items-center gap-1 text-sm font-medium hover:text-accent transition-colors"
@@ -764,9 +763,9 @@ const currentSessionTitle = computed(() => {
               <div
                 v-for="session in sessions"
                 :key="session.id"
-                class="flex items-center gap-2 p-2 rounded-lg hover:bg-bg-tertiary cursor-pointer group"
+                class="flex items-center gap-2 p-2 hover:bg-[var(--ui-hover)] cursor-pointer group"
                 :class="{
-                  'bg-bg-tertiary': session.id === currentSessionId,
+                  'text-[var(--ui-accent-text)] font-semibold': session.id === currentSessionId,
                   'pointer-events-none opacity-60': isLoading,
                 }"
                 :data-session-id="session.id"
@@ -779,7 +778,7 @@ const currentSessionTitle = computed(() => {
                 >
                   <input
                     v-model="editingSessionTitle"
-                    class="flex-1 min-w-0 px-2 py-1 text-sm bg-bg-primary border border-border rounded focus:outline-none focus:border-accent"
+                    class="input-field flex-1"
                     @keyup.enter="saveSessionTitle(session.id)"
                     @keyup.esc="cancelEditSession"
                     @click.stop
@@ -835,7 +834,7 @@ const currentSessionTitle = computed(() => {
             <p class="text-center text-text-secondary">{{ t('article.chat.aiChatWelcome') }}</p>
 
             <section class="space-y-2">
-              <h3 class="text-xs font-semibold uppercase tracking-wide text-text-tertiary">
+              <h3 class="text-xs font-semibold tracking-wide text-text-secondary">
                 {{ t('article.chat.summarySuggestions') }}
               </h3>
               <div class="chat-prompt-list">
@@ -847,13 +846,14 @@ const currentSessionTitle = computed(() => {
                   :disabled="isLoading || showSessions || articleMismatch"
                   @click="sendSuggestedPrompt(prompt)"
                 >
-                  {{ prompt }}
+                  <PhPaperPlaneRight :size="14" class="mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>{{ prompt }}</span>
                 </button>
               </div>
             </section>
 
             <section class="space-y-2">
-              <h3 class="text-xs font-semibold uppercase tracking-wide text-text-tertiary">
+              <h3 class="text-xs font-semibold tracking-wide text-text-secondary">
                 {{ t('article.chat.questionSuggestions') }}
               </h3>
               <div class="chat-prompt-list">
@@ -865,13 +865,14 @@ const currentSessionTitle = computed(() => {
                   :disabled="isLoading || showSessions || articleMismatch"
                   @click="sendSuggestedPrompt(prompt)"
                 >
-                  {{ prompt }}
+                  <PhPaperPlaneRight :size="14" class="mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>{{ prompt }}</span>
                 </button>
               </div>
             </section>
 
             <section v-if="customPrompts.length > 0" class="space-y-2">
-              <h3 class="text-xs font-semibold uppercase tracking-wide text-text-tertiary">
+              <h3 class="text-xs font-semibold tracking-wide text-text-secondary">
                 {{ t('article.chat.customSuggestions') }}
               </h3>
               <div class="chat-prompt-list">
@@ -883,7 +884,8 @@ const currentSessionTitle = computed(() => {
                   :disabled="isLoading || showSessions || articleMismatch"
                   @click="sendSuggestedPrompt(prompt)"
                 >
-                  {{ prompt }}
+                  <PhPaperPlaneRight :size="14" class="mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>{{ prompt }}</span>
                 </button>
               </div>
             </section>
@@ -902,14 +904,14 @@ const currentSessionTitle = computed(() => {
                 class="py-2 text-sm select-text cursor-text"
                 :class="
                   msg.role === 'user'
-                    ? 'chat-user-message max-w-[80%] rounded-lg px-3'
+                    ? 'chat-user-message max-w-[80%] px-3'
                     : 'min-w-0 flex-1 text-text-primary'
                 "
               >
                 <!-- Thinking section -->
                 <div
                   v-if="msg.thinking"
-                  class="mb-2 p-2 bg-bg-tertiary border-l-2 border-accent rounded text-xs text-text-secondary"
+                  class="mb-2 py-1 text-xs leading-relaxed text-text-secondary"
                 >
                   <div class="font-bold mb-1 flex items-center gap-1">
                     <PhSpinner :size="12" class="animate-spin" />
@@ -926,7 +928,7 @@ const currentSessionTitle = computed(() => {
                 <div v-else class="whitespace-pre-wrap break-words">{{ msg.content }}</div>
               </div>
               <button
-                class="shrink-0 p-1 rounded text-text-secondary opacity-0 group-hover:opacity-100 hover:bg-bg-tertiary hover:text-text-primary transition-all"
+                class="shrink-0 p-1 rounded text-text-secondary opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-bg-tertiary hover:text-text-primary transition-all"
                 :title="t('article.chat.copyMessage')"
                 @click="copyMessage(msg.content)"
               >
@@ -935,7 +937,7 @@ const currentSessionTitle = computed(() => {
             </div>
           </div>
           <div v-if="isLoading" class="flex justify-start">
-            <div class="bg-bg-secondary rounded-lg px-3 py-2 text-sm">
+            <div class="py-2 text-sm text-accent">
               <PhSpinner :size="16" class="animate-spin" />
             </div>
           </div>
@@ -959,7 +961,7 @@ const currentSessionTitle = computed(() => {
               v-model="inputMessage"
               type="text"
               :placeholder="t('article.chat.aiChatInputPlaceholder')"
-              class="chat-panel-input min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm"
+              class="chat-panel-input input-field flex-1"
               :disabled="isLoading || showSessions || articleMismatch"
               @keydown="handleKeydown"
             />
@@ -1004,11 +1006,13 @@ const currentSessionTitle = computed(() => {
 }
 
 .chat-panel-header {
+  background: linear-gradient(110deg, var(--ui-tint), transparent 65%);
   border-start-start-radius: inherit;
   border-start-end-radius: inherit;
 }
 
 .chat-panel-composer {
+  background: var(--overlay-inset);
   border-end-start-radius: inherit;
   border-end-end-radius: inherit;
 }
@@ -1018,25 +1022,31 @@ const currentSessionTitle = computed(() => {
 }
 
 .chat-panel-input {
-  background-color: var(--overlay-inset);
-  border-color: var(--overlay-line);
+  --ui-control-height: 2.5rem;
 }
 
 .chat-prompt-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  column-gap: 0.875rem;
+  gap: 0.625rem;
 }
 
 .chat-prompt {
-  border-radius: 0;
-  border-bottom: 1px solid var(--overlay-line);
-  padding-inline: 0.25rem;
+  align-items: flex-start;
+  padding: 0.375rem 0.25rem;
+  color: var(--ui-accent-text);
   overflow-wrap: anywhere;
 }
 
+.chat-prompt:not(:disabled):hover span {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .chat-user-message {
-  background-color: var(--overlay-hover);
+  border-radius: var(--ui-radius-surface) var(--ui-radius-control) 0.25rem var(--ui-radius-surface);
+  background-color: var(--ui-selected);
+  overflow-wrap: anywhere;
 }
 
 .chat-panel button:not(:disabled),

@@ -33,12 +33,15 @@ withDefaults(defineProps<Props>(), {
           <div class="setting-label-line">
             <SettingInfo v-if="description && descriptionDisplay === 'info'" :label="title">
               <template #label>
-                <span class="text-sm">{{ title }} <span v-if="required" class="text-red-500">*</span></span>
+                <span class="text-sm"
+                  >{{ title }}
+                  <span v-if="required" class="text-[var(--overlay-danger)]">*</span></span
+                >
               </template>
               {{ description }}
             </SettingInfo>
             <div v-else class="min-w-0 wrap-anywhere text-sm">
-              {{ title }} <span v-if="required" class="text-red-500">*</span>
+              {{ title }} <span v-if="required" class="text-[var(--overlay-danger)]">*</span>
             </div>
             <span v-if="$slots.meta" class="setting-row-meta"><slot name="meta" /></span>
           </div>
@@ -51,7 +54,14 @@ withDefaults(defineProps<Props>(), {
           <slot name="extraInfo" />
         </div>
       </div>
-      <div class="sub-setting-item-action min-w-0 max-w-full" :class="layout === 'editor' ? 'setting-item-action-editor w-full' : 'ml-auto shrink-0'">
+      <div
+        class="sub-setting-item-action min-w-0 max-w-full"
+        :class="
+          layout === 'editor'
+            ? 'setting-item-action-editor w-full'
+            : 'setting-inline-value ml-auto shrink-0'
+        "
+      >
         <slot />
       </div>
     </div>
@@ -80,6 +90,10 @@ withDefaults(defineProps<Props>(), {
   .sub-setting-item:not(.sub-setting-item-editor) :deep(.select-container) {
     max-width: min(11rem, 43vw);
   }
+}
+
+.sub-setting-item:focus-within .sub-setting-item-copy {
+  color: var(--ui-accent-text);
 }
 
 .sub-setting-item-editor {

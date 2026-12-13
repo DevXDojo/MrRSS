@@ -11,7 +11,7 @@ import {
   PhGear,
   PhSidebar,
 } from '@phosphor-icons/vue';
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, type Component } from 'vue';
 import { useAppStore } from '@/stores/app';
 import { useI18n } from 'vue-i18n';
 import { useArticleFilter } from '@/composables/article/useArticleFilter';
@@ -37,9 +37,9 @@ const emit = defineEmits<{
 
 interface NavItem {
   id: string;
-  icon: any;
+  icon: Component;
+  activeIcon?: Component;
   label: string;
-  activeIcon?: any;
   shortcut?: (keyof import('@/composables/ui/shortcutBindings').KeyboardShortcuts)[];
   filterType: 'all' | 'unread' | 'favorites' | 'readLater' | 'imageGallery';
 }
@@ -120,7 +120,7 @@ function handleNavClick(item: NavItem) {
 
 <template>
   <div
-    class="smart-activity-bar flex flex-col items-center py-3 bg-bg-tertiary border-r border-border h-full select-none shrink-0 relative z-30"
+    class="smart-activity-bar flex flex-col items-center py-3 border-r border-border h-full select-none shrink-0 relative z-30"
   >
     <!-- Navigation Items -->
     <div
@@ -131,29 +131,26 @@ function handleNavClick(item: NavItem) {
           v-for="item in navItems"
           v-show="item.id !== 'imageGallery' || imageGalleryEnabled"
           :key="item.id"
-          :class="[
-            'relative flex items-center justify-center text-text-secondary flex-shrink-0 transition-all hover:text-accent',
-            store.currentFilter === item.filterType ? 'text-accent' : '',
-          ]"
-          style="width: 44px; height: 44px"
+          class="activity-button"
+          :aria-current="store.currentFilter === item.filterType ? 'page' : undefined"
           :title="item.shortcut ? withShortcut(item.label, item.shortcut) : item.label"
           @click="handleNavClick(item)"
         >
           <!-- Icon -->
           <component
-            :is="store.currentFilter === item.filterType ? item.activeIcon || item.icon : item.icon"
+            :is="
+              store.currentFilter === item.filterType && item.activeIcon
+                ? item.activeIcon
+                : item.icon
+            "
             :size="24"
             :weight="store.currentFilter === item.filterType ? 'fill' : 'regular'"
-            :class="[
-              store.currentFilter === item.filterType ? 'text-accent' : '',
-              'transition-colors',
-            ]"
           />
 
           <!-- Unread Badge (only for 'all' button) -->
           <span
             v-if="settings.show_unread_counts && item.id === 'all' && store.unreadCounts?.total > 0"
-            class="absolute bottom-0.5 right-0.5 min-w-[14px] h-[14px] px-0.5 text-[9px] font-semibold flex items-center justify-center rounded-full bg-accent text-white ring-1 ring-bg-primary"
+            class="activity-count"
           >
             {{ store.unreadCounts?.total > 99 ? '99+' : store.unreadCounts?.total }}
           </span>
@@ -164,18 +161,16 @@ function handleNavClick(item: NavItem) {
     <!-- Bottom Actions -->
     <div class="flex flex-col items-center gap-1 mt-auto w-full">
       <button
-        class="relative flex items-center justify-center text-text-secondary flex-shrink-0 transition-all hover:text-accent"
-        style="width: 44px; height: 44px"
+        class="activity-button activity-add"
         :title="withShortcut(t('sidebar.activity.addFeed'), 'addFeed')"
         @click="emit('add-feed')"
       >
-        <PhPlus :size="24" weight="regular" class="transition-all" />
+        <PhPlus :size="24" weight="bold" />
       </button>
 
       <!-- Feed List Button -->
       <button
-        class="relative flex items-center justify-center text-text-secondary flex-shrink-0 transition-all hover:text-accent"
-        style="width: 44px; height: 44px"
+        class="activity-button"
         :title="
           withShortcut(
             isFeedListExpanded
@@ -191,12 +186,11 @@ function handleNavClick(item: NavItem) {
       </button>
 
       <button
-        class="relative flex items-center justify-center text-text-secondary flex-shrink-0 transition-all hover:text-accent"
-        style="width: 44px; height: 44px"
+        class="activity-button"
         :title="withShortcut(t('setting.tab.settings'), 'openSettings')"
         @click="emit('settings')"
       >
-        <PhGear :size="24" weight="regular" class="transition-all" />
+        <PhGear :size="24" />
       </button>
     </div>
   </div>
@@ -204,6 +198,13 @@ function handleNavClick(item: NavItem) {
 
 <style scoped>
 .smart-activity-bar {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent-color) 7%, var(--bg-tertiary)),
+    var(--bg-tertiary) 18rem,
+    var(--bg-tertiary) 78%,
+    color-mix(in srgb, var(--accent-companion) 5%, var(--bg-tertiary))
+  );
   width: 56px;
   min-width: 56px;
   position: absolute;
@@ -251,20 +252,75 @@ function handleNavClick(item: NavItem) {
   will-change: transform;
 }
 
-/* Ensure smooth transitions for icon scale changes */
-.smart-activity-bar button .ph,
-.smart-activity-bar button svg {
-  display: block;
-  shape-rendering: geometricPrecision;
-  transition: color 0.2s ease;
+.activity-button {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color var(--ui-transition-fast);
 }
 
-/* Improve button hover transition */
-.smart-activity-bar button {
-  transition:
-    color 0.2s ease,
-    background-color 0.2s ease;
-  will-change: color, background-color;
+.activity-add {
+  color: var(--ui-ink);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .activity-button > svg {
+    transition: transform var(--ui-transition-fast);
+  }
+
+  .activity-button:hover > svg {
+    transform: translateY(-1px);
+  }
+}
+
+.activity-button:hover,
+.activity-button[aria-current] {
+  color: var(--accent-color);
+}
+
+.activity-button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Reserve the same slot even when the last unread article is opened. */
+.nav-items-container .activity-button:first-child {
+  height: 44px;
+}
+
+.activity-count {
+  position: absolute;
+  /* Anchor the badge to the icon, independent of the rail width. */
+  inset-inline-end: max(0px, 50% - 19px);
+  top: calc(50% + 5px);
+  min-width: 14px;
+  padding-inline: 2.5px;
+  text-align: center;
+  border-radius: 999px;
+  background-color: var(--accent-fill);
+  box-shadow:
+    0 0 0 1px var(--bg-primary),
+    0 1px 3px rgb(0 0 0 / 16%);
+  color: white;
+  font-size: 10px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activity-button,
+  .nav-items-container,
+  .nav-item-enter-active,
+  .nav-item-leave-active,
+  .nav-item-move {
+    transition: none;
+  }
 }
 
 /* Smaller screens (laptops, tablets) */
@@ -274,9 +330,9 @@ function handleNavClick(item: NavItem) {
     min-width: 48px;
   }
 
-  button[style*='width: 44px'] {
-    width: 40px !important;
-    height: 40px !important;
+  .activity-button {
+    width: 40px;
+    height: 40px;
   }
 }
 
@@ -287,9 +343,9 @@ function handleNavClick(item: NavItem) {
     min-width: 44px;
   }
 
-  button[style*='width: 44px'] {
-    width: 36px !important;
-    height: 36px !important;
+  .activity-button {
+    width: 36px;
+    height: 36px;
   }
 }
 </style>

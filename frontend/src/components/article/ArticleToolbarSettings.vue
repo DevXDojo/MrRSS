@@ -165,7 +165,7 @@ async function save() {
               :disabled="saving"
               class="shrink-0 accent-accent"
             />
-            <span class="min-w-0 break-words">
+            <span class="min-w-0 break-words" :class="{ 'text-text-secondary': !item.visible }">
               {{ label(item.id) }}
               <small
                 v-if="!availableActions.includes(item.id)"
@@ -246,9 +246,9 @@ async function save() {
   gap: 0.25rem;
   padding: 0.375rem 0.5rem;
   min-height: 2.25rem;
+  background-color: var(--overlay-inset);
   border-radius: var(--ui-radius-control);
-  background: var(--overlay-inset);
-  color: var(--text-primary);
+  color: var(--ui-ink);
 }
 
 .toolbar-preview-items li {
@@ -266,7 +266,14 @@ async function save() {
   align-items: center;
   gap: 0.5rem;
   min-height: 2.375rem;
-  border-top: 1px solid var(--overlay-line);
+}
+
+.toolbar-action + .toolbar-action {
+  border-block-start: 1px solid var(--ui-line);
+}
+
+.toolbar-action:is(:hover, :focus-within) {
+  background-color: var(--ui-hover);
 }
 
 @media (pointer: coarse) {

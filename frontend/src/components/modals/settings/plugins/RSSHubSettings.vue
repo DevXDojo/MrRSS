@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
+import { PhPulse, PhSpinnerGap } from '@phosphor-icons/vue';
 import { useI18n } from 'vue-i18n';
 import type { SettingsData } from '@/types/settings';
 import { useAppStore } from '@/stores/app';
@@ -116,6 +117,7 @@ async function testConnection() {
     >
       <InputControl
         :model-value="props.settings.rsshub_endpoint"
+        class="font-mono"
         placeholder="https://rsshub.app"
         width="w-full"
         @update:model-value="updateSetting('rsshub_endpoint', $event)"
@@ -141,7 +143,19 @@ async function testConnection() {
       data-setting-id="setting.rsshub.testConnection"
       :title="t('setting.rsshub.testConnection')"
     >
-      <button class="btn-secondary" :disabled="isTesting" @click="testConnection">
+      <button
+        class="btn-secondary"
+        :disabled="isTesting"
+        :aria-busy="isTesting"
+        @click="testConnection"
+      >
+        <PhSpinnerGap
+          v-if="isTesting"
+          :size="16"
+          class="motion-safe:animate-spin"
+          aria-hidden="true"
+        />
+        <PhPulse v-else :size="16" aria-hidden="true" />
         {{ isTesting ? t('setting.rsshub.testing') : t('setting.rsshub.testConnection') }}
       </button>
     </SubSettingItem>

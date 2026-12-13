@@ -40,30 +40,30 @@ onBeforeUnmount(() => clearTimeout(dismissTimer));
 
 <template>
   <Transition name="toast" appear @after-leave="emit('close')">
-    <div v-if="show" class="overlay-popover toast">
+    <div v-if="show" class="overlay-popover toast" :data-type="type">
       <div class="toast-content" :role="type === 'error' ? 'alert' : 'status'">
         <PhCheckCircle
           v-if="type === 'success'"
           :size="18"
+          weight="duotone"
           class="toast-icon"
-          style="color: var(--overlay-success)"
           aria-hidden="true"
         />
         <PhXCircle
           v-else-if="type === 'error'"
           :size="18"
+          weight="duotone"
           class="toast-icon"
-          style="color: var(--overlay-danger)"
           aria-hidden="true"
         />
         <PhWarning
           v-else-if="type === 'warning'"
           :size="18"
+          weight="duotone"
           class="toast-icon"
-          style="color: var(--overlay-warning)"
           aria-hidden="true"
         />
-        <PhInfo v-else :size="18" class="toast-icon" aria-hidden="true" />
+        <PhInfo v-else :size="18" weight="duotone" class="toast-icon" aria-hidden="true" />
         <span class="min-w-0 flex-1 toast-message selectable-text">{{ message }}</span>
       </div>
       <button
@@ -82,15 +82,30 @@ onBeforeUnmount(() => clearTimeout(dismissTimer));
 @reference "../../style.css";
 .toast {
   @apply z-[60] flex items-start gap-2.5 px-2.5 py-1.5 text-sm;
-  width: max-content;
+  --toast-color: var(--ui-accent-text);
   max-width: min(28rem, calc(100vw - 2rem));
+  background-image: radial-gradient(
+    circle at 1.25rem 1.375rem,
+    color-mix(in srgb, var(--toast-color) 10%, transparent),
+    transparent 4rem
+  );
+}
+.toast[data-type='success'] {
+  --toast-color: var(--overlay-success);
+}
+.toast[data-type='error'] {
+  --toast-color: var(--overlay-danger);
+}
+.toast[data-type='warning'] {
+  --toast-color: var(--overlay-warning);
 }
 .toast-content {
-  @apply flex min-w-0 items-start gap-2 py-1.5;
+  @apply flex flex-1 min-w-0 items-start gap-2 py-1.5;
 }
 .toast-icon {
   flex: none;
-  color: var(--accent-color);
+  color: var(--toast-color);
+  margin-top: 1px;
 }
 .toast-message {
   user-select: text;

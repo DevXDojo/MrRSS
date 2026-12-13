@@ -102,7 +102,7 @@ defineExpose({ canSave, save, saving });
         v-model="contentSelector"
         data-testid="content-selector"
         maxlength="4096"
-        class="w-full mt-1 px-3 py-2 bg-bg-secondary border border-border rounded-lg"
+        class="input-field mt-1 w-full font-mono"
         placeholder="article .content"
       />
     </label>
@@ -112,18 +112,18 @@ defineExpose({ canSave, save, saving });
         v-model="removeSelector"
         data-testid="remove-selector"
         maxlength="4096"
-        class="w-full mt-1 px-3 py-2 bg-bg-secondary border border-border rounded-lg"
+        class="input-field mt-1 w-full"
         placeholder=".advertisement, .related"
       />
     </label>
-    <div class="overlay-divider space-y-3 border-t pt-3">
+    <div class="space-y-3 py-1">
       <h4 class="text-sm font-semibold">{{ t('modal.feed.siteAccess') }}</h4>
       <label class="block text-sm text-text-primary">
         {{ t('modal.feed.cookieOrigin') }}
         <input
           v-model="cookieOrigin"
           data-testid="cookie-origin"
-          class="w-full mt-1 px-3 py-2 bg-bg-secondary border border-border rounded-lg"
+          class="input-field mt-1 w-full"
           placeholder="https://example.com"
         />
       </label>
@@ -135,13 +135,15 @@ defineExpose({ canSave, save, saving });
           type="password"
           autocomplete="new-password"
           maxlength="8192"
-          class="w-full mt-1 px-3 py-2 bg-bg-secondary border border-border rounded-lg"
+          class="input-field mt-1 w-full"
           :placeholder="hasCookie ? t('modal.feed.cookieSaved') : 'name=value; name2=value2'"
           :disabled="clearCookie"
         />
       </label>
       <p class="text-xs text-text-secondary">{{ t('modal.feed.cookieHelp') }}</p>
-      <label v-if="hasCookie" class="flex items-center gap-2 text-sm"
+      <label
+        v-if="hasCookie"
+        class="flex items-center gap-2 text-sm has-checked:text-[var(--overlay-danger)]"
         ><input v-model="clearCookie" type="checkbox" />{{ t('modal.feed.clearCookie') }}</label
       >
     </div>

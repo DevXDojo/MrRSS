@@ -35,6 +35,7 @@ describe('Local article discovery', () => {
         language: 'en-US',
         default_view_mode: 'rendered',
         translation_enabled: 'false',
+        related_articles_enabled: 'true',
       },
     });
     cy.intercept('GET', '/api/feeds', { body: [feed] });

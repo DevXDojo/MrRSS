@@ -3,6 +3,7 @@ import { computed, ref, inject, onUnmounted } from 'vue';
 import { categoryDragKey } from '@/composables/ui/useCategoryOrder';
 import {
   PhFolder,
+  PhFolderOpen,
   PhFolderDashed,
   PhCaretDown,
   PhDotsSixVertical,
@@ -33,7 +34,7 @@ interface Props {
   name: string;
   feeds: Feed[];
   isOpen: boolean;
-  isActive: boolean;
+  currentCategory: string | null;
   isUncategorized?: boolean;
   unreadCount: number;
   currentFeedId: number | null;
@@ -222,7 +223,7 @@ onUnmounted(() => {
       @dragend="categoryDrag?.end()"
       :class="[
         'category-header',
-        isActive ? 'active' : '',
+        { active: currentCategory === fullPath },
         props.compactMode ? 'compact' : '',
         {
           'category-drop-before':
@@ -245,11 +246,18 @@ onUnmounted(() => {
       >
         <PhDotsSixVertical :size="16" />
       </span>
-      <span class="flex-1 flex items-center gap-2">
-        <PhFolderDashed v-if="isUncategorized" :size="20" />
-        <PhFolder v-else :size="20" :weight="'fill'" />
+      <span class="flex flex-1 min-w-0 items-center gap-2">
+        <PhFolderDashed v-if="isUncategorized" :size="18" class="shrink-0" />
+        <component
+          :is="isOpen ? PhFolderOpen : PhFolder"
+          v-else
+          :size="18"
+          weight="duotone"
+          class="shrink-0 text-[var(--ui-ink)]"
+          aria-hidden="true"
+        />
         <PhPushPin v-if="isItemPinned(`category:${fullPath}`)" :size="12" class="text-accent" />
-        {{ name }}
+        <span class="truncate" :title="name">{{ name }}</span>
         <!-- FreshRSS indicator on category -->
         <!-- Only show if ALL feeds in this category are from FreshRSS -->
         <img
@@ -265,7 +273,7 @@ onUnmounted(() => {
       </span>
       <button
         type="button"
-        class="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded text-text-secondary transition-colors hover:bg-bg-tertiary hover:text-text-primary"
+        class="toolbar-button -mr-1"
         :title="t(isOpen ? 'sidebar.categoryActions.collapse' : 'sidebar.categoryActions.expand')"
         :aria-label="
           t(isOpen ? 'sidebar.categoryActions.collapse' : 'sidebar.categoryActions.expand')
@@ -279,7 +287,7 @@ onUnmounted(() => {
     <div
       v-show="isOpen"
       class="feeds-list"
-      :class="props.compactMode ? 'pl-1' : 'pl-2'"
+      :class="props.compactMode ? 'ps-2' : 'ps-3'"
       @dragover="handleFeedsListDragOver"
       @drop.prevent="handleDrop"
     >
@@ -344,7 +352,7 @@ onUnmounted(() => {
           :level="level + 1"
           :category-path="fullPath"
           :is-open="checkIsOpen(fullPath + '/' + childName)"
-          :is-active="false"
+          :current-category="currentCategory"
           :unread-count="categoryCounts[fullPath + '/' + childName] || 0"
           :category-counts="categoryCounts"
           :category-entries="categoryEntries"
@@ -380,94 +388,25 @@ onUnmounted(() => {
 <style scoped>
 @reference "../../style.css";
 .category-header {
-  @apply px-2 sm:px-3 py-1.5 sm:py-2 cursor-pointer font-semibold text-xs sm:text-sm text-text-secondary flex items-center justify-between hover:bg-bg-tertiary hover:text-text-primary transition-colors;
-  @apply sticky z-10 bg-bg-secondary;
-  top: -0.375rem; /* matches container's p-1.5 */
-  margin-left: -0.375rem;
-  margin-right: -0.375rem;
-  padding-left: calc(0.5rem + 0.375rem);
-  padding-right: calc(0.75rem + 0.375rem);
+  @apply sticky top-0 z-10 flex cursor-pointer items-center justify-between gap-1 px-3 py-1.5 text-sm font-semibold text-text-secondary transition-colors;
+  background: var(--ui-canvas);
+  color: var(--ui-muted);
 }
 
-/* Compact mode: reduce padding for category headers */
 .category-header.compact {
-  @apply px-1.5 sm:px-2 py-1 sm:py-1.5;
+  padding-block: 0;
 }
 
-/* Indentation for nested categories */
-.category-container[data-level='1'] .category-header {
-  padding-left: calc(0.5rem + 0.375rem + 1rem);
+.category-header:hover {
+  background: var(--ui-hover);
+  color: var(--text-primary);
 }
 
-.category-container[data-level='2'] .category-header {
-  padding-left: calc(0.5rem + 0.375rem + 2rem);
+.category-container.drag-over > .category-header {
+  color: var(--accent-color);
+  background-color: var(--ui-selected);
 }
 
-.category-container[data-level='3'] .category-header {
-  padding-left: calc(0.5rem + 0.375rem + 3rem);
-}
-
-.category-container[data-level='4'] .category-header {
-  padding-left: calc(0.5rem + 0.375rem + 4rem);
-}
-
-/* Compact mode indentation for nested categories */
-.category-container[data-level='1'] .category-header.compact {
-  padding-left: calc(0.375rem + 0.375rem + 1rem);
-}
-
-.category-container[data-level='2'] .category-header.compact {
-  padding-left: calc(0.375rem + 0.375rem + 2rem);
-}
-
-.category-container[data-level='3'] .category-header.compact {
-  padding-left: calc(0.375rem + 0.375rem + 3rem);
-}
-
-.category-container[data-level='4'] .category-header.compact {
-  padding-left: calc(0.375rem + 0.375rem + 4rem);
-}
-
-/* Special styling for category header when its container is a drag target */
-.category-container.drag-over .category-header {
-  @apply text-accent;
-  background-color: transparent;
-}
-@media (min-width: 640px) {
-  .category-header {
-    top: -0.5rem; /* matches container's sm:p-2 */
-    margin-left: -0.5rem;
-    margin-right: -0.5rem;
-    padding-left: calc(0.75rem + 0.5rem);
-    padding-right: calc(0.75rem + 0.5rem);
-  }
-
-  /* Compact mode at sm breakpoint */
-  .category-header.compact {
-    top: -0.25rem; /* matches container's compact p-1 */
-    margin-left: -0.25rem;
-    margin-right: -0.25rem;
-    padding-left: calc(0.5rem + 0.25rem);
-    padding-right: calc(0.5rem + 0.25rem);
-  }
-
-  /* Compact mode indentation for nested categories at sm breakpoint */
-  .category-container[data-level='1'] .category-header.compact {
-    padding-left: calc(0.5rem + 0.25rem + 1rem);
-  }
-
-  .category-container[data-level='2'] .category-header.compact {
-    padding-left: calc(0.5rem + 0.25rem + 2rem);
-  }
-
-  .category-container[data-level='3'] .category-header.compact {
-    padding-left: calc(0.5rem + 0.25rem + 3rem);
-  }
-
-  .category-container[data-level='4'] .category-header.compact {
-    padding-left: calc(0.5rem + 0.25rem + 4rem);
-  }
-}
 .category-header.category-drop-before {
   box-shadow: inset 0 3px var(--accent-color);
 }
@@ -476,12 +415,12 @@ onUnmounted(() => {
 }
 
 .category-header.active {
-  @apply bg-bg-tertiary text-accent;
+  background: var(--ui-selected);
+  color: var(--ui-accent-text);
 }
 
 /* Container drag-over styling */
 .category-container.drag-over {
-  @apply rounded-lg;
   outline: 2px solid var(--accent-color, #007bff);
   outline-offset: -2px;
   background-color: var(--bg-tertiary, rgba(0, 123, 255, 0.05));
@@ -531,20 +470,5 @@ onUnmounted(() => {
   50% {
     opacity: 1;
   }
-}
-
-.unread-badge {
-  @apply text-[9px] sm:text-[10px] font-medium rounded-full min-w-[14px] sm:min-w-[16px] h-[14px] sm:h-[16px] px-0.5 sm:px-1 flex items-center justify-center;
-  background-color: rgba(120, 120, 120, 0.15);
-  color: #666666;
-}
-</style>
-
-<style>
-@reference "../../style.css";
-.dark-mode .unread-badge {
-  /* This style will be applied to child components, so it can not use scoped */
-  background-color: rgba(100, 100, 100, 0.4) !important;
-  color: #d0d0d0 !important;
 }
 </style>

@@ -1,20 +1,19 @@
 <script setup lang="ts">
 import { ref, useId } from 'vue';
-import type { Component } from 'vue';
 import { PhCaretRight, PhCaretDown } from '@phosphor-icons/vue';
 import SettingInfo from './SettingInfo.vue';
 
 interface Props {
-  icon?: Component;
   title: string;
   description?: string;
+  plain?: boolean;
   collapsible?: boolean;
   defaultCollapsed?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  icon: undefined,
   description: '',
+  plain: false,
   collapsible: false,
   defaultCollapsed: false,
 });
@@ -38,10 +37,7 @@ const groupId = useId();
           <component :is="isCollapsed ? PhCaretRight : PhCaretDown" :size="14" aria-hidden="true" />
           {{ title }}
         </button>
-        <template v-else>
-          <component :is="icon" v-if="icon" :size="16" class="shrink-0" aria-hidden="true" />
-          {{ title }}
-        </template>
+        <template v-else>{{ title }}</template>
       </h3>
       <SettingInfo v-if="description || $slots.description" :label="title">
         <slot name="description">{{ description }}</slot>
@@ -50,7 +46,11 @@ const groupId = useId();
         <slot name="actions" />
       </div>
     </header>
-    <div v-show="!isCollapsed" :id="`${groupId}-content`" class="setting-group-children">
+    <div
+      v-show="!isCollapsed"
+      :id="`${groupId}-content`"
+      :class="plain ? 'min-w-0' : 'setting-group-children'"
+    >
       <slot />
     </div>
   </section>
@@ -63,15 +63,12 @@ const groupId = useId();
 }
 
 .setting-group-header {
-  @apply mb-2 flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 px-0.5 text-text-primary;
+  @apply mb-1 flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 pb-1 text-text-primary;
 }
 
 .setting-group-label {
   @apply m-0 flex min-w-0 items-center gap-2 text-sm font-semibold wrap-anywhere;
-}
-
-.setting-group-label :deep(svg) {
-  @apply shrink-0 text-text-secondary;
+  color: var(--ui-heading);
 }
 
 .setting-group-actions {
@@ -81,14 +78,21 @@ const groupId = useId();
 .setting-group-children {
   @apply min-w-0 border border-border bg-bg-primary;
   border-radius: var(--ui-radius-surface);
+  box-shadow: 0 1px 2px rgb(16 32 54 / 5%);
 }
 
 .setting-group-children > :deep(.setting-item + .setting-item),
 .setting-group-children > :deep(.nested-settings-container + .setting-item) {
-  border-block-start: 1px solid var(--settings-divider, var(--border-color));
+  border-top: 1px solid var(--ui-line);
 }
 
-.setting-group-children > :deep(.nested-settings-container:last-child) {
-  border-radius: 0 0 var(--ui-radius-surface) var(--ui-radius-surface);
+.setting-group-children > :deep(:first-child) {
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+}
+
+.setting-group-children > :deep(:last-child) {
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
 }
 </style>

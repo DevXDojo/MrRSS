@@ -2,7 +2,7 @@
 /* eslint-disable vue/no-v-html */
 import { ref, computed, watch, onUnmounted, useId } from 'vue';
 import {
-  PhTextAlignLeft,
+  PhSparkle,
   PhSpinnerGap,
   PhPlay,
   PhWarning,
@@ -168,14 +168,14 @@ async function handleSummaryLinkClick(event: MouseEvent) {
   <!-- Summary Section -->
   <div
     v-if="shouldShowSummaryContainer"
-    class="summary-container mb-4 rounded-lg border border-border bg-bg-secondary px-3 py-1.5 sm:px-3.5"
+    class="summary-container reader-panel mb-4"
     @keydown.enter.stop
     @keydown.space.stop
   >
     <div class="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1">
-      <h2 class="min-w-0 flex-1 text-sm font-medium text-text-primary">
+      <h2 class="reader-panel-heading min-w-0 flex-1">
         <span v-if="shouldShowManualTrigger" class="flex items-center gap-2 py-1.5">
-          <PhTextAlignLeft :size="16" class="shrink-0 text-accent" aria-hidden="true" />
+          <PhSparkle weight="duotone" :size="16" class="shrink-0 text-accent" aria-hidden="true" />
           {{ t('article.summary.articleSummary') }}
         </span>
         <button
@@ -186,7 +186,7 @@ async function handleSummaryLinkClick(event: MouseEvent) {
           :aria-controls="showSummary ? summaryContentId : undefined"
           @click="showSummary = !showSummary"
         >
-          <PhTextAlignLeft :size="16" class="shrink-0 text-accent" aria-hidden="true" />
+          <PhSparkle weight="duotone" :size="16" class="shrink-0 text-accent" aria-hidden="true" />
           <span>{{ t('article.summary.articleSummary') }}</span>
           <PhCaretDown
             :size="14"
@@ -199,7 +199,7 @@ async function handleSummaryLinkClick(event: MouseEvent) {
       <button
         v-if="shouldShowManualTrigger"
         type="button"
-        class="inline-flex min-h-8 items-center gap-1.5 rounded px-2 text-xs font-medium text-accent transition-colors hover:bg-bg-tertiary focus-visible:outline-2 focus-visible:outline-accent"
+        class="toolbar-button w-auto gap-1.5 px-2 text-xs font-medium text-accent"
         @click="handleGenerateSummary"
       >
         <PhPlay :size="14" class="shrink-0" aria-hidden="true" />
@@ -209,7 +209,7 @@ async function handleSummaryLinkClick(event: MouseEvent) {
         <!-- Copy Button (show when summary exists and expanded) -->
         <button
           v-if="summaryResult?.summary && showSummary"
-          class="p-1.5 rounded hover:bg-bg-tertiary text-text-secondary hover:text-text-primary transition-colors"
+          class="toolbar-button"
           :title="t('common.copy')"
           @click.stop="copySummary"
         >
@@ -217,7 +217,7 @@ async function handleSummaryLinkClick(event: MouseEvent) {
         </button>
         <!-- Regenerate Button -->
         <button
-          class="p-1.5 rounded hover:bg-bg-tertiary text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          class="toolbar-button disabled:opacity-50 disabled:cursor-not-allowed"
           :title="t('setting.content.regenerateSummary')"
           :disabled="isLoadingSummary"
           @click.stop="handleGenerateSummary"
@@ -233,7 +233,7 @@ async function handleSummaryLinkClick(event: MouseEvent) {
       <div
         v-if="showSummary && !shouldShowManualTrigger"
         :id="summaryContentId"
-        class="summary-content mt-1 border-t border-border/70 pt-2.5 pb-1.5"
+        class="summary-content mt-1 pb-1.5"
       >
         <!-- Loading State -->
         <div
@@ -268,7 +268,7 @@ async function handleSummaryLinkClick(event: MouseEvent) {
           <!-- Thinking Toggle -->
           <button
             v-if="summaryResult.thinking"
-            class="flex items-center gap-1.5 px-2 py-1 mb-2 text-xs bg-bg-tertiary/50 text-text-secondary rounded hover:bg-bg-tertiary transition-colors"
+            class="toolbar-button mb-2 h-auto w-auto gap-1.5 px-2 py-1 text-xs"
             @click.stop="showThinking = !showThinking"
           >
             <PhBrain :size="12" />
@@ -281,7 +281,7 @@ async function handleSummaryLinkClick(event: MouseEvent) {
           <Transition name="thinking-section">
             <div
               v-if="summaryResult.thinking && showThinking"
-              class="mb-2 p-2 text-xs bg-bg-tertiary/50 rounded"
+              class="mb-2 text-xs leading-relaxed text-text-secondary"
             >
               {{ summaryResult.thinking }}
             </div>
@@ -336,12 +336,6 @@ async function handleSummaryLinkClick(event: MouseEvent) {
 </template>
 
 <style scoped>
-.summary-container {
-  transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease;
-}
-
 /* Content Transitions */
 .summary-content-enter-active,
 .summary-content-leave-active {

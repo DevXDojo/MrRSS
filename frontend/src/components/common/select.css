@@ -1,34 +1,33 @@
 @reference "../../style.css";
-/* ============================================
-   Shared Styles for Select Components
-   Based on existing components: TagSelector, RuleConditionItem
-   ============================================ */
 
-/* Trigger button - based on TagSelector and RuleConditionItem */
 .select-trigger {
-  @apply w-full p-1.5 sm:p-2 border border-border bg-bg-primary text-text-primary;
-  @apply flex items-center justify-between cursor-pointer hover:border-accent transition-colors;
-  @apply text-xs sm:text-sm;
+  @apply flex w-full items-center justify-between;
   height: var(--ui-control-height);
-  border-radius: var(--ui-radius-control);
-  box-sizing: border-box;
 }
 
-.select-trigger:disabled {
-  @apply opacity-50 cursor-not-allowed hover:border-border;
+.select-trigger:not(:disabled) {
+  cursor: pointer;
 }
 
 .select-trigger.select-mode-secondary {
   @apply bg-bg-secondary;
 }
 
-/* Dropdown arrow - using text instead of SVG background for flexibility */
 .select-arrow {
-  @apply text-text-secondary text-[10px] sm:text-xs ml-2 flex-shrink-0;
-  transition: transform 0.2s ease;
+  @apply ms-2 shrink-0;
+  color: var(--ui-muted);
+  transition:
+    transform var(--ui-transition-fast),
+    color var(--ui-transition-fast);
+}
+
+.select-trigger:hover .select-arrow,
+.select-trigger:focus-visible .select-arrow {
+  color: var(--ui-accent-text);
 }
 
 .select-arrow.open {
+  color: var(--ui-accent-text);
   transform: rotate(180deg);
 }
 
@@ -36,7 +35,7 @@
 .select-dropdown {
   @apply overflow-y-auto scroll-smooth;
   overscroll-behavior: contain;
-  padding: 0.25rem;
+  padding: 0.3125rem;
   /* Position and dimensions are set via inline styles by useSelect */
 }
 
@@ -46,7 +45,6 @@
   @apply text-text-primary;
   @apply text-xs sm:text-sm;
   min-height: 36px;
-  border-radius: var(--ui-radius-control);
   transition: background-color var(--ui-transition-fast);
 }
 
@@ -59,8 +57,8 @@
 }
 
 .select-option.selected {
-  background-color: var(--overlay-hover);
-  color: var(--text-primary);
+  background-color: var(--ui-selected);
+  color: var(--ui-accent-text);
   font-weight: 600;
 }
 
@@ -109,10 +107,19 @@
 
 /* Option group label */
 .select-group-label {
-  @apply px-2 sm:px-3 py-1 text-xs font-semibold text-text-secondary;
-  @apply bg-bg-secondary sticky top-0 z-10;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  @apply sticky top-0 z-10 px-2 py-1.5 text-xs font-semibold text-text-secondary sm:px-3;
+  background-color: var(--overlay-paper);
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.select-group-label.with-search {
+  /* The field may wrap or grow with the interface font. Avoid two overlapping sticky headers. */
+  position: static;
+}
+
+.select-search:focus-within {
+  color: var(--ui-accent-text);
+  box-shadow: inset 0 -1px var(--accent-color);
 }
 
 /* Checkbox for multi-select */
@@ -126,7 +133,17 @@
 }
 
 .select-chip {
-  @apply inline-flex items-center gap-1 px-2 py-1 text-xs rounded;
+  @apply inline-flex max-w-full items-center gap-1 ps-2 pe-1 py-0.5 text-xs;
+  color: var(--text-primary);
+}
+
+.select-chip::before {
+  content: '';
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--chip-color);
+  border-radius: 50%;
 }
 
 /* Custom input section */
@@ -136,7 +153,7 @@
 
 /* Search input section */
 .select-search {
-  @apply border-b border-border;
+  @apply flex items-center border-b border-border text-text-secondary;
   position: sticky;
   top: 0;
   z-index: 20;
@@ -144,7 +161,7 @@
 }
 
 .select-search input {
-  @apply w-full px-2.5 py-2 bg-transparent text-text-primary;
+  @apply min-w-0 flex-1 px-2 py-2 bg-transparent text-text-primary;
   @apply focus:outline-none;
   @apply text-sm;
   min-height: 38px;

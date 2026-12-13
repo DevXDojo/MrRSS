@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import { PhArticleNyTimes, PhBooks, PhImages } from '@phosphor-icons/vue';
+import { PhDownloadSimple, PhBooks, PhImages } from '@phosphor-icons/vue';
 import {
   SettingGroup,
   SettingWithToggle,
@@ -32,10 +32,13 @@ function updateSetting(key: keyof SettingsData, value: boolean) {
 </script>
 
 <template>
-  <SettingGroup data-setting-id="setting.tab.contentSettings" :icon="PhArticleNyTimes" :title="t('setting.tab.contentSettings')">
+  <SettingGroup
+    data-setting-id="setting.tab.contentSettings"
+    :title="t('setting.tab.contentSettings')"
+  >
     <SettingWithToggle
       data-setting-id="setting.feed.enableFullTextFetch"
-      :icon="PhArticleNyTimes"
+      :icon="PhDownloadSimple"
       :title="t('setting.feed.enableFullTextFetch')"
       :description="t('setting.feed.enableFullTextFetchDesc')"
       :model-value="settings.full_text_fetch_enabled"

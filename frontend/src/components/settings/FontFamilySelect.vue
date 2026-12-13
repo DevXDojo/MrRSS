@@ -110,6 +110,8 @@ onMounted(() => {
   <BaseSelect
     :model-value="modelValue"
     :options="fontOptions"
+    class="font-choice"
+    :style="{ '--chosen-font': resolveFontFamily(modelValue) }"
     :searchable="true"
     :allow-custom-input="true"
     :custom-input-placeholder="t('setting.typography.fontCustomPlaceholder')"
@@ -119,7 +121,15 @@ onMounted(() => {
     @custom-input="emit('update:modelValue', $event)"
   >
     <template #option="{ option }">
-      <span :style="option.style">{{ option.label }}</span>
+      <span :style="option.style || { fontFamily: resolveFontFamily(option.value) }">{{
+        option.label
+      }}</span>
     </template>
   </BaseSelect>
 </template>
+
+<style scoped>
+.font-choice :deep(.select-text) {
+  font-family: var(--chosen-font);
+}
+</style>

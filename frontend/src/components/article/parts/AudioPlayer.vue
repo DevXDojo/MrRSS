@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import {
   PhMusicNotes,
   PhSpeakerHigh,
@@ -17,17 +17,17 @@ interface Props {
   audioUrl: string;
   articleTitle: string;
   coverUrl?: string;
-  sourceTitle?: string;
 }
 
 const props = defineProps<Props>();
 
 const { t } = useI18n();
 const coverFailed = ref(false);
-const sourceMark = computed(() => Array.from(props.sourceTitle?.trim() || '')[0]);
 watch(
   () => props.coverUrl,
-  () => { coverFailed.value = false; }
+  () => {
+    coverFailed.value = false;
+  }
 );
 
 const audioRef = ref<HTMLAudioElement | null>(null);
@@ -36,7 +36,7 @@ const currentTime = ref(0);
 const duration = ref(0);
 const buffered = ref(0); // Buffered progress
 const isLoading = ref(false); // Loading state
-const hasLoadedMetadata = ref(false); // Metadata loaded state
+const canSeek = computed(() => Number.isFinite(duration.value) && duration.value > 0);
 
 // Local audio controls (not global settings)
 const playbackSpeed = ref(1.0);
@@ -73,6 +73,8 @@ function hideLoading() {
   }
   isLoading.value = false;
 }
+
+onBeforeUnmount(hideLoading);
 
 // Format time in MM:SS format
 function formatTime(seconds: number): string {
@@ -125,7 +127,6 @@ function onTimeUpdate() {
 function onLoadedMetadata() {
   if (!audioRef.value) return;
   duration.value = audioRef.value.duration;
-  hasLoadedMetadata.value = true;
   updateBufferedProgress();
 }
 
@@ -144,7 +145,6 @@ function onWaiting() {
 
 function onCanPlay() {
   // Audio has enough data to start playing
-  hasLoadedMetadata.value = true;
   // Always hide loading when audio can play
   // This ensures loading state is cleared once data is ready
   hideLoading();
@@ -212,80 +212,17 @@ function updateBufferedProgress() {
   }
 }
 
-// Watch for time updates to update buffer
-watch(currentTime, () => {
-  updateBufferedProgress();
-});
-
-// Handle dragging on progress bar
-const isDragging = ref(false);
-let progressBarRect: DOMRect | null = null;
-
-function onProgressMouseDown(event: MouseEvent) {
-  if (!audioRef.value) return;
-  const progressBar = event.currentTarget as HTMLElement;
-  isDragging.value = true;
-  progressBarRect = progressBar.getBoundingClientRect();
-
-  // Seek to initial position
-  const newTime = calculateSeekPosition(event);
-  seekToTime(newTime);
-
-  const handleMouseMove = (e: MouseEvent) => {
-    if (isDragging.value && progressBarRect) {
-      const seekTime = calculateSeekPosition(e);
-      seekToTime(seekTime);
-    }
-  };
-
-  const handleMouseUp = () => {
-    isDragging.value = false;
-    progressBarRect = null;
-    document.removeEventListener('mousemove', handleMouseMove);
-    document.removeEventListener('mouseup', handleMouseUp);
-  };
-
-  document.addEventListener('mousemove', handleMouseMove);
-  document.addEventListener('mouseup', handleMouseUp);
+// A native range supports keyboard, touch, and mouse seeking. The audio
+// seeking and waiting events above handle buffering regardless of input method.
+function seekToTime(event: Event) {
+  if (!audioRef.value || !canSeek.value) return;
+  const next = (event.target as HTMLInputElement).valueAsNumber;
+  audioRef.value.currentTime = next;
+  currentTime.value = next;
 }
 
-// Calculate seek time from mouse event
-function calculateSeekPosition(event: MouseEvent): number {
-  if (!progressBarRect || !duration.value) return 0;
-  const clickX = event.clientX - progressBarRect.left;
-  const percentage = Math.max(0, Math.min(1, clickX / progressBarRect.width));
-  return percentage * duration.value;
-}
-
-// Seek to specific time and handle loading state
-function seekToTime(newTime: number) {
-  if (!audioRef.value) return;
-
-  // Show loading state if seeking to unbuffered region
-  const buffered = audioRef.value.buffered;
-  let isBuffered = false;
-  if (buffered.length > 0) {
-    for (let i = 0; i < buffered.length; i++) {
-      const start = buffered.start(i);
-      const end = buffered.end(i);
-      if (newTime >= start && newTime <= end) {
-        isBuffered = true;
-        break;
-      }
-    }
-  }
-
-  // If seeking to unbuffered region, show loading state
-  if (!isBuffered && isPlaying.value) {
-    showLoading();
-  }
-
-  audioRef.value.currentTime = newTime;
-}
-
-// Computed progress percentage
 const progressPercentage = computed(() => {
-  if (!duration.value) return 0;
+  if (!canSeek.value) return 0;
   return (currentTime.value / duration.value) * 100;
 });
 
@@ -315,7 +252,7 @@ function skipBackward() {
 
 // Skip forward 10 seconds
 function skipForward() {
-  if (!audioRef.value) return;
+  if (!audioRef.value || !canSeek.value) return;
   audioRef.value.currentTime = Math.min(duration.value, audioRef.value.currentTime + 10);
 }
 
@@ -338,11 +275,7 @@ const downloadFilename = computed(() => {
 </script>
 
 <template>
-  <div
-    class="audio-player grid items-center gap-2.5 rounded-lg border border-border bg-bg-secondary p-2.5 @lg:gap-3.5"
-    @keydown.enter.stop
-    @keydown.space.stop
-  >
+  <div class="audio-player reader-panel" @keydown.enter.stop @keydown.space.stop>
     <audio
       ref="audioRef"
       :src="audioUrl"
@@ -361,132 +294,152 @@ const downloadFilename = computed(() => {
       @progress="updateBufferedProgress"
     />
 
-    <div class="audio-cover relative grid aspect-square min-w-0 place-items-center overflow-hidden rounded bg-accent/10 text-accent" aria-hidden="true">
-      <div v-if="sourceMark" class="grid w-full min-w-0 justify-items-center gap-0.5 px-1.5 text-center">
-        <span class="audio-source-mark font-semibold leading-none">{{ sourceMark }}</span>
-        <span class="block max-w-full truncate text-xs" :title="sourceTitle">{{ sourceTitle }}</span>
-      </div>
-      <PhMusicNotes v-else :size="22" />
-      <img
-        v-if="coverUrl && !coverFailed"
-        :key="coverUrl"
-        :src="coverUrl"
-        class="absolute inset-0 size-full object-cover"
-        alt=""
-        decoding="async"
-        @error="coverFailed = true"
-      />
+    <div class="flex items-center justify-between gap-2">
+      <h2 class="reader-panel-heading min-w-0">
+        <PhHeadphones :size="16" weight="duotone" aria-hidden="true" />
+        {{ t('article.audioPlayer.podcastAudio') }}
+      </h2>
+      <span v-if="isLoading" role="status" class="text-xs text-text-secondary">
+        {{ t('common.state.loading') }}
+      </span>
+      <a
+        :href="audioUrl"
+        :download="downloadFilename"
+        :aria-label="t('common.contextMenu.downloadAudio')"
+        :title="t('common.contextMenu.downloadAudio')"
+        class="toolbar-button size-7 ms-auto"
+        target="_blank"
+      >
+        <PhDownloadSimple :size="16" aria-hidden="true" />
+      </a>
     </div>
 
-    <div class="grid min-w-0 gap-0.5">
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-text-primary">
-          <PhHeadphones :size="15" class="shrink-0 text-accent" aria-hidden="true" />
-          {{ t('article.audioPlayer.podcastAudio') }}
-        </div>
-        <a
-          :href="audioUrl"
-          :download="downloadFilename"
-          :aria-label="t('common.contextMenu.downloadAudio')"
-          :title="t('common.contextMenu.downloadAudio')"
-          class="grid size-7 shrink-0 place-items-center rounded text-text-secondary transition-colors hover:bg-bg-tertiary hover:text-accent"
-          target="_blank"
-        >
-          <PhDownloadSimple :size="15" aria-hidden="true" />
-        </a>
+    <div class="audio-body grid items-center gap-3 pt-1 pb-2.5 @sm:gap-4">
+      <div
+        :class="{ 'is-playing': isPlaying, 'has-cover': coverUrl && !coverFailed }"
+        class="audio-cover relative grid aspect-square min-w-0 place-items-center overflow-hidden"
+        aria-hidden="true"
+      >
+        <img
+          v-if="coverUrl && !coverFailed"
+          :key="coverUrl"
+          :src="coverUrl"
+          class="absolute inset-0 size-full object-cover"
+          alt=""
+          decoding="async"
+          @error="coverFailed = true"
+        />
+        <PhMusicNotes v-else class="disc-icon" weight="fill" :size="20" />
       </div>
 
-      <div class="audio-timeline min-w-0">
-        <div class="relative flex h-4 cursor-pointer items-center" @mousedown="onProgressMouseDown">
-          <div class="relative h-1 w-full rounded-full bg-border">
-            <!-- Buffered progress -->
-            <div
-              class="absolute top-0 left-0 h-full rounded-full bg-text-secondary/40 transition-all duration-300"
-              :style="{ width: `${Math.min(buffered, 100)}%` }"
-            />
-            <!-- Played progress -->
-            <div
-              class="absolute top-0 left-0 h-full bg-accent rounded-full transition-all duration-75"
-              :style="{ width: `${progressPercentage}%` }"
-            />
-            <div
-              class="absolute top-1/2 size-2.5 -translate-y-1/2 rounded-full bg-accent"
-              :style="{ left: `clamp(0px, ${progressPercentage}% - 5px, 100% - 10px)` }"
-            />
-            <!-- Loading text indicator -->
-            <span
-              v-if="isLoading"
-              class="absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 text-[10px] text-text-secondary font-medium px-2 py-0.5 bg-bg-tertiary/95 rounded-full backdrop-blur-sm whitespace-nowrap z-10"
-            >
-              {{ t('common.pagination.loading') }}...
-            </span>
-          </div>
-        </div>
-        <div class="flex justify-between gap-2 text-xs tabular-nums leading-tight text-text-secondary">
-          <span>{{ formatTime(currentTime) }}</span>
+      <div class="grid min-w-0 gap-2.5">
+        <div
+          class="audio-timeline flex min-w-0 items-center gap-2 text-xs tabular-nums text-text-secondary"
+        >
+          <span class="text-[var(--ui-accent-text)]">{{ formatTime(currentTime) }}</span>
+          <input
+            type="range"
+            class="reader-slider flex-1"
+            min="0"
+            :max="canSeek ? duration : 0"
+            step="any"
+            :value="currentTime"
+            :disabled="!canSeek"
+            :aria-label="t('article.audioPlayer.position')"
+            :aria-valuetext="formatTime(currentTime)"
+            :style="{
+              '--played': progressPercentage + '%',
+              '--buffered': Math.min(buffered, 100) + '%',
+            }"
+            @input="seekToTime"
+            @keydown.stop
+          />
           <span>{{ formatTime(duration) }}</span>
         </div>
-      </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <div class="audio-transport flex items-center gap-0.5">
-          <button
-            type="button"
-            class="relative grid h-8 w-6 shrink-0 place-items-center rounded-md text-text-secondary transition-colors hover:bg-bg-tertiary hover:text-text-primary @sm:w-8"
-            :title="t('article.audioPlayer.skipBackward')"
-            :aria-label="t('article.audioPlayer.skipBackward')"
-            @click="skipBackward"
-          >
-            <PhArrowCounterClockwise :size="20" aria-hidden="true" />
-            <span class="pointer-events-none absolute inset-0 grid place-items-center pt-0.5 text-[8px] font-semibold" aria-hidden="true">10</span>
-          </button>
-          <button
-            type="button"
-            class="grid size-8 shrink-0 place-items-center rounded-full bg-accent transition-colors hover:bg-accent/90 @sm:size-9"
-            :title="isPlaying ? t('article.audioPlayer.pause') : t('article.audioPlayer.play')"
-            :aria-label="isPlaying ? t('article.audioPlayer.pause') : t('article.audioPlayer.play')"
-            @click="togglePlay"
-          >
-            <PhSpinner v-if="isLoading" :size="16" class="animate-spin text-white" aria-hidden="true" />
-            <PhPlay v-else-if="!isPlaying" :size="16" weight="fill" class="ms-0.5 text-white" aria-hidden="true" />
-            <PhPause v-else :size="16" weight="fill" class="text-white" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            class="relative grid h-8 w-6 shrink-0 place-items-center rounded-md text-text-secondary transition-colors hover:bg-bg-tertiary hover:text-text-primary @sm:w-8"
-            :title="t('article.audioPlayer.skipForward')"
-            :aria-label="t('article.audioPlayer.skipForward')"
-            @click="skipForward"
-          >
-            <PhArrowClockwise :size="20" aria-hidden="true" />
-            <span class="pointer-events-none absolute inset-0 grid place-items-center pt-0.5 text-[8px] font-semibold" aria-hidden="true">10</span>
-          </button>
-        </div>
-
-        <div class="audio-options flex items-center gap-2">
-          <div class="flex items-center gap-1.5">
-            <PhSpeakerHigh :size="14" class="shrink-0 text-text-secondary" aria-hidden="true" />
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step="0.05"
-              :value="volume"
-              class="audio-volume h-1 w-8 cursor-pointer appearance-none rounded-full bg-border @sm:w-11 @lg:w-16 [&::-moz-range-thumb]:size-2.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-accent [&::-webkit-slider-thumb]:size-2.5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-accent"
-              :style="{ '--volume-progress': `${volume * 100}%` }"
-              :aria-valuetext="`${Math.round(volume * 100)}%`"
-              :title="t('article.audioPlayer.volume')"
-              @input="onVolumeChange"
-            />
+        <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <div class="audio-transport flex items-center gap-0.5">
+            <button
+              type="button"
+              class="toolbar-button relative size-8"
+              :title="t('article.audioPlayer.skipBackward')"
+              :aria-label="t('article.audioPlayer.skipBackward')"
+              @click="skipBackward"
+            >
+              <PhArrowCounterClockwise :size="20" aria-hidden="true" />
+              <span
+                class="pointer-events-none absolute inset-0 grid place-items-center pt-0.5 text-[8px] font-semibold"
+                aria-hidden="true"
+                >10</span
+              >
+            </button>
+            <button
+              type="button"
+              class="reader-play size-8 @sm:size-9"
+              :title="isPlaying ? t('article.audioPlayer.pause') : t('article.audioPlayer.play')"
+              :aria-label="
+                isPlaying ? t('article.audioPlayer.pause') : t('article.audioPlayer.play')
+              "
+              @click="togglePlay"
+            >
+              <PhSpinner
+                v-if="isLoading"
+                :size="16"
+                class="motion-safe:animate-spin text-white"
+                aria-hidden="true"
+              />
+              <PhPlay
+                v-else-if="!isPlaying"
+                :size="16"
+                weight="fill"
+                class="ms-0.5 text-white"
+                aria-hidden="true"
+              />
+              <PhPause v-else :size="16" weight="fill" class="text-white" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="toolbar-button relative size-8"
+              :title="t('article.audioPlayer.skipForward')"
+              :aria-label="t('article.audioPlayer.skipForward')"
+              @click="skipForward"
+            >
+              <PhArrowClockwise :size="20" aria-hidden="true" />
+              <span
+                class="pointer-events-none absolute inset-0 grid place-items-center pt-0.5 text-[8px] font-semibold"
+                aria-hidden="true"
+                >10</span
+              >
+            </button>
           </div>
-          <button
-            type="button"
-            class="min-h-7 min-w-10 rounded border border-border bg-bg-primary px-1.5 text-xs font-medium text-text-primary transition-colors hover:bg-bg-tertiary"
-            :title="t('article.audioPlayer.playbackSpeed')"
-            @click="cycleSpeed"
-          >
-            <span class="tabular-nums">{{ playbackSpeed }}×</span>
-          </button>
+
+          <div class="audio-options flex items-center gap-2">
+            <div class="flex items-center gap-1.5">
+              <PhSpeakerHigh :size="14" class="shrink-0 text-text-secondary" aria-hidden="true" />
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                :value="volume"
+                class="reader-slider audio-volume w-10 @sm:w-14 @lg:w-20"
+                :style="{ '--played': volume * 100 + '%' }"
+                :aria-label="t('article.audioPlayer.volume')"
+                @keydown.stop
+                :aria-valuetext="`${Math.round(volume * 100)}%`"
+                :title="t('article.audioPlayer.volume')"
+                @input="onVolumeChange"
+              />
+            </div>
+            <button
+              type="button"
+              class="toolbar-button w-auto min-w-10 px-1.5 text-xs font-semibold text-[var(--ui-accent-text)]"
+              :title="t('article.audioPlayer.playbackSpeed')"
+              @click="cycleSpeed"
+            >
+              <span class="tabular-nums">{{ playbackSpeed }}×</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -494,15 +447,46 @@ const downloadFilename = computed(() => {
 </template>
 
 <style scoped>
-.audio-player {
-  grid-template-columns: clamp(3.5rem, 15cqi, 6rem) minmax(0, 1fr);
+.audio-body {
+  grid-template-columns: clamp(3.5rem, 14cqi, 5.25rem) minmax(0, 1fr);
 }
 
-.audio-source-mark {
-  font-size: clamp(1.125rem, 5cqi, 1.75rem);
+.audio-cover {
+  border-radius: var(--ui-radius-control);
 }
 
-.audio-volume {
-  background: linear-gradient(to right, var(--accent-color) var(--volume-progress), var(--border-color) var(--volume-progress));
+.audio-cover:not(.has-cover) {
+  color: var(--ui-accent-text);
+  border-radius: 50%;
+  --vinyl: color-mix(in srgb, var(--ui-strong-fill) 24%, #161b24);
+  background:
+    radial-gradient(circle, var(--disc-label, var(--bg-primary)) 35%, transparent 37%),
+    repeating-radial-gradient(circle, var(--vinyl) 0 2px, transparent 2px 3px),
+    conic-gradient(
+      from 55deg,
+      var(--ui-ink),
+      var(--vinyl),
+      var(--ui-ink),
+      var(--vinyl),
+      var(--ui-ink)
+    );
+}
+
+.audio-cover.is-playing {
+  --disc-label: var(--ui-selected);
+}
+
+.disc-icon {
+  width: 25%;
+  height: 25%;
+}
+
+@container (max-width: 21rem) {
+  .audio-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .audio-cover {
+    display: none;
+  }
 }
 </style>

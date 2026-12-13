@@ -61,34 +61,30 @@ const rows = computed(() =>
 <style scoped>
 .condition-group-row.grouped,
 .condition-groups .condition-join {
-  border-inline: 1px solid var(--border-color);
+  background-color: var(--overlay-inset);
   padding-inline: 0.5rem;
 }
 
 .condition-group-row.grouped.group-start {
-  border-block-start: 1px solid var(--border-color);
   padding-block-start: 0.5rem;
+  border-radius: var(--ui-radius-surface) var(--ui-radius-surface) 0 0;
 }
 
 .condition-group-row.grouped.group-end {
-  border-block-end: 1px solid var(--border-color);
   padding-block-end: 0.5rem;
+  border-end-start-radius: var(--ui-radius-surface);
+  border-end-end-radius: var(--ui-radius-surface);
 }
 
 .group-label {
   padding: 0 0.375rem 0.375rem;
   font-size: 0.75rem;
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--ui-accent-text);
 }
 
 .condition-groups .group-join {
   justify-content: center;
   margin-block: 0.375rem;
-  border: 0;
-}
-
-.group-join::before {
-  display: none;
 }
 </style>

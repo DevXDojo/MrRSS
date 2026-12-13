@@ -37,6 +37,7 @@ function updateSetting(key: keyof SettingsData, value: string | boolean) {
       >
         <InputControl
           :model-value="settings.siyuan_endpoint"
+          class="font-mono"
           type="url"
           width="w-full"
           placeholder="http://127.0.0.1:6806"
@@ -59,6 +60,7 @@ function updateSetting(key: keyof SettingsData, value: string | boolean) {
       >
         <InputControl
           :model-value="settings.siyuan_notebook_id"
+          class="font-mono"
           width="lg"
           @update:model-value="updateSetting('siyuan_notebook_id', $event)"
         />
@@ -70,6 +72,7 @@ function updateSetting(key: keyof SettingsData, value: string | boolean) {
       >
         <InputControl
           :model-value="settings.siyuan_folder"
+          class="font-mono"
           width="lg"
           placeholder="/MrRSS"
           @update:model-value="updateSetting('siyuan_folder', $event)"

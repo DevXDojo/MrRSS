@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import { PhHardDrives, PhUpload, PhDownload, PhBroom } from '@phosphor-icons/vue';
+import { PhUpload, PhDownload, PhBroom } from '@phosphor-icons/vue';
 import { ButtonControl, SettingGroup } from '@/components/settings';
 
 const { t } = useI18n();
@@ -25,14 +25,17 @@ function handleCleanupDatabase() {
 </script>
 
 <template>
-  <SettingGroup data-setting-id="setting.database.dataManagement" :icon="PhHardDrives" :title="t('setting.database.dataManagement')">
+  <SettingGroup
+    data-setting-id="setting.database.dataManagement"
+    :title="t('setting.database.dataManagement')"
+  >
     <div class="flex flex-wrap items-center gap-1.5 px-3 py-2">
       <ButtonControl
         data-setting-id="modal.opml.import"
         :label="t('modal.opml.import')"
         :icon="PhDownload"
         type="secondary"
-        class="text-xs"
+        class="text-xs max-sm:flex-1"
         @click="handleImportOPML"
       />
       <ButtonControl
@@ -40,7 +43,7 @@ function handleCleanupDatabase() {
         :label="t('modal.opml.export')"
         :icon="PhUpload"
         type="secondary"
-        class="text-xs"
+        class="text-xs max-sm:flex-1"
         @click="handleExportOPML"
       />
       <ButtonControl
@@ -48,7 +51,7 @@ function handleCleanupDatabase() {
         :label="t('setting.database.cleanDatabase')"
         :icon="PhBroom"
         type="danger"
-        class="text-xs sm:ml-auto"
+        class="text-xs max-sm:w-full sm:ml-auto"
         @click="handleCleanupDatabase"
       />
     </div>

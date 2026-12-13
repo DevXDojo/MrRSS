@@ -122,7 +122,12 @@ function handleDragEnd() {
     </div>
 
     <FeedIcon :feed="feed" class="w-4 h-4" />
-    <span class="truncate flex-1">{{ feed.title }}</span>
+    <span
+      class="min-w-0 flex-1 truncate"
+      :class="{ 'font-medium': settings.show_unread_counts && unreadCount > 0 && !isActive }"
+    >
+      {{ feed.title }}
+    </span>
 
     <!-- RSSHub indicator -->
     <img
@@ -166,85 +171,21 @@ function handleDragEnd() {
 <style scoped>
 @reference "../../style.css";
 .feed-item {
-  @apply px-2 sm:px-3 py-1.5 sm:py-2 cursor-pointer rounded-md text-xs sm:text-sm text-text-primary flex items-center gap-1 hover:bg-bg-tertiary transition-colors;
+  @apply flex cursor-pointer items-center gap-1.5 px-3 py-2 text-sm text-text-primary transition-colors;
 }
 
-/* Compact mode: reduce padding and gap */
 .feed-item.compact {
-  @apply px-1 sm:px-1.5 py-0.5 sm:py-1 gap-0 sm:gap-0.5;
+  @apply gap-1 py-1;
 }
 
-/* Indentation for nested feeds */
-.feed-item[data-level='1'] {
-  padding-left: calc(0.5rem + 1rem);
+.feed-item:hover {
+  background: var(--ui-hover);
 }
 
-.feed-item[data-level='2'] {
-  padding-left: calc(0.5rem + 2rem);
-}
-
-.feed-item[data-level='3'] {
-  padding-left: calc(0.5rem + 3rem);
-}
-
-.feed-item[data-level='4'] {
-  padding-left: calc(0.5rem + 4rem);
-}
-
-@media (min-width: 640px) {
-  .feed-item[data-level='1'] {
-    padding-left: calc(0.75rem + 1rem);
-  }
-
-  .feed-item[data-level='2'] {
-    padding-left: calc(0.75rem + 2rem);
-  }
-
-  .feed-item[data-level='3'] {
-    padding-left: calc(0.75rem + 3rem);
-  }
-
-  .feed-item[data-level='4'] {
-    padding-left: calc(0.75rem + 4rem);
-  }
-}
-
-/* Compact mode indentation */
-.feed-item.compact[data-level='1'] {
-  padding-left: calc(0.375rem + 1rem);
-}
-
-.feed-item.compact[data-level='2'] {
-  padding-left: calc(0.375rem + 2rem);
-}
-
-.feed-item.compact[data-level='3'] {
-  padding-left: calc(0.375rem + 3rem);
-}
-
-.feed-item.compact[data-level='4'] {
-  padding-left: calc(0.375rem + 4rem);
-}
-
-@media (min-width: 640px) {
-  .feed-item.compact[data-level='1'] {
-    padding-left: calc(0.5rem + 1rem);
-  }
-
-  .feed-item.compact[data-level='2'] {
-    padding-left: calc(0.5rem + 2rem);
-  }
-
-  .feed-item.compact[data-level='3'] {
-    padding-left: calc(0.5rem + 3rem);
-  }
-
-  .feed-item.compact[data-level='4'] {
-    padding-left: calc(0.5rem + 4rem);
-  }
-}
 .feed-item.active {
-  @apply bg-bg-tertiary text-accent font-medium;
+  background: var(--ui-selected);
+  color: var(--ui-accent-text);
+  font-weight: 600;
 }
 
 /* Dragging state styles */
@@ -275,19 +216,5 @@ function handleDragEnd() {
   padding: 2px;
   margin-right: 2px;
   border-radius: 2px;
-}
-
-.unread-badge {
-  @apply text-[9px] sm:text-[10px] font-medium rounded-full min-w-[14px] sm:min-w-[16px] h-[14px] sm:h-[16px] px-0.5 sm:px-1 flex items-center justify-center;
-  background-color: rgba(120, 120, 120, 0.15);
-  color: #666666;
-}
-</style>
-
-<style>
-@reference "../../style.css";
-.dark-mode .unread-badge {
-  background-color: rgba(100, 100, 100, 0.4) !important;
-  color: #d0d0d0 !important;
 }
 </style>

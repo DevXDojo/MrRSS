@@ -71,7 +71,7 @@ function handleChange(value: string | number) {
     />
 
     <!-- No profiles warning -->
-    <div v-if="profiles.length === 0" class="text-xs text-text-tertiary mt-1">
+    <div v-if="profiles.length === 0" class="text-xs text-text-secondary mt-1">
       {{ t('setting.ai.noProfilesHint') }}
     </div>
   </div>

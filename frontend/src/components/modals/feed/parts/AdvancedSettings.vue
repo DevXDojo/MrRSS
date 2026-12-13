@@ -101,18 +101,15 @@ function handleRefreshModeChange(value: string | number) {
 
 <template>
   <!-- Advanced Settings Section (Collapsible) -->
-  <div class="mb-3 sm:mb-4 space-y-3 sm:space-y-4">
+  <div class="advanced-settings">
     <!-- Image Mode Toggle (only shown if image gallery is enabled) -->
-    <div
-      v-if="props.imageGalleryEnabled"
-      class="p-3 rounded-lg bg-bg-secondary border border-border"
-    >
-      <label class="flex items-center justify-between cursor-pointer">
+    <div v-if="props.imageGalleryEnabled" class="advanced-row">
+      <label class="flex items-center justify-between gap-3 cursor-pointer">
         <div>
-          <span class="font-semibold text-xs sm:text-sm text-text-primary">{{
+          <span class="font-medium text-sm text-text-primary">{{
             t('setting.feed.imageMode')
           }}</span>
-          <p class="text-[10px] sm:text-xs text-text-secondary mt-0.5">
+          <p class="text-xs text-text-secondary mt-0.5">
             {{ t('setting.feed.imageModeDesc') }}
           </p>
         </div>
@@ -126,13 +123,13 @@ function handleRefreshModeChange(value: string | number) {
     </div>
 
     <!-- Hide from Timeline Toggle -->
-    <div class="p-3 rounded-lg bg-bg-secondary border border-border">
-      <label class="flex items-center justify-between cursor-pointer">
+    <div class="advanced-row">
+      <label class="flex items-center justify-between gap-3 cursor-pointer">
         <div>
-          <span class="font-semibold text-xs sm:text-sm text-text-primary">{{
+          <span class="font-medium text-sm text-text-primary">{{
             t('setting.reading.hideFromTimeline')
           }}</span>
-          <p class="text-[10px] sm:text-xs text-text-secondary mt-0.5">
+          <p class="text-xs text-text-secondary mt-0.5">
             {{ t('setting.reading.hideFromTimelineDesc') }}
           </p>
         </div>
@@ -146,11 +143,11 @@ function handleRefreshModeChange(value: string | number) {
     </div>
 
     <!-- Article View Mode -->
-    <div class="p-3 rounded-lg bg-bg-secondary border border-border">
-      <label class="block mb-1.5 font-semibold text-xs sm:text-sm text-text-primary">
+    <div class="advanced-row">
+      <label class="block mb-1.5 font-medium text-sm text-text-primary">
         {{ t('setting.feed.articleViewMode') }}
       </label>
-      <p class="text-[10px] sm:text-xs text-text-secondary mb-2">
+      <p class="text-xs text-text-secondary mb-2">
         {{ t('setting.feed.articleViewModeDesc') }}
       </p>
       <BaseSelect
@@ -161,11 +158,11 @@ function handleRefreshModeChange(value: string | number) {
     </div>
 
     <!-- Auto Expand Content -->
-    <div class="p-3 rounded-lg bg-bg-secondary border border-border">
-      <label class="block mb-1.5 font-semibold text-xs sm:text-sm text-text-primary">
+    <div class="advanced-row">
+      <label class="block mb-1.5 font-medium text-sm text-text-primary">
         {{ t('setting.feed.autoExpandContent') }}
       </label>
-      <p class="text-[10px] sm:text-xs text-text-secondary mb-2">
+      <p class="text-xs text-text-secondary mb-2">
         {{ t('setting.feed.autoExpandContentDesc') }}
       </p>
       <BaseSelect
@@ -176,12 +173,12 @@ function handleRefreshModeChange(value: string | number) {
     </div>
 
     <!-- Proxy Settings -->
-    <div class="p-3 rounded-lg bg-bg-secondary border border-border space-y-3">
+    <div class="advanced-row space-y-3">
       <div>
-        <label class="block mb-1.5 font-semibold text-xs sm:text-sm text-text-primary">
+        <label class="block mb-1.5 font-medium text-sm text-text-primary">
           {{ t('modal.feed.proxy') }}
         </label>
-        <p class="text-[10px] sm:text-xs text-text-secondary mb-2">
+        <p class="text-xs text-text-secondary mb-2">
           {{ t('modal.feed.proxyDesc') }}
         </p>
         <BaseSelect
@@ -192,10 +189,10 @@ function handleRefreshModeChange(value: string | number) {
       </div>
 
       <!-- Custom Proxy Configuration -->
-      <div v-if="props.proxyMode === 'custom'" class="space-y-2.5 pl-3 border-l-2 border-accent/30">
+      <div v-if="props.proxyMode === 'custom'" class="space-y-2.5 ps-4">
         <!-- Proxy Type -->
         <div>
-          <label class="block mb-1 text-[10px] sm:text-xs font-medium text-text-secondary">
+          <label class="block mb-1 text-xs font-medium text-text-secondary">
             {{ t('modal.feed.proxyType') }}
           </label>
           <BaseSelect
@@ -209,7 +206,7 @@ function handleRefreshModeChange(value: string | number) {
         <!-- Proxy Host and Port -->
         <div class="grid grid-cols-3 gap-2">
           <div class="col-span-2">
-            <label class="block mb-1 text-[10px] sm:text-xs font-medium text-text-secondary">
+            <label class="block mb-1 text-xs font-medium text-text-secondary">
               {{ t('modal.feed.proxyHost') }} <span class="text-red-500">*</span>
             </label>
             <input
@@ -217,14 +214,14 @@ function handleRefreshModeChange(value: string | number) {
               type="text"
               :placeholder="t('setting.network.proxyHostPlaceholder')"
               :class="[
-                'input-field text-xs sm:text-sm',
+                'input-field w-full text-xs sm:text-sm',
                 props.proxyMode === 'custom' && !props.proxyHost.trim() ? 'border-red-500' : '',
               ]"
               @input="emit('update:proxyHost', ($event.target as HTMLInputElement).value)"
             />
           </div>
           <div>
-            <label class="block mb-1 text-[10px] sm:text-xs font-medium text-text-secondary">
+            <label class="block mb-1 text-xs font-medium text-text-secondary">
               {{ t('modal.feed.proxyPort') }} <span class="text-red-500">*</span>
             </label>
             <input
@@ -232,7 +229,7 @@ function handleRefreshModeChange(value: string | number) {
               type="text"
               placeholder="8080"
               :class="[
-                'input-field text-center text-xs sm:text-sm',
+                'input-field w-full text-center text-xs sm:text-sm',
                 props.proxyMode === 'custom' && !props.proxyPort.trim() ? 'border-red-500' : '',
               ]"
               @input="emit('update:proxyPort', ($event.target as HTMLInputElement).value)"
@@ -243,26 +240,26 @@ function handleRefreshModeChange(value: string | number) {
         <!-- Proxy Authentication (Optional) -->
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="block mb-1 text-[10px] sm:text-xs font-medium text-text-secondary">
+            <label class="block mb-1 text-xs font-medium text-text-secondary">
               {{ t('modal.feed.proxyUsername') }}
             </label>
             <input
               :value="props.proxyUsername"
               type="text"
               :placeholder="t('setting.network.proxyUsernamePlaceholder')"
-              class="input-field text-xs sm:text-sm"
+              class="input-field w-full text-xs sm:text-sm"
               @input="emit('update:proxyUsername', ($event.target as HTMLInputElement).value)"
             />
           </div>
           <div>
-            <label class="block mb-1 text-[10px] sm:text-xs font-medium text-text-secondary">
+            <label class="block mb-1 text-xs font-medium text-text-secondary">
               {{ t('modal.feed.proxyPassword') }}
             </label>
             <input
               :value="props.proxyPassword"
               type="password"
               :placeholder="t('setting.network.proxyPasswordPlaceholder')"
-              class="input-field text-xs sm:text-sm"
+              class="input-field w-full text-xs sm:text-sm"
               @input="emit('update:proxyPassword', ($event.target as HTMLInputElement).value)"
             />
           </div>
@@ -271,12 +268,12 @@ function handleRefreshModeChange(value: string | number) {
     </div>
 
     <!-- Refresh Settings -->
-    <div class="p-3 rounded-lg bg-bg-secondary border border-border space-y-3">
+    <div class="advanced-row space-y-3">
       <div>
-        <label class="block mb-1.5 font-semibold text-xs sm:text-sm text-text-primary">
+        <label class="block mb-1.5 font-medium text-sm text-text-primary">
           {{ t('modal.feed.refreshMode') }}
         </label>
-        <p class="text-[10px] sm:text-xs text-text-secondary mb-2">
+        <p class="text-xs text-text-secondary mb-2">
           {{ t('modal.feed.refreshModeDesc') }}
         </p>
         <BaseSelect
@@ -288,8 +285,8 @@ function handleRefreshModeChange(value: string | number) {
       </div>
 
       <!-- Custom Refresh Interval -->
-      <div v-if="props.refreshMode === 'custom'" class="pl-3 border-l-2 border-accent/30">
-        <label class="block mb-1 text-[10px] sm:text-xs font-medium text-text-secondary">
+      <div v-if="props.refreshMode === 'custom'" class="ps-4">
+        <label class="block mb-1 text-xs font-medium text-text-secondary">
           {{ t('modal.feed.refreshInterval') }}
         </label>
         <div class="flex items-center gap-2">
@@ -299,7 +296,7 @@ function handleRefreshModeChange(value: string | number) {
             min="5"
             max="1440"
             :placeholder="t('modal.feed.refreshIntervalPlaceholder')"
-            class="input-field flex-1 text-xs sm:text-sm"
+            class="input-field w-full flex-1 text-xs sm:text-sm"
             @input="
               emit(
                 'update:refreshInterval',
@@ -320,21 +317,15 @@ function handleRefreshModeChange(value: string | number) {
 </template>
 
 <style scoped>
-@reference "../../../../style.css";
-.input-field {
-  @apply w-full p-2 sm:p-2.5 border border-border rounded-md bg-bg-tertiary text-text-primary text-xs sm:text-sm focus:border-accent focus:outline-none transition-colors;
+.advanced-settings {
+  margin-top: 0.75rem;
 }
 
-.toggle {
-  @apply w-10 h-5 appearance-none bg-bg-tertiary rounded-full relative cursor-pointer border border-border transition-colors checked:bg-accent checked:border-accent shrink-0;
+.advanced-row {
+  padding-block: 0.75rem;
 }
 
-.toggle::after {
-  content: '';
-  @apply absolute top-0.5 left-0.5 w-3.5 h-3.5 bg-white rounded-full shadow-sm transition-transform;
-}
-
-.toggle:checked::after {
-  transform: translateX(20px);
+.advanced-row + .advanced-row {
+  border-top: 1px solid var(--ui-line);
 }
 </style>

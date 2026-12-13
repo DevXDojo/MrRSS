@@ -110,7 +110,7 @@ onBeforeUnmount(() => {
     <button
       ref="trigger"
       type="button"
-      class="more-trigger overlay-icon-button"
+      class="more-trigger toolbar-button"
       :class="{ 'is-active': open || filterCount }"
       :title="t('article.list.more')"
       :aria-label="t('article.list.more')"
@@ -137,7 +137,7 @@ onBeforeUnmount(() => {
         @keydown.space.stop
       >
         <div
-          class="overlay-heading overlay-heading--soft flex flex-wrap items-center justify-between gap-x-2 px-3 py-2.5"
+          class="overlay-heading flex flex-wrap items-center justify-between gap-x-2 px-3 py-2.5"
         >
           <span :id="`${id}-title`" class="text-sm font-semibold">{{
             t('article.list.options')
@@ -145,10 +145,10 @@ onBeforeUnmount(() => {
         </div>
         <div class="space-y-2 px-3 pb-2">
           <fieldset class="min-w-0">
-            <legend class="mb-1 text-xs font-medium text-text-secondary">
+            <legend class="mb-1 text-xs font-semibold text-[var(--ui-muted)]">
               {{ t('article.list.sorting.label') }}
             </legend>
-            <div class="more-choices">
+            <div class="more-choices ui-segments">
               <label v-for="order in orders" :key="order" class="relative min-w-0 cursor-pointer">
                 <input
                   type="radio"
@@ -158,9 +158,10 @@ onBeforeUnmount(() => {
                   class="peer sr-only"
                   @change="emit('sort', order)"
                 />
-                <span class="more-choice">
+                <span class="more-choice ui-segment">
                   <component
                     :is="order === 'newest' ? PhSortDescending : PhSortAscending"
+                    :weight="sortOrder === order ? 'bold' : 'regular'"
                     :size="16"
                     aria-hidden="true"
                   />
@@ -170,10 +171,10 @@ onBeforeUnmount(() => {
             </div>
           </fieldset>
           <fieldset class="min-w-0">
-            <legend class="mb-1 text-xs font-medium text-text-secondary">
+            <legend class="mb-1 text-xs font-semibold text-[var(--ui-muted)]">
               {{ t('article.list.grouping.label') }}
             </legend>
-            <div class="more-choices">
+            <div class="more-choices ui-segments">
               <label v-for="mode in modes" :key="mode" class="relative min-w-0 cursor-pointer">
                 <input
                   type="radio"
@@ -183,7 +184,7 @@ onBeforeUnmount(() => {
                   class="peer sr-only"
                   @change="emit('group', mode)"
                 />
-                <span class="more-choice">
+                <span class="more-choice ui-segment">
                   {{ t(`article.list.grouping.${mode}`) }}
                 </span>
               </label>
@@ -200,11 +201,17 @@ onBeforeUnmount(() => {
               emit('filter');
             "
           >
-            <PhFunnel :size="16" :class="filterCount ? 'text-accent' : 'text-text-secondary'" />
+            <PhFunnel
+              :size="16"
+              :weight="filterCount ? 'fill' : 'regular'"
+              :class="filterCount ? 'text-accent' : 'text-text-secondary'"
+            />
             <span class="flex-1">{{ t('modal.filter.filter') }}</span>
-            <span v-if="filterCount" class="text-xs font-medium tabular-nums text-accent">{{
-              filterCount
-            }}</span>
+            <span
+              v-if="filterCount"
+              class="px-1 text-xs font-semibold tabular-nums text-[var(--ui-accent-text)]"
+              >{{ filterCount }}</span
+            >
             <PhCaretRight :size="14" class="text-text-secondary" />
           </button>
           <button
@@ -238,7 +245,7 @@ onBeforeUnmount(() => {
               emit('report');
             "
           >
-            <PhSparkle :size="16" class="text-accent" />
+            <PhSparkle weight="duotone" :size="16" class="text-accent" />
             <span class="flex-1">{{ t('article.report.title') }}</span>
             <PhCaretRight :size="14" class="text-text-secondary" />
           </button>
@@ -249,47 +256,17 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.more-trigger {
-  inline-size: 1.75rem;
-  min-block-size: 1.75rem;
-}
-.more-trigger.is-active {
-  background: var(--overlay-hover);
-  color: var(--accent-color);
-}
 .more-choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.15rem 0.5rem;
-  border-bottom: 1px solid var(--overlay-line);
+  --ui-control-height: 1.875rem;
 }
+
+.more-choices label {
+  flex: 1 1 auto;
+}
+
 .more-choice {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-height: 2rem;
-  margin-bottom: -1px;
-  padding: 0.2rem 0.125rem;
-  border-bottom: 2px solid transparent;
-  color: var(--text-secondary);
+  height: 100%;
+  padding-inline: 0.25rem;
   font-size: 0.8125rem;
-}
-.more-choice:hover,
-.peer:checked + .more-choice {
-  color: var(--accent-color);
-}
-.peer:checked + .more-choice {
-  border-color: var(--accent-color);
-  font-weight: 600;
-}
-.peer:focus-visible + .more-choice {
-  border-radius: 0.2rem;
-  outline: 1px solid var(--accent-color);
-  outline-offset: -1px;
-}
-@media (pointer: coarse) {
-  .more-choice {
-    min-height: 2.75rem;
-  }
 }
 </style>

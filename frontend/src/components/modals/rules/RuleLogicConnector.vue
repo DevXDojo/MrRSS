@@ -21,11 +21,11 @@ const logicOptions: Array<{ value: 'and' | 'or'; labelKey: string }> = [
 
 <template>
   <div class="logic-branch">
-    <div class="logic-connector">
+    <div class="logic-connector ui-segments">
       <button
         v-for="opt in logicOptions"
         :key="opt.value"
-        :class="['logic-btn', logic === opt.value ? 'active' : '']"
+        class="logic-btn ui-segment"
         type="button"
         :aria-pressed="logic === opt.value"
         @click="emit('update', opt.value)"
@@ -41,38 +41,19 @@ const logicOptions: Array<{ value: 'and' | 'or'; labelKey: string }> = [
 .logic-branch {
   @apply flex items-center gap-2;
   padding-block: 0.125rem;
-  border-inline-start: 2px solid var(--overlay-line);
-}
-
-.logic-branch::before {
-  content: '';
-  width: 0.625rem;
-  border-block-end: 1px solid var(--overlay-line);
 }
 
 .logic-connector {
-  @apply flex items-center gap-0.5 p-0.5;
-  border: 1px solid var(--overlay-line);
-  border-radius: var(--ui-radius-control);
+  --ui-control-height: 1.625rem;
 }
 
 .logic-btn {
-  @apply cursor-pointer px-2 py-1 text-xs font-semibold transition-colors;
-  color: var(--text-secondary);
+  padding-inline: 0.5rem;
+  font-size: 0.75rem;
 }
-
-.logic-btn:hover {
-  background-color: var(--overlay-hover);
-}
-
-.logic-btn.active {
-  background-color: var(--overlay-hover);
-  color: var(--accent-color);
-}
-
-@media (pointer: coarse) {
-  .logic-btn {
-    min-height: 2.75rem;
-  }
+.logic-btn[aria-pressed='true'] {
+  color: white;
+  background-color: var(--ui-strong-fill);
+  font-weight: 650;
 }
 </style>

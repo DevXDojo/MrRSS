@@ -171,12 +171,12 @@ function getProxiedUrl(url: string): string {
             v-for="(image, index) in images"
             :key="index"
             type="button"
-            class="filmstrip-thumbnail relative shrink-0 size-16 overflow-hidden border transition-colors"
+            class="filmstrip-thumbnail relative shrink-0 size-16 overflow-hidden border transition-[opacity,border-color]"
             :aria-current="index === currentIndex ? 'true' : undefined"
             :class="
               index === currentIndex
                 ? 'border-white'
-                : 'border-white/30 hover:border-white/60'
+                : 'border-transparent opacity-65 hover:opacity-100 focus-visible:opacity-100'
             "
             @click="selectThumbnail(index)"
           >
@@ -195,7 +195,19 @@ function getProxiedUrl(url: string): string {
 <style scoped>
 .filmstrip-toggle,
 .filmstrip-thumbnail {
-  border-radius: var(--ui-radius-control);
+  border-radius: 2px;
+}
+
+.filmstrip-thumbnail[aria-current]::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  inset-inline: 32%;
+  height: 3px;
+  border-radius: 2px;
+  background: white;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 60%);
+  pointer-events: none;
 }
 
 .filmstrip-toggle:hover {
@@ -203,7 +215,7 @@ function getProxiedUrl(url: string): string {
 }
 
 .filmstrip-thumbnail[aria-current] {
-  outline: 1px solid currentColor;
+  outline: 2px solid currentColor;
   outline-offset: 2px;
 }
 

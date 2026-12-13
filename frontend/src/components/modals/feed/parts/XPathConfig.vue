@@ -97,13 +97,16 @@ const xpathPlaceholders = {
   <div class="mb-3 sm:mb-4">
     <div class="mb-3">
       <label class="block mb-1 sm:mb-1.5 font-semibold text-xs sm:text-sm text-text-secondary"
-        >{{ t('modal.feed.sourceUrl') }} <span class="text-red-500">*</span></label
+        >{{ t('modal.feed.sourceUrl') }} <span class="text-[var(--overlay-danger)]">*</span></label
       >
       <input
         :value="props.url"
         type="text"
         :placeholder="t('modal.feed.sourceUrlPlaceholder')"
-        :class="['input-field', props.mode === 'add' && props.isUrlInvalid ? 'border-red-500' : '']"
+        :class="[
+          'input-field w-full font-mono',
+          props.mode === 'add' && props.isUrlInvalid ? 'border-red-500' : '',
+        ]"
         @input="emit('update:url', ($event.target as HTMLInputElement).value)"
       />
     </div>
@@ -136,14 +139,14 @@ const xpathPlaceholders = {
     </div>
     <div class="mb-3">
       <label class="block mb-1 sm:mb-1.5 font-semibold text-xs sm:text-sm text-text-secondary"
-        >{{ t('modal.feed.xpathItem') }} <span class="text-red-500">*</span></label
+        >{{ t('modal.feed.xpathItem') }} <span class="text-[var(--overlay-danger)]">*</span></label
       >
       <input
         :value="props.xpathItem"
         type="text"
         :placeholder="xpathPlaceholders.xpathItem"
         :class="[
-          'input-field',
+          'input-field w-full font-mono',
           props.mode === 'add' && props.isXpathItemInvalid ? 'border-red-500' : '',
         ]"
         @input="emit('update:xpath-item', ($event.target as HTMLInputElement).value)"
@@ -160,7 +163,7 @@ const xpathPlaceholders = {
           :value="props.xpathItemTitle"
           type="text"
           :placeholder="xpathPlaceholders.xpathItemTitle"
-          class="input-field"
+          class="input-field w-full font-mono"
           @input="emit('update:xpath-item-title', ($event.target as HTMLInputElement).value)"
         />
       </div>
@@ -172,7 +175,7 @@ const xpathPlaceholders = {
           :value="props.xpathItemUri"
           type="text"
           :placeholder="xpathPlaceholders.xpathItemUri"
-          class="input-field"
+          class="input-field w-full font-mono"
           @input="emit('update:xpath-item-uri', ($event.target as HTMLInputElement).value)"
         />
       </div>
@@ -187,13 +190,13 @@ const xpathPlaceholders = {
           :value="props.xpathItemContent"
           type="text"
           :placeholder="xpathPlaceholders.xpathItemContent"
-          class="input-field"
+          class="input-field w-full font-mono"
           @input="emit('update:xpath-item-content', ($event.target as HTMLInputElement).value)"
         />
       </div>
     </div>
 
-    <details class="overlay-divider border-t pt-2">
+    <details class="pt-2">
       <summary class="mb-2 cursor-pointer text-sm font-medium text-accent">
         {{ t('modal.feed.xpathExtraFields') }}
       </summary>
@@ -205,7 +208,7 @@ const xpathPlaceholders = {
           :value="props.xpathItemAuthor"
           type="text"
           :placeholder="xpathPlaceholders.xpathItemAuthor"
-          class="input-field"
+          class="input-field w-full font-mono"
           @input="emit('update:xpath-item-author', ($event.target as HTMLInputElement).value)"
         />
       </div>
@@ -219,7 +222,7 @@ const xpathPlaceholders = {
             :value="props.xpathItemTimestamp"
             type="text"
             :placeholder="xpathPlaceholders.xpathItemTimestamp"
-            class="input-field"
+            class="input-field w-full font-mono"
             @input="emit('update:xpath-item-timestamp', ($event.target as HTMLInputElement).value)"
           />
         </div>
@@ -231,7 +234,7 @@ const xpathPlaceholders = {
             :value="props.xpathItemTimeFormat"
             type="text"
             :placeholder="xpathPlaceholders.xpathItemTimeFormat"
-            class="input-field"
+            class="input-field w-full font-mono"
             @input="
               emit('update:xpath-item-time-format', ($event.target as HTMLInputElement).value)
             "
@@ -248,7 +251,7 @@ const xpathPlaceholders = {
             :value="props.xpathItemThumbnail"
             type="text"
             :placeholder="xpathPlaceholders.xpathItemThumbnail"
-            class="input-field"
+            class="input-field w-full font-mono"
             @input="emit('update:xpath-item-thumbnail', ($event.target as HTMLInputElement).value)"
           />
         </div>
@@ -260,7 +263,7 @@ const xpathPlaceholders = {
             :value="props.xpathItemCategories"
             type="text"
             :placeholder="xpathPlaceholders.xpathItemCategories"
-            class="input-field"
+            class="input-field w-full font-mono"
             @input="emit('update:xpath-item-categories', ($event.target as HTMLInputElement).value)"
           />
         </div>
@@ -274,7 +277,7 @@ const xpathPlaceholders = {
           :value="props.xpathItemUid"
           type="text"
           :placeholder="xpathPlaceholders.xpathItemUid"
-          class="input-field"
+          class="input-field w-full font-mono"
           @input="emit('update:xpath-item-uid', ($event.target as HTMLInputElement).value)"
         />
       </div>
@@ -289,10 +292,3 @@ const xpathPlaceholders = {
     />
   </div>
 </template>
-
-<style scoped>
-@reference "../../../../style.css";
-.input-field {
-  @apply w-full p-2 sm:p-2.5 border border-border rounded-md bg-bg-tertiary text-text-primary text-xs sm:text-sm focus:border-accent focus:outline-none transition-colors;
-}
-</style>

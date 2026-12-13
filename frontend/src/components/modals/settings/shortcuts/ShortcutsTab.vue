@@ -3,7 +3,6 @@ import { useI18n } from 'vue-i18n';
 import { ref, onMounted, onUnmounted, computed, watch, type Ref, type Component } from 'vue';
 import { System } from '@wailsio/runtime';
 import {
-  PhKeyboard,
   PhArrowDown,
   PhArrowUp,
   PhArrowRight,
@@ -273,8 +272,13 @@ watch(
 
 <template>
   <div class="space-y-3">
-    <SettingGroup :icon="PhKeyboard" :title="t('setting.shortcut.shortcuts')" :description="t('common.action.escToClear')">
+    <SettingGroup class="shortcut-settings" :title="t('setting.shortcut.shortcuts')">
       <template #actions>
+        <span class="me-auto min-w-0 flex-1 text-xs text-text-secondary">
+          {{
+            editingShortcut ? t('common.action.escToClear') : t('setting.shortcut.shortcutsDesc')
+          }}
+        </span>
         <ButtonControl
           data-setting-id="common.action.resetToDefault"
           :label="t('common.action.resetToDefault')"
@@ -292,7 +296,12 @@ watch(
       />
     </SettingGroup>
     <SettingGroup v-for="group in shortcutGroups" :key="group.label" :title="group.label">
-      <div class="divide-y divide-border">
+      <template #actions>
+        <span class="text-xs font-medium tabular-nums text-[var(--ui-muted)]">
+          {{ group.items.length }}
+        </span>
+      </template>
+      <div class="divide-y divide-[var(--ui-line)]">
         <ShortcutItem
           v-for="item in group.items"
           :key="item.key"
@@ -307,4 +316,14 @@ watch(
   </div>
 </template>
 
-<style scoped></style>
+<style scoped>
+@reference "../../../../style.css";
+
+.shortcut-settings :deep(.setting-group-label) {
+  @apply sr-only;
+}
+
+.shortcut-settings :deep(.setting-group-actions) {
+  width: 100%;
+}
+</style>

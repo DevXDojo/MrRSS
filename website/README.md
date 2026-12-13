@@ -1,131 +1,32 @@
-# MrRSS Landing Page
+# MrRSS website
 
-A modern, visually stunning landing page for MrRSS - an AI-powered RSS reader application.
+The bilingual landing page runs on Vue and Vite. The build uses the app’s local plugin icons from [the frontend](../frontend/public/assets/plugin_icons) and the desktop icon from [the build directory](../build/appicon.png), copied to `public/mrrss.png`.
 
-![MrRSS Landing Page](https://img.shields.io/badge/Vue.js-3.4+-42b883?style=flat&logo=vue.js&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-5.0-646cff?style=flat&logo=vite&logoColor=white)
+## Local development
 
-## Features
+Run these commands in `website/` with the Node.js version used in the [deployment workflow](../.github/workflows/deploy-site.yml).
 
-- **Modernist Design**: Bold visual elements with vibrant colors and high contrast
-- **Animated Hero Section**: Interactive particle system with mouse tracking
-- **Responsive Layout**: Fully responsive from desktop to mobile devices
-- **Accessibility**: WCAG compliant with reduced motion support
-- **Smooth Animations**: Parallax scrolling, fade-ins, and micro-interactions
-- **Performance Optimized**: Efficient particle system and CSS animations
-
-## Sections
-
-1. **Hero Section**: Eye-catching animated background with bold typography
-2. **Features Overview**: Showcase of AI Summary and Smart Discovery features
-3. **Core Functions**: Detailed feature cards with hover effects
-4. **Download Section**: Platform-specific download buttons for Windows, macOS, and Linux
-5. **Footer**: Links, documentation, and social media connections
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 16+ and npm/yarn/pnpm
-
-### Installation
-
-1. Install dependencies:
-```bash
-npm install
+```sh
+npm ci
+npm run dev -- --host 127.0.0.1
 ```
 
-2. Start the development server:
-```bash
-npm run dev
-```
+Open [Chinese](http://127.0.0.1:3000/) or [English](http://127.0.0.1:3000/en/). Both pages use the same components. The examples are local, and no model credentials are needed.
 
-3. Open your browser and navigate to `http://localhost:3000`
+## Verification
 
-### Build for Production
-
-```bash
+```sh
 npm run build
-```
-
-The built files will be in the `dist/` directory.
-
-### Preview Production Build
-
-```bash
+node --test tests/scrollScenes.test.mjs tests/pages.test.mjs
+npx --no-install eslint .
 npm run preview
 ```
 
-## Project Structure
+The page tests read the production files in `dist/`. The animation tests cover transitions, pause behavior and the bounds of the procedural models.
 
-```
-mrrss-landing-page/
-├── src/
-│   ├── components/
-│   │   ├── HeroSection.vue       # Hero with particle animation
-│   │   ├── FeaturesOverview.vue  # Feature showcase
-│   │   ├── CoreFunctions.vue     # Feature cards
-│   │   ├── DownloadSection.vue   # Download buttons
-│   │   └── Footer.vue            # Footer with links
-│   ├── App.vue                   # Main app component
-│   ├── main.js                   # Entry point
-│   └── style.css                 # Global styles
-├── index.html
-├── package.json
-├── vite.config.js
-└── README.md
-```
+## Content and motion
 
-## Customization
-
-### Colors
-
-Edit the CSS variables in `src/style.css`:
-
-```css
-:root {
-  --color-primary: #00d4ff;
-  --color-secondary: #ff00ff;
-  --color-tertiary: #ffff00;
-  --color-bg-dark: #0a0a0f;
-  /* ... */
-}
-```
-
-### Content
-
-Update the text and links in each component file:
-- `HeroSection.vue`: Main headline and CTA
-- `FeaturesOverview.vue`: Feature descriptions
-- `CoreFunctions.vue`: Function highlights
-- `DownloadSection.vue`: Download links
-- `Footer.vue`: Navigation links and copyright
-
-## Technologies Used
-
-- **Vue.js 3**: Progressive JavaScript framework
-- **Vite**: Next-generation build tool
-- **CSS3**: Modern CSS with animations and gradients
-
-## Browser Support
-
-- Chrome/Edge (latest)
-- Firefox (latest)
-- Safari (latest)
-- Mobile browsers (iOS Safari, Chrome Mobile)
-
-## Performance
-
-- Particle system optimized for 60fps
-- CSS animations using GPU acceleration
-- Lazy loading and code splitting ready
-- Minimal bundle size with tree-shaking
-
-## License
-
-MIT
-
-## Credits
-
-Built with Vue.js and Vite
-Design inspired by modernist aesthetics and brutalist web design
+- [Feature content](src/featureContent.ts) supplies the five chapters for the interactive page and the static HTML. [SEO rendering](seo.js) adds localized metadata, alternate language links, structured data and a reading view for browsers without JavaScript. If the domain changes, update [CNAME](CNAME), [robots.txt](public/robots.txt) and [sitemap.xml](public/sitemap.xml) together.
+- [Scroll scenes](src/scrollScenes.ts) connects the hero, chapters and download area. [Particle models](src/particleModels.ts) defines the shapes rendered by [the canvas renderer](src/signal.ts).
+- [Download controls](src/components/DownloadSection.vue) check GitHub release assets on request. Match the filenames in the [release workflow](../.github/workflows/release.yml).
+- The project is licensed under [GPL-3.0](../LICENSE). Font licenses are included with the [local font files](public/fonts).

@@ -133,7 +133,10 @@ function save() {
     <div class="space-y-4 px-4 py-3 sm:px-5 sm:py-4">
       <!-- Filter Name Input -->
       <div>
-        <label :for="filterNameId" class="mb-1 block text-sm font-medium">
+        <label
+          :for="filterNameId"
+          class="mb-1 block text-sm font-medium has-[+input:focus]:text-[var(--ui-accent-text)]"
+        >
           {{ t('sidebar.savedFilters.filterName') }}
         </label>
         <input
@@ -142,7 +145,7 @@ function save() {
           ref="filterNameInput"
           type="text"
           :aria-invalid="(attemptedSave && !filterName.trim()) || undefined"
-          class="filter-name w-full rounded-md border px-3 py-2 text-sm"
+          class="filter-name input-field w-full"
           :placeholder="t('sidebar.savedFilters.filterNamePlaceholder')"
         />
         <p
@@ -229,16 +232,8 @@ function save() {
 </template>
 
 <style scoped>
-.filter-name {
-  border-color: var(--overlay-line);
-  background-color: var(--overlay-inset);
-}
-
-.filter-name[aria-invalid='true'] {
-  border-color: var(--overlay-danger);
-}
-
 .empty-error {
+  font-weight: 500;
   color: var(--overlay-danger);
 }
 </style>
