@@ -133,7 +133,10 @@ function save() {
     <div class="space-y-4 px-4 py-3 sm:px-5 sm:py-4">
       <!-- Filter Name Input -->
       <div>
-        <label :for="filterNameId" class="mb-1 block text-sm font-medium">
+        <label
+          :for="filterNameId"
+          class="mb-1 block text-sm font-medium has-[+input:focus]:text-[var(--ui-accent-text)]"
+        >
           {{ t('sidebar.savedFilters.filterName') }}
         </label>
         <input
@@ -230,6 +233,7 @@ function save() {
 
 <style scoped>
 .empty-error {
+  font-weight: 500;
   color: var(--overlay-danger);
 }
 </style>

@@ -444,6 +444,13 @@ function handleOverlayClick(e: MouseEvent) {
   @apply w-full max-w-4xl h-[90dvh] flex flex-col overflow-hidden;
 }
 
+@media (max-width: 639px) {
+  .article-modal {
+    height: calc(100dvh - 1rem);
+    border-radius: var(--ui-radius-surface);
+  }
+}
+
 .modal-content {
   @apply flex-1 overflow-hidden flex flex-col;
 }

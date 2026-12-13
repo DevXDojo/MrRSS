@@ -1,11 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import {
-  PhTextAlignLeft,
-  PhTextT,
-  PhBroom,
-} from '@phosphor-icons/vue';
+import { PhTextT, PhBroom } from '@phosphor-icons/vue';
 import {
   SettingGroup,
   SettingWithToggle,
@@ -71,7 +67,7 @@ const isClearingCache = ref(false);
 </script>
 
 <template>
-  <SettingGroup data-setting-id="setting.content.summary" :icon="PhTextAlignLeft" :title="t('setting.content.summary')">
+  <SettingGroup data-setting-id="setting.content.summary" :title="t('setting.content.summary')">
     <SettingWithToggle
       data-setting-id="setting.content.enableSummary"
       :icon="PhTextT"
@@ -160,10 +156,10 @@ const isClearingCache = ref(false);
         <button
           type="button"
           :disabled="isClearingCache"
-          class="btn-secondary"
+          class="btn-secondary cache-clear"
           @click="clearSummaryCache"
         >
-          <PhBroom :size="16" class="sm:w-5 sm:h-5" />
+          <PhBroom :size="16" />
           {{
             isClearingCache
               ? t('setting.database.cleaning')

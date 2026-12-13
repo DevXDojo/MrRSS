@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 64" preserveAspectRatio="none" fill="none" stroke="black">
+  <path d="M0 8Q130 70 320 44"/>
+  <path d="M0 15Q124 71 320 49"/>
+  <path d="M0 22Q118 72 320 54"/>
+  <path d="M0 29Q112 73 320 59"/>
+  <path d="M0 36Q106 74 320 64"/>
+  <path d="M0 43Q100 75 320 69"/>
+</svg>

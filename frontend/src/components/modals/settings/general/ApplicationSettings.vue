@@ -3,7 +3,6 @@ import { computed, inject } from 'vue';
 import { System } from '@wailsio/runtime';
 import { useI18n } from 'vue-i18n';
 import {
-  PhPalette,
   PhMoon,
   PhCheck,
   PhSwatches,
@@ -63,7 +62,10 @@ function updateUiFontSize(value: number) {
 </script>
 
 <template>
-  <SettingGroup data-setting-id="setting.general.application" :icon="PhPalette" :title="t('setting.general.application')">
+  <SettingGroup
+    data-setting-id="setting.general.application"
+    :title="t('setting.general.application')"
+  >
     <SettingWithToggle
       data-setting-id="setting.general.startupOnBoot"
       :icon="PhPower"
@@ -125,11 +127,12 @@ function updateUiFontSize(value: number) {
             @change="updateSetting('theme_color', color)"
           />
           <span
-            class="flex min-h-8 items-center gap-1.5 rounded-lg border border-border bg-bg-primary px-2 text-xs transition-colors hover:bg-bg-secondary peer-checked:border-accent peer-checked:bg-accent/10 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
+            class="flex min-h-8 items-center gap-2 px-1.5 text-xs transition-colors hover:text-accent peer-checked:text-[var(--ui-accent-text)] peer-checked:font-semibold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
           >
             <span
               :data-theme-color="color"
-              class="grid size-4 shrink-0 place-items-center rounded-full bg-[var(--accent-color)] text-bg-primary"
+              class="theme-sample grid size-4 shrink-0 place-items-center rounded-full bg-[var(--accent-color)] text-bg-primary"
+              :class="color === selectedThemeColor ? 'outline-2 outline-offset-2 outline-[var(--accent-color)]' : 'ring-1 ring-inset ring-black/10'"
               aria-hidden="true"
             >
               <PhCheck v-if="color === selectedThemeColor" :size="11" weight="bold" />
@@ -187,7 +190,7 @@ function updateUiFontSize(value: number) {
       </NestedSettingsContainer>
       <button
         v-if="tickerPreferences?.status.value === 'error'"
-        class="text-xs text-red-500 mt-2 underline"
+        class="text-xs text-[var(--overlay-danger)] mt-2 underline underline-offset-2"
         role="alert"
         @click="tickerPreferences?.saveNow()"
       >
@@ -197,4 +200,12 @@ function updateUiFontSize(value: number) {
   </SettingGroup>
 </template>
 
-<style scoped></style>
+<style scoped>
+.theme-sample {
+  background-image: linear-gradient(
+    135deg,
+    transparent 61%,
+    color-mix(in srgb, var(--accent-companion) 75%, var(--accent-color)) 62%
+  );
+}
+</style>

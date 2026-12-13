@@ -62,7 +62,7 @@ function onChange(event: Event) {
     type="text"
     :placeholder="placeholder"
     :aria-label="placeholder"
-    class="input-field flex-1 text-xs"
+    class="input-field min-w-0 flex-1 font-mono text-xs"
     @input="onInput"
     @change="onChange"
   />

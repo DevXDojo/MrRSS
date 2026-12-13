@@ -61,6 +61,11 @@ onUnmounted(() => window.removeEventListener('online', retryFailed));
       :loading="lazy ? 'lazy' : undefined"
       @error="handleError"
     />
-    <PhRss v-else class="w-4/5 h-4/5 text-text-tertiary" data-testid="feed-icon-fallback" />
+    <PhRss
+      v-else
+      weight="bold"
+      class="size-4/5 text-[var(--ui-warm)]"
+      data-testid="feed-icon-fallback"
+    />
   </span>
 </template>

@@ -321,18 +321,14 @@ async function onDrop(targetRuleId: number, event: DragEvent) {
 
 <template>
   <div class="space-y-4 sm:space-y-6">
-    <SettingGroup
-      data-setting-id="modal.rule.rules"
-      :icon="PhLightning"
-      :title="t('modal.rule.rules')"
-    >
+    <SettingGroup :plain="!rules.length" data-setting-id="modal.rule.rules" :title="t('modal.rule.rules')">
       <template #actions>
         <ButtonControl
           ref="addControl"
           data-setting-id="setting.rule.addRule"
           :label="t('setting.rule.addRule')"
           :icon="PhPlus"
-          type="secondary"
+          type="primary"
           class="text-xs"
           aria-haspopup="dialog"
           :disabled="savingRules || importing"
@@ -365,9 +361,12 @@ async function onDrop(targetRuleId: number, event: DragEvent) {
         />
       </template>
       <!-- Empty state -->
-      <div v-if="rules.length === 0" class="empty-state">
-        <p class="text-sm text-text-secondary">{{ t('setting.rule.noRules') }}</p>
-        <p class="text-xs text-text-secondary">{{ t('setting.rule.noRulesHint') }}</p>
+      <div v-if="rules.length === 0" class="setting-empty">
+        <PhLightning :size="20" weight="duotone" aria-hidden="true" />
+        <div>
+          <p>{{ t('setting.rule.noRules') }}</p>
+          <p>{{ t('setting.rule.noRulesHint') }}</p>
+        </div>
       </div>
 
       <!-- Rules List -->
@@ -410,10 +409,6 @@ async function onDrop(targetRuleId: number, event: DragEvent) {
 @reference "../../../../style.css";
 .setting-group :deep(.setting-group-label) {
   @apply sr-only;
-}
-
-.empty-state {
-  @apply space-y-1 px-4 py-5 text-center;
 }
 
 /* Rules list container */

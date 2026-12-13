@@ -4,6 +4,12 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)，版本号遵循 [语义化版本](https://semver.org/spec/v2.0.0.html)。
 
+## [1.4.4] - 2026-12-13
+
+### 变更
+
+- MrRSS 采用了全新的界面设计风格。
+
 ## [1.4.3] - 2026-12-12
 
 ### 新增

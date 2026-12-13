@@ -1,8 +1,22 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhBookmarkSimple, PhCalendarCheck, PhCheckCircle, PhCursorClick, PhEyeSlash } from '@phosphor-icons/vue';
-import { NestedSettingsContainer, NumberControl, SettingGroup, SettingWithSelect, SettingWithToggle, SubSettingItem } from '@/components/settings';
+import {
+  PhBookmarkSimple,
+  PhCalendarCheck,
+  PhCheckCircle,
+  PhCursorClick,
+  PhMouse,
+  PhEyeSlash,
+} from '@phosphor-icons/vue';
+import {
+  NestedSettingsContainer,
+  NumberControl,
+  SettingGroup,
+  SettingWithSelect,
+  SettingWithToggle,
+  SubSettingItem,
+} from '@/components/settings';
 import '@/components/settings/styles.css';
 import type { SettingsData } from '@/types/settings';
 
@@ -48,7 +62,10 @@ const autoReadOptions = computed(() => [
 </script>
 
 <template>
-  <SettingGroup data-setting-id="setting.tab.interactionSettings" :icon="PhCursorClick" :title="t('setting.tab.interactionSettings')">
+  <SettingGroup
+    data-setting-id="setting.tab.interactionSettings"
+    :title="t('setting.tab.interactionSettings')"
+  >
     <SettingWithToggle
       data-setting-id="setting.reading.hoverMarkAsRead"
       :icon="PhCursorClick"
@@ -69,7 +86,7 @@ const autoReadOptions = computed(() => [
 
     <SettingWithToggle
       data-setting-id="setting.reading.scrollMarkAsRead"
-      :icon="PhCursorClick"
+      :icon="PhMouse"
       :title="t('setting.reading.scrollMarkAsRead')"
       :description="t('setting.reading.scrollMarkAsReadDesc')"
       :model-value="settings.scroll_mark_as_read"

@@ -1323,9 +1323,9 @@ async function reloadArticleOrder(): Promise<void> {
     ]"
   >
     <div class="px-3 sm:px-4">
-      <div class="flex min-h-10 items-center justify-between gap-2 py-2 sm:py-2.5">
+      <div class="flex min-h-10 items-center justify-between gap-2 py-2">
         <h3
-          class="m-0 text-base sm:text-lg font-semibold truncate flex-1"
+          class="m-0 text-base sm:text-lg font-bold text-[var(--ui-heading)] truncate flex-1"
           :title="articleListTitle"
         >
           {{ articleListTitle }}
@@ -1507,7 +1507,7 @@ async function reloadArticleOrder(): Promise<void> {
                         store.refreshProgress.article_click_count || 0
                       }})
                     </div>
-                    <div class="text-xs text-accent bg-accent/10 px-2.5 py-1.5 rounded truncate">
+                    <div class="text-xs text-[var(--ui-accent-text)] py-1 truncate">
                       <div class="flex items-center gap-2">
                         <PhLightning :size="10" class="flex-shrink-0" />
                         <span class="truncate">{{
@@ -1599,7 +1599,7 @@ async function reloadArticleOrder(): Promise<void> {
             !isFilterLoading &&
             !isSearchActive
           "
-          class="flex min-h-full flex-col items-center justify-center p-6 sm:p-8 text-center text-text-secondary"
+          class="article-empty flex min-h-full flex-col items-center justify-center p-6 sm:p-8 text-center text-text-secondary"
           data-testid="article-list-empty"
         >
           <template v-if="isFavoritesEmptyState">
@@ -1715,7 +1715,7 @@ async function reloadArticleOrder(): Promise<void> {
           <template v-for="article in windowItems" :key="article.id">
             <h4
               v-if="groupStarts.has(article.id)"
-              class="border-b border-border bg-bg-secondary px-3 py-2 text-sm font-medium text-text-secondary"
+              class="bg-bg-secondary px-3 py-2 text-xs font-semibold text-text-secondary"
             >
               {{ groupLabel(article) }}
             </h4>
@@ -1812,6 +1812,21 @@ async function reloadArticleOrder(): Promise<void> {
 
 <style scoped>
 @reference "../../style.css";
+.article-empty > svg {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.article-empty > div {
+  max-width: 24em;
+  text-wrap: pretty;
+}
+
+.article-table thead {
+  box-shadow: 0 1px var(--border-color);
+  color: var(--ui-muted);
+}
+
 .article-table {
   min-width: 600px;
 }
@@ -1871,11 +1886,6 @@ async function reloadArticleOrder(): Promise<void> {
   container: article-tile / inline-size;
 }
 
-.filter-active {
-  @apply text-accent border-accent;
-  background-color: var(--ui-selected);
-}
-
 .animate-spin {
   animation: spin 1s linear infinite;
 }
@@ -1910,6 +1920,22 @@ async function reloadArticleOrder(): Promise<void> {
   /* Enable GPU acceleration for smooth scrolling */
   transform: translateZ(0);
   -webkit-transform: translateZ(0);
+}
+
+/* The reading marker sits over the row without changing text layout or table column widths. */
+.article-list :deep(tr.active > td:first-child) {
+  position: relative;
+}
+
+.article-list :deep(.article-card.active)::before,
+.article-list :deep(.article-card-item.active)::before,
+.article-list :deep(tr.active > td:first-child)::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 1;
+  border-left: 3px solid var(--accent-color);
+  pointer-events: none;
 }
 
 /* Optimize article card rendering */

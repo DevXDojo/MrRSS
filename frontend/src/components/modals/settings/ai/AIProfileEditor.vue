@@ -385,6 +385,10 @@ function openDocumentation() {
   font-size: 0.8125rem;
 }
 
+.profile-field:focus-within > :is(label, span):first-child {
+  color: var(--ui-accent-text);
+}
+
 .profile-field-wide {
   grid-column: 1 / -1;
 }
@@ -407,6 +411,8 @@ function openDocumentation() {
 }
 
 .profile-test-details {
+  width: 100%;
+  padding-block: 0.625rem;
   display: flex;
   flex-wrap: wrap;
   gap: 0.375rem 1rem;
@@ -420,6 +426,8 @@ function openDocumentation() {
 }
 
 .profile-test-details dd {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
 

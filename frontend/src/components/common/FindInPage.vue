@@ -238,6 +238,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     class="find-in-page-bar"
+    :class="{ 'find-empty': searchQuery && !totalMatches }"
     role="search"
     :aria-label="t('common.findInPage.findInPagePlaceholder')"
   >
@@ -264,7 +265,9 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="searchQuery" class="find-navigation">
-      <span class="find-count" role="status"> {{ currentIndex }} / {{ totalMatches }} </span>
+      <span class="find-count" role="status">
+        <strong>{{ currentIndex }}</strong> <span class="opacity-75">/ {{ totalMatches }}</span>
+      </span>
       <button
         class="nav-button toolbar-button size-7"
         :disabled="totalMatches === 0"
@@ -312,6 +315,10 @@ onBeforeUnmount(() => {
   @apply absolute left-2 text-text-secondary pointer-events-none;
 }
 
+.find-input-wrapper:focus-within .search-icon {
+  color: var(--ui-accent-text);
+}
+
 .find-input {
   --ui-control-height: 2.125rem;
 }
@@ -325,6 +332,16 @@ onBeforeUnmount(() => {
 }
 
 .find-count {
-  @apply px-1 text-center text-xs whitespace-nowrap text-text-secondary;
+  @apply px-1.5 py-0.5 text-center text-xs font-medium tabular-nums whitespace-nowrap;
+  color: var(--ui-accent-text);
+}
+.find-empty .find-count,
+.find-empty .find-input-wrapper .search-icon {
+  color: var(--overlay-danger);
+}
+
+.find-empty .find-input {
+  border-color: var(--overlay-danger);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--overlay-danger) 14%, transparent);
 }
 </style>

@@ -102,7 +102,7 @@ defineExpose({ canSave, save, saving });
         v-model="contentSelector"
         data-testid="content-selector"
         maxlength="4096"
-        class="input-field mt-1 w-full"
+        class="input-field mt-1 w-full font-mono"
         placeholder="article .content"
       />
     </label>
@@ -116,7 +116,7 @@ defineExpose({ canSave, save, saving });
         placeholder=".advertisement, .related"
       />
     </label>
-    <div class="overlay-divider space-y-3 border-t pt-3">
+    <div class="space-y-3 py-1">
       <h4 class="text-sm font-semibold">{{ t('modal.feed.siteAccess') }}</h4>
       <label class="block text-sm text-text-primary">
         {{ t('modal.feed.cookieOrigin') }}
@@ -141,7 +141,9 @@ defineExpose({ canSave, save, saving });
         />
       </label>
       <p class="text-xs text-text-secondary">{{ t('modal.feed.cookieHelp') }}</p>
-      <label v-if="hasCookie" class="flex items-center gap-2 text-sm"
+      <label
+        v-if="hasCookie"
+        class="flex items-center gap-2 text-sm has-checked:text-[var(--overlay-danger)]"
         ><input v-model="clearCookie" type="checkbox" />{{ t('modal.feed.clearCookie') }}</label
       >
     </div>

@@ -64,10 +64,11 @@ describe('Article body translation', () => {
         return;
       }
       req.alias = 'translateArticleBody';
-      expect(req.body.text).to.contain('direct DOM text node');
+      expect(req.body.segments).to.have.length(1);
+      expect(req.body.segments[0]).to.contain('direct DOM text node');
       req.reply({
         statusCode: 200,
-        body: { translated_text: '这段正文已成功翻译', html: '', skipped: false },
+        body: { segments: [{ translated_text: '这段正文已成功翻译' }] },
       });
     });
 

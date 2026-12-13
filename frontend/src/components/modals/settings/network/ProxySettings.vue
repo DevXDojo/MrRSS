@@ -1,11 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import {
-  PhWall,
-  PhGlobe,
-  PhArrowClockwise,
-  PhTimer,
-} from '@phosphor-icons/vue';
+import { PhGlobe, PhTimer } from '@phosphor-icons/vue';
 import {
   SettingGroup,
   SettingWithToggle,
@@ -41,8 +36,11 @@ function updateSetting(key: keyof SettingsData, value: any) {
 
 <template>
   <!-- Proxy Settings -->
-  <SettingGroup data-setting-id="setting.network.proxySettings" :icon="PhWall" :title="t('setting.network.proxySettings')" :description="t('setting.network.systemProxyInfo')">
-
+  <SettingGroup
+    data-setting-id="setting.network.proxySettings"
+    :title="t('setting.network.proxySettings')"
+    :description="t('setting.network.systemProxyInfo')"
+  >
     <!-- Enable Proxy Toggle -->
     <SettingWithToggle
       data-setting-id="setting.network.enableProxy"
@@ -80,6 +78,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
         <InputControl
           :model-value="props.settings.proxy_host"
           :placeholder="t('setting.network.proxyHostPlaceholder')"
+          class="font-mono"
           :error="props.settings.proxy_enabled && !props.settings.proxy_host?.trim()"
           width="lg"
           @update:model-value="updateSetting('proxy_host', $event)"
@@ -97,7 +96,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
           :placeholder="t('setting.network.proxyPortPlaceholder')"
           :error="props.settings.proxy_enabled && !props.settings.proxy_port?.trim()"
           inputmode="numeric"
-          class="setting-numeric-field tabular-nums"
+          class="setting-numeric-field text-end tabular-nums"
           @update:model-value="updateSetting('proxy_port', $event)"
         />
       </SubSettingItem>
@@ -132,7 +131,10 @@ function updateSetting(key: keyof SettingsData, value: any) {
   </SettingGroup>
 
   <!-- Retry Timeout Setting -->
-  <SettingGroup data-setting-id="modal.feed.refreshSettings" :icon="PhArrowClockwise" :title="t('modal.feed.refreshSettings')">
+  <SettingGroup
+    data-setting-id="modal.feed.refreshSettings"
+    :title="t('modal.feed.refreshSettings')"
+  >
     <SettingItem
       data-setting-id="setting.feed.retryTimeout"
       :icon="PhTimer"

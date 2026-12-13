@@ -44,8 +44,8 @@ const hasTranslation = computed(
     :data-article-id="article.id"
     :class="[
       'cursor-pointer border-b border-[var(--ui-line)] transition-colors',
+      isActive ? 'active' : '',
       isActive || selected ? 'bg-[var(--ui-selected)]' : 'hover:bg-[var(--ui-hover)]',
-      selected ? 'outline outline-1 -outline-offset-1 outline-accent/50' : '',
       article.is_read ? 'text-text-secondary' : 'text-text-primary font-medium',
     ]"
     @click="emit('click', $event)"
@@ -65,7 +65,10 @@ const hasTranslation = computed(
           <PhCheckSquare v-if="selected" :size="17" weight="fill" />
           <PhSquare v-else :size="17" />
         </span>
-        <span class="min-w-0 truncate">
+        <span
+          class="min-w-0 truncate"
+          :class="{ 'font-semibold text-[var(--ui-accent-text)]': selected }"
+        >
           <span v-if="hasTranslation">{{ article.translated_title }}</span>
           <span
             v-if="!hasTranslation || !settings.translation_only_mode"
@@ -74,15 +77,22 @@ const hasTranslation = computed(
           >
         </span>
       </button>
-      <span v-else-if="column === 'feed'" class="block truncate" :title="article.feed_title">{{
-        article.feed_title
-      }}</span>
-      <span v-else-if="column === 'author'" class="block truncate" :title="article.author">{{
-        article.author || '—'
-      }}</span>
+      <span
+        v-else-if="column === 'feed'"
+        class="block truncate font-normal"
+        :class="{ 'text-[var(--ui-ink)]': !article.is_read }"
+        :title="article.feed_title"
+        >{{ article.feed_title }}</span
+      >
+      <span
+        v-else-if="column === 'author'"
+        class="block truncate font-normal text-text-secondary"
+        :title="article.author"
+        >{{ article.author || '—' }}</span
+      >
       <time
         v-else-if="column === 'date'"
-        class="block truncate"
+        class="block truncate tabular-nums text-text-secondary"
         :datetime="article.published_at"
         :title="formatArticleDateTime(article.published_at)"
         >{{ formatArticleDate(article.published_at) }}</time
@@ -90,6 +100,7 @@ const hasTranslation = computed(
       <span v-else-if="column === 'status'" class="flex items-center gap-2">
         <PhCircle
           :size="14"
+          :class="article.is_read ? 'text-text-secondary' : 'text-accent'"
           :weight="article.is_read ? 'regular' : 'fill'"
           :aria-label="t(article.is_read ? 'article.table.read' : 'article.table.unread')"
           role="img"

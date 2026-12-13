@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import { PhArrowClockwise, PhArrowsClockwise, PhBell } from '@phosphor-icons/vue';
+import { PhArrowsClockwise, PhBell } from '@phosphor-icons/vue';
 import {
   SettingGroup,
   SettingWithToggle,
@@ -34,7 +34,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
 </script>
 
 <template>
-  <SettingGroup data-setting-id="setting.update.updates" :icon="PhArrowClockwise" :title="t('setting.update.updates')">
+  <SettingGroup data-setting-id="setting.update.updates" :title="t('setting.update.updates')">
     <SettingWithToggle
       data-setting-id="setting.update.updateCheckEnabled"
       :icon="PhBell"
@@ -67,7 +67,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
       >
         <template #meta>
           {{ t('sidebar.activity.lastGlobalRefresh') }}:
-          <span class="theme-number">{{
+          <span class="theme-number inline-block max-w-full">{{
             formatDate(props.settings.last_global_refresh, props.settings.language, t)
           }}</span>
         </template>

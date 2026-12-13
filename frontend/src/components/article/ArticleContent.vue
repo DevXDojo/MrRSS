@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onBeforeUnmount, computed, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhSpinnerGap, PhArrowUp, PhArrowElbowDownRight } from '@phosphor-icons/vue';
+import { PhSpinnerGap, PhArrowUp, PhArticle, PhArrowRight } from '@phosphor-icons/vue';
 import type { Article } from '@/types/models';
 import ArticleTitle from './parts/ArticleTitle.vue';
 import ArticleSummary from './parts/ArticleSummary.vue';
@@ -1450,7 +1450,7 @@ onBeforeUnmount(() => {
           :aria-valuenow="Math.round(readingProgress)"
         >
           <div
-            class="h-full bg-accent transition-[width] duration-100 ease-out"
+            class="h-full bg-linear-to-r from-[var(--accent-companion)] to-accent motion-safe:transition-[width] duration-100 ease-out"
             :style="{ width: `${readingProgress}%` }"
           ></div>
         </div>
@@ -1476,7 +1476,7 @@ onBeforeUnmount(() => {
           >
             <ArticleTitle
               :article="article"
-              :can-read-aloud="canReadAloud"
+              :can-read-aloud="canReadAloud && !speech?.active"
               :translated-title="showTranslations && titleTranslationEnabled ? translatedTitle : ''"
               :is-translating-title="showTranslations && isTranslatingTitle"
               :translation-enabled="translationEnabled"
@@ -1508,7 +1508,6 @@ onBeforeUnmount(() => {
                 :audio-url="article.audio_url"
                 :article-title="article.title"
                 :cover-url="audioCoverUrl"
-                :source-title="article.feed_title || store.feedMap.get(article.feed_id)?.title"
               />
               <VideoPlayer
                 v-if="article.video_url"
@@ -1547,46 +1546,26 @@ onBeforeUnmount(() => {
               @keydown.enter.stop
               @keydown.space.stop
             >
-              <div
+              <button
                 v-if="showFullTextButton"
-                class="full-text-action mt-5 flex items-center gap-2"
+                type="button"
+                :disabled="isFetchingFullArticle"
+                :aria-busy="isFetchingFullArticle"
+                class="full-text-action reader-panel group mt-5 flex w-full items-center gap-3 text-start enabled:cursor-pointer disabled:cursor-wait"
+                @click="fetchFullArticle()"
               >
-                <span
-                  class="grid size-7 shrink-0 place-items-center rounded-es-md border-s border-b border-border text-accent"
-                  aria-hidden="true"
-                >
-                  <PhArrowElbowDownRight :size="14" />
-                </span>
-                <div class="flex min-w-0 items-baseline gap-2">
-                  <button
-                    type="button"
-                    :disabled="isFetchingFullArticle"
-                    :aria-busy="isFetchingFullArticle"
-                    class="inline-flex min-h-8 min-w-0 shrink-0 items-center gap-1 rounded-sm text-sm font-medium text-accent enabled:hover:underline disabled:cursor-wait disabled:text-text-secondary"
-                    @click="fetchFullArticle()"
-                  >
-                    {{
-                      isFetchingFullArticle
-                        ? t('article.action.fetchingFullArticle')
-                        : t('article.action.fetchFullArticle')
-                    }}
-                    <PhSpinnerGap
-                      v-if="isFetchingFullArticle"
-                      :size="14"
-                      class="shrink-0 motion-safe:animate-spin"
-                      aria-hidden="true"
-                    />
-                  </button>
-                  <bdi
-                    v-if="fullTextHost"
-                    class="truncate text-xs text-text-secondary"
-                    :title="fullTextHost"
-                  >
+                <span v-if="fullTextHost" class="reader-panel-heading min-w-0">
+                  <PhArticle weight="duotone" :size="17" aria-hidden="true" />
+                  <bdi class="truncate font-medium text-[var(--ui-muted)]" :title="fullTextHost">
                     {{ fullTextHost }}
                   </bdi>
-                </div>
-                <span class="hidden h-px min-w-5 flex-1 bg-border @sm:block" aria-hidden="true"></span>
-              </div>
+                </span>
+                <span class="full-text-button">
+                  <PhSpinnerGap v-if="isFetchingFullArticle" :size="15" class="motion-safe:animate-spin" aria-hidden="true" />
+                  {{ t(isFetchingFullArticle ? 'article.action.fetchingFullArticle' : 'article.action.fetchFullArticle') }}
+                  <PhArrowRight v-if="!isFetchingFullArticle" :size="15" weight="bold" aria-hidden="true" />
+                </span>
+              </button>
               <RelatedArticles
                 v-if="showRelatedArticles"
                 :key="article.id"
@@ -1608,7 +1587,7 @@ onBeforeUnmount(() => {
         >
           <button
             v-if="showBackToTop"
-            class="absolute bottom-6 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-bg-primary text-text-secondary shadow-md transition-colors hover:bg-accent/10 hover:text-accent cursor-pointer"
+            class="absolute bottom-6 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-bg-primary text-text-secondary shadow-md transition-colors hover:bg-accent/10 hover:text-accent cursor-pointer"
             :class="showChatButton && !isChatPanelOpen ? 'right-24' : 'right-6'"
             :title="t('article.action.backToTop')"
             :aria-label="t('article.action.backToTop')"
@@ -1655,6 +1634,41 @@ onBeforeUnmount(() => {
   position: relative;
   min-width: 0;
   min-height: 0;
+}
+
+.full-text-action {
+  padding-block: 0.625rem;
+}
+
+.full-text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  margin-inline-start: auto;
+  gap: 0.5rem;
+  min-height: 2rem;
+  padding: 0.375rem 0.875rem;
+  border-radius: var(--ui-radius-control);
+  box-shadow: inset 0 0 0 1px var(--ui-strong-fill), 0 1px 2px rgb(0 0 0 / 10%);
+  background: var(--accent-fill);
+  color: white;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.full-text-action:enabled:is(:hover, :focus-visible) .full-text-button {
+  background: var(--accent-fill-hover);
+}
+
+.full-text-action:enabled:active .full-text-button {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 3px rgb(0 0 0 / 16%);
+}
+
+.full-text-action:disabled .full-text-button {
+  background: var(--ui-ink);
+  box-shadow: none;
 }
 
 .article-ending:has(> .full-text-action, > section) {

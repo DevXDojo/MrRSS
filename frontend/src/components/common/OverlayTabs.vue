@@ -38,14 +38,14 @@ async function onKeydown(event: KeyboardEvent, index: number) {
 </script>
 
 <template>
-  <div ref="tabs" class="overlay-tabs ui-segments" role="tablist" :aria-label="label">
+  <div ref="tabs" class="overlay-tabs" role="tablist" :aria-label="label">
     <button
       v-for="(item, index) in items"
       :id="`${idPrefix}-tab-${item.id}`"
       :key="item.id"
       type="button"
       role="tab"
-      class="ui-segment"
+      class="overlay-tab text-balance"
       :aria-controls="`${idPrefix}-panel-${item.id}`"
       :aria-selected="item.id === active"
       :tabindex="item.id === active ? 0 : -1"
@@ -53,8 +53,59 @@ async function onKeydown(event: KeyboardEvent, index: number) {
       @click="active = item.id"
       @keydown="onKeydown($event, index)"
     >
-      <component :is="item.icon" v-if="item.icon" :size="17" aria-hidden="true" />
+      <component
+        :is="item.icon"
+        v-if="item.icon"
+        :size="17"
+        :weight="item.id === active ? 'fill' : 'duotone'"
+        class="shrink-0"
+        aria-hidden="true"
+      />
       {{ item.label }}
     </button>
   </div>
 </template>
+
+<style scoped>
+.overlay-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  border-bottom: 1px solid var(--overlay-line);
+}
+
+.overlay-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-width: 0;
+  min-height: var(--ui-control-height);
+  margin-bottom: -1px;
+  padding: 0.375rem 0.125rem;
+  border-bottom: 2px solid transparent;
+  color: var(--ui-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.overlay-tab[aria-selected='true'] {
+  color: var(--ui-accent-text);
+  border-image: linear-gradient(90deg, var(--accent-color), var(--accent-companion)) 1;
+  font-weight: 600;
+}
+
+.overlay-tab:enabled:hover {
+  color: var(--accent-color);
+}
+
+.overlay-tab:disabled {
+  opacity: 0.55;
+}
+
+@media (pointer: coarse) {
+  .overlay-tab {
+    min-height: 2.75rem;
+  }
+}
+</style>

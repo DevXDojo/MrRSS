@@ -77,12 +77,16 @@ function handleChange(event: Event) {
 }
 
 .number-input {
-  @apply min-w-0 flex-1 border-0 bg-transparent p-0 text-start outline-none tabular-nums;
+  @apply min-w-0 flex-1 border-0 bg-transparent p-0 text-end outline-none tabular-nums;
   width: 0;
 }
 
 .number-unit {
-  @apply shrink-0 text-xs text-text-secondary;
+  @apply shrink-0 ms-0.5 text-xs text-text-secondary;
+}
+
+.number-control:focus-within .number-unit {
+  color: var(--ui-accent-text);
 }
 
 /* Remove number input spinners */

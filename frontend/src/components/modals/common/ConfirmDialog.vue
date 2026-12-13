@@ -56,7 +56,12 @@ function handleCancel() {
   >
     <!-- Body -->
     <div class="px-4 py-3 sm:px-5 sm:py-4">
-      <p :id="messageId" class="m-0 whitespace-pre-line break-words text-sm leading-relaxed text-text-primary">{{ message }}</p>
+      <p
+        :id="messageId"
+        class="m-0 whitespace-pre-line wrap-anywhere text-sm leading-relaxed text-text-primary"
+      >
+        {{ message }}
+      </p>
     </div>
 
     <!-- Footer -->

@@ -564,7 +564,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="flex flex-col flex-1 h-full bg-bg-primary">
+  <div class="flex min-w-0 flex-col flex-1 h-full bg-[var(--ui-canvas)]">
     <!-- Header -->
     <ImageGalleryHeader
       :title="galleryTitle"

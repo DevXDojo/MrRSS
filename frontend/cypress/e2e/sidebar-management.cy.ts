@@ -1,6 +1,6 @@
 /// <reference types="cypress" />
 
-function setup(savedState: Record<string, string> = {}) {
+function setup(savedState: Record<string, string> = {}, unreadTotal = 13) {
   const settings: Record<string, string> = {
     language: 'en-US',
     theme: 'light',
@@ -82,7 +82,7 @@ function setup(savedState: Record<string, string> = {}) {
     ])
   ).as('articles');
   cy.intercept('GET', '/api/articles/unread-counts', {
-    total: 13,
+    total: unreadTotal,
     feed_counts: { 1: 1, 2: 2, 3: 7, 4: 3 },
   });
   cy.intercept('GET', '/api/articles/filter-counts', {
@@ -314,6 +314,42 @@ describe('Sidebar and subscription management', () => {
     cy.readFile('cypress/downloads/mrrss-rules.json')
       .its('rules.0.name')
       .should('equal', 'Imported favorites');
+  });
+
+  it('overlaps the lower right corner of the icon with the capped unread count when changing views on a narrow screen', () => {
+    cy.viewport(360, 740);
+    setup({ FeedListExpanded: 'false' }, 123);
+    const all = '.smart-activity-bar button[title^="All Articles"]';
+    cy.get(all).should('have.attr', 'aria-current', 'page');
+    function checkCount() {
+      cy.get(all).should(($button) => {
+        const icon = $button.find('svg')[0].getBoundingClientRect();
+        const count = $button.find('.activity-count')[0];
+        const box = count.getBoundingClientRect();
+        const bounds = $button[0].getBoundingClientRect();
+        expect(count.textContent?.trim()).to.equal('99+');
+        expect(box.top).to.be.within(icon.top + icon.height / 2, icon.bottom - 1);
+        expect(box.bottom).to.be.greaterThan(icon.bottom);
+        expect(box.left).to.be.lessThan(icon.right);
+        expect(box.right).to.be.greaterThan(icon.right);
+        expect(box.bottom).to.be.at.most(bounds.bottom);
+        expect(box.left).to.be.at.least(bounds.left);
+        expect(box.right).to.be.at.most(bounds.right);
+        expect(bounds.right - box.right).to.be.at.most(3);
+        expect(getComputedStyle($button[0]).backgroundColor).to.eq('rgba(0, 0, 0, 0)');
+      });
+    }
+    checkCount();
+    const favorites = '.smart-activity-bar button[title^="Favorites"]';
+    cy.get(all).then(($all) => {
+      const selectedColor = getComputedStyle($all[0]).color;
+      cy.get(favorites).should('not.have.css', 'color', selectedColor);
+      cy.get(favorites).click();
+      cy.get(favorites).should('have.css', 'color', selectedColor);
+      cy.get(all).should('not.have.css', 'color', selectedColor);
+    });
+    cy.get(all).should('not.have.attr', 'aria-current');
+    checkCount();
   });
 
   it('keeps navigation visible with old collapsed preferences and persists one drawer state', () => {

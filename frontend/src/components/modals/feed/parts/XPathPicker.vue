@@ -342,10 +342,7 @@ onBeforeUnmount(() => {
           />
         </div>
         <aside class="space-y-4 text-sm min-w-0 lg:overflow-auto pr-1">
-          <section
-            v-if="guidedStart"
-            class="p-3 bg-[var(--overlay-inset)] rounded-xl border overlay-divider space-y-3"
-          >
+          <section v-if="guidedStart" class="py-1 space-y-3">
             <h3 class="font-semibold">{{ t('modal.feed.picker.startTitle') }}</h3>
             <p class="text-text-secondary">{{ t('modal.feed.picker.startHint') }}</p>
             <template v-if="seed && suggestions.length">
@@ -358,7 +355,7 @@ onBeforeUnmount(() => {
               <label v-if="suggestions.length > 1" class="block text-xs">
                 {{ t('modal.feed.picker.otherGroup') }}
                 <select
-                  class="input-field w-full mt-1"
+                  class="input-field w-full mt-1 font-mono"
                   :value="candidate?.path"
                   @change="
                     candidate =
@@ -373,8 +370,10 @@ onBeforeUnmount(() => {
                 </select>
               </label>
             </template>
-            <p v-else-if="seed" class="text-amber-600">{{ t('modal.feed.picker.noSuggestion') }}</p>
-            <div v-if="seed" class="space-y-2 border-t border-border pt-2 text-xs">
+            <p v-else-if="seed" class="text-[var(--overlay-warning)]">
+              {{ t('modal.feed.picker.noSuggestion') }}
+            </p>
+            <div v-if="seed" class="space-y-2 pt-2 text-xs">
               <p class="line-clamp-2">
                 {{ t('modal.feed.picker.firstExample') }} {{ previewField(seed, '.', byPath) }}
               </p>
@@ -421,7 +420,7 @@ onBeforeUnmount(() => {
                 :class="
                   active === field
                     ? 'border-accent bg-[var(--ui-selected)] text-[var(--ui-accent-text)]'
-                    : 'border-border bg-bg-primary text-text-primary hover:bg-[var(--ui-hover)]'
+                    : 'border-[var(--ui-control-border)] text-text-primary hover:bg-[var(--ui-hover)]'
                 "
                 :aria-pressed="active === field"
                 :disabled="!item"
@@ -508,7 +507,7 @@ onBeforeUnmount(() => {
                 v-for="node in ancestors"
                 :key="node.path"
                 type="button"
-                class="px-2 py-1 rounded-lg border border-border hover:text-accent break-all cursor-pointer"
+                class="px-2 py-1 font-mono text-[var(--ui-accent-text)] underline underline-offset-2 hover:bg-[var(--ui-hover)] focus-visible:bg-[var(--ui-selected)] break-all cursor-pointer"
                 :class="
                   node.path === candidate?.path
                     ? 'bg-[var(--ui-selected)] text-[var(--ui-accent-text)]'
@@ -519,7 +518,7 @@ onBeforeUnmount(() => {
                 {{ node.tag }}{{ node.classes?.length ? '.' + node.classes.join('.') : '' }}
               </button>
             </div>
-            <p v-if="candidate && !generated" class="text-amber-600 text-xs">
+            <p v-if="candidate && !generated" class="text-[var(--overlay-warning)] text-xs">
               {{
                 t(
                   fieldCalibrating
@@ -550,7 +549,11 @@ onBeforeUnmount(() => {
             <p
               v-if="displaySelection.title && displaySelection.uri"
               class="text-xs"
-              :class="validSamples.length === matches.length ? 'text-accent' : 'text-amber-600'"
+              :class="
+                validSamples.length === matches.length
+                  ? 'text-accent'
+                  : 'text-[var(--overlay-warning)]'
+              "
             >
               {{
                 t('modal.feed.picker.validSamples', {
@@ -566,7 +569,7 @@ onBeforeUnmount(() => {
               <li
                 v-for="match in highlightedItems.slice(0, 5)"
                 :key="match.path"
-                class="p-3 bg-[var(--overlay-inset)] rounded-xl border overlay-divider space-y-1"
+                class="py-1 space-y-1"
               >
                 <p class="font-medium line-clamp-2">
                   {{ previewField(match, displaySelection.title || '.', byPath).slice(0, 200) }}
@@ -586,10 +589,7 @@ onBeforeUnmount(() => {
               </li>
             </ul>
           </section>
-          <details
-            v-if="item || candidate"
-            class="border-t border-border pt-3 text-xs text-text-secondary"
-          >
+          <details v-if="item || candidate" class="pt-3 text-xs text-text-secondary">
             <summary class="cursor-pointer">{{ t('modal.feed.picker.advanced') }}</summary>
             <p v-if="generated" class="break-all mt-2">{{ generated }}</p>
             <dl class="mt-2 space-y-2">

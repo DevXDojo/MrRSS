@@ -22,7 +22,7 @@ async function snooze() {
 <template>
   <aside
     class="overflow-hidden p-4 text-text-primary sm:p-5"
-    :class="popup ? 'overlay-surface overlay-dialog' : 'partner-ad rounded-2xl border shadow-lg'"
+    :class="popup ? 'overlay-surface overlay-dialog' : 'partner-ad'"
     :aria-label="t('setting.advertisement.label')"
   >
     <div class="relative flex items-start justify-between gap-3">
@@ -65,7 +65,7 @@ async function snooze() {
           v-else-if="block.type === 'text' || block.type === 'callout'"
           class="m-0 whitespace-pre-line break-words"
           :class="{
-            'rounded-lg border border-border bg-bg-secondary p-3': block.type === 'callout',
+            'font-medium text-[var(--ui-accent-text)] py-1': block.type === 'callout',
           }"
         >
           {{ advertisementText(block.text, locale) }}
@@ -78,7 +78,9 @@ async function snooze() {
     >
       <PhTicket :size="20" class="shrink-0 text-accent" />
       <span>{{ t('setting.advertisement.coupon') }}</span>
-      <code class="select-all break-all font-bold text-accent">{{ ad.coupon_code }}</code>
+      <code class="select-all break-all font-mono font-semibold text-[var(--ui-accent-text)]">{{
+        ad.coupon_code
+      }}</code>
       <span class="w-full text-xs text-text-secondary">{{
         t('setting.advertisement.discount')
       }}</span>
@@ -105,14 +107,12 @@ async function snooze() {
 
 <style scoped>
 .partner-ad {
-  border-color: color-mix(in srgb, var(--accent-color) 45%, var(--border-color));
   background:
     radial-gradient(
       ellipse at top right,
-      color-mix(in srgb, var(--accent-color) 22%, transparent),
+      color-mix(in srgb, var(--accent-color) 6%, transparent),
       transparent 70%
     ),
     var(--bg-secondary);
-  box-shadow: 0 8px 32px color-mix(in srgb, var(--accent-color) 16%, transparent);
 }
 </style>

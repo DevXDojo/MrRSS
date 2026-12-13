@@ -103,7 +103,9 @@ onUnmounted(() => {
     <template #header>
       <div>
         <h2 class="text-base font-semibold sm:text-lg">{{ t('modal.discovery.discoverFeeds') }}</h2>
-        <p class="mt-1 break-words text-sm text-text-secondary">{{ feed.title }}</p>
+        <p class="mt-1 wrap-anywhere text-sm font-medium text-[var(--ui-accent-text)]">
+          {{ feed.title }}
+        </p>
       </div>
     </template>
 
@@ -118,7 +120,7 @@ onUnmounted(() => {
       />
 
       <!-- Error State -->
-      <div v-else-if="errorMessage" role="status" class="space-y-2 text-sm">
+      <div v-else-if="errorMessage" role="status" class="discovery-error space-y-2 text-sm">
         <p>{{ errorMessage }}</p>
         <button type="button" class="overlay-button overlay-ghost -ms-2" @click="startDiscovery">
           {{ t('modal.discovery.startDiscovery') }}

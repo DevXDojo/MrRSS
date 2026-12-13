@@ -660,8 +660,11 @@ function handleFilterDragEnd() {
       :class="isPinned ? 'feed-drawer-pinned' : 'overlay-surface feed-drawer-floating'"
     >
       <!-- Drawer Header -->
-      <div class="flex min-h-10 shrink-0 items-center justify-between gap-2 px-3 py-2 sm:py-2.5">
-        <h3 class="m-0 truncate text-base font-semibold sm:text-lg" :title="drawerTitle">
+      <div class="flex min-h-10 shrink-0 items-center justify-between gap-2 px-3 py-2 sm:px-4">
+        <h3
+          class="m-0 truncate text-base font-bold text-[var(--ui-heading)] sm:text-lg"
+          :title="drawerTitle"
+        >
           {{ drawerTitle }}
         </h3>
         <div class="flex shrink-0 items-center gap-0.5">
@@ -713,12 +716,14 @@ function handleFilterDragEnd() {
                   :aria-pressed="sidebarSortMode === mode"
                   @click="selectSidebarSortMode(mode)"
                 >
-                  <PhCheck
-                    :size="14"
-                    class="shrink-0"
-                    :class="sidebarSortMode === mode ? 'opacity-100' : 'opacity-0'"
-                  />
                   <span>{{ t(`sidebar.order.${mode}`) }}</span>
+                  <PhCheck
+                    v-if="sidebarSortMode === mode"
+                    :size="14"
+                    weight="bold"
+                    class="ms-auto shrink-0"
+                    aria-hidden="true"
+                  />
                 </button>
               </div>
             </Transition>
@@ -756,7 +761,7 @@ function handleFilterDragEnd() {
                   <PhX :size="12" />
                 </button>
                 <span class="list-search-icon" aria-hidden="true">
-                  <PhMagnifyingGlass :size="16" />
+                  <PhMagnifyingGlass :size="16" weight="bold" />
                 </span>
               </div>
               <!-- Edit Toggle Button -->
@@ -775,7 +780,7 @@ function handleFilterDragEnd() {
 
           <!-- Categories List -->
           <div
-            class="categories-list sidebar-hover-scrollbar pt-1.5 flex-1 overflow-y-auto overflow-x-hidden"
+            class="categories-list sidebar-hover-scrollbar flex-1 overflow-y-auto overflow-x-hidden"
           >
             <SidebarCategory
               v-for="[name, data] in categoryEntries(filteredTree.tree)"
@@ -966,32 +971,39 @@ function handleFilterDragEnd() {
 </template>
 
 <style scoped>
+.feed-drawer-width .toolbar-button[aria-pressed='true']:not(:hover) {
+  background-color: transparent;
+  color: var(--ui-accent-text);
+}
+
 .feed-drawer-pinned {
-  --drawer-bg: var(--ui-canvas);
-  background: var(--drawer-bg);
+  background: var(--bg-primary);
 }
 
 .feed-drawer-floating {
-  --drawer-bg: var(--overlay-paper);
   border-radius: 0 var(--overlay-dialog-radius) var(--overlay-dialog-radius) 0;
-}
-
-.categories-list {
-  padding-inline: 0.5rem;
 }
 
 .feed-drawer-width :deep(.unread-badge) {
   flex: none;
-  min-width: 1.25rem;
-  padding-inline: 0.375rem;
+  min-width: 1rem;
+  padding-inline: 0.25rem;
+  color: var(--ui-muted);
+  background-color: color-mix(in srgb, var(--text-secondary) 14%, transparent);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--text-secondary) 12%, transparent);
-  color: color-mix(in srgb, var(--text-secondary) 60%, var(--text-primary));
   font-size: 0.6875rem;
-  font-weight: 600;
-  line-height: 1.125rem;
+  font-weight: 500;
+  line-height: 1rem;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+.feed-drawer-width :deep(.category-header > .unread-badge) {
+  font-weight: 700;
+}
+
+.feed-drawer-width :deep(.active > .unread-badge) {
+  color: var(--ui-accent-text);
 }
 
 .sidebar-hover-scrollbar {
@@ -999,7 +1011,7 @@ function handleFilterDragEnd() {
 }
 
 .sidebar-hover-scrollbar::-webkit-scrollbar {
-  width: 10px;
+  width: 5px;
 }
 
 .sidebar-hover-scrollbar::-webkit-scrollbar-button {

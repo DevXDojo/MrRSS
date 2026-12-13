@@ -408,7 +408,7 @@ onBeforeUnmount(removeListeners);
       :aria-controls="isOpen ? panelId : undefined"
       @click.stop="toggle"
     >
-      <PhCalendar :size="16" />
+      <PhCalendar :size="16" :weight="isOpen ? 'fill' : 'regular'" />
     </button>
 
     <Teleport :to="panelTarget">
@@ -441,6 +441,9 @@ onBeforeUnmount(removeListeners);
           <button
             v-for="cell in cells"
             :key="cell.iso"
+            :aria-current="cell.isToday ? 'date' : undefined"
+            :aria-pressed="cell.isSelected"
+            :aria-label="formatIso(cell.iso)"
             type="button"
             class="date-picker-day"
             :class="{
@@ -484,6 +487,10 @@ onBeforeUnmount(removeListeners);
   @apply hover:text-accent;
 }
 
+.date-picker-trigger[aria-expanded='true'] {
+  color: var(--ui-accent-text);
+}
+
 .date-picker-trigger:disabled {
   @apply opacity-50 cursor-not-allowed;
 }
@@ -494,12 +501,10 @@ onBeforeUnmount(removeListeners);
 
 .date-picker-header {
   @apply flex items-center justify-between gap-1;
-  background-color: var(--overlay-inset);
-  border-radius: var(--ui-radius-control);
 }
 
 .date-picker-title {
-  @apply text-xs font-semibold text-text-primary;
+  @apply text-sm font-semibold text-text-primary tabular-nums;
 }
 
 .date-picker-nav {
@@ -508,7 +513,7 @@ onBeforeUnmount(removeListeners);
 }
 
 .date-picker-weekdays {
-  @apply grid grid-cols-7 text-[0.6875rem] font-medium text-text-tertiary text-center;
+  @apply grid grid-cols-7 text-[0.6875rem] font-medium text-text-secondary text-center;
 }
 
 .date-picker-grid {
@@ -516,7 +521,7 @@ onBeforeUnmount(removeListeners);
 }
 
 .date-picker-day {
-  @apply flex items-center justify-center h-7 border-0 rounded bg-transparent text-xs text-text-primary cursor-pointer transition-colors;
+  @apply flex items-center justify-center h-7 border-0 rounded bg-transparent text-xs tabular-nums text-text-primary cursor-pointer transition-colors;
   @apply hover:bg-bg-tertiary;
 }
 
@@ -524,19 +529,37 @@ onBeforeUnmount(removeListeners);
   @apply text-text-tertiary;
 }
 
+.date-picker-day {
+  position: relative;
+  border-radius: 50%;
+  justify-self: center;
+  width: min(100%, 1.75rem);
+}
+
 .date-picker-day.is-today {
-  color: var(--accent-color);
+  color: var(--ui-accent-text);
   font-weight: 600;
 }
 
+.date-picker-day.is-today::after {
+  content: '';
+  position: absolute;
+  bottom: 0.125rem;
+  width: 0.1875rem;
+  height: 0.1875rem;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
 .date-picker-day.is-selected {
-  background-color: var(--overlay-hover);
-  color: var(--accent-color);
+  background-color: var(--ui-strong-fill);
+  color: white;
+  box-shadow: none;
   font-weight: 600;
 }
 
 .date-picker-day.is-selected:hover {
-  background-color: color-mix(in srgb, var(--accent-color) 17%, var(--overlay-paper));
+  background-color: var(--accent-fill-hover);
 }
 
 .date-picker-day:disabled {

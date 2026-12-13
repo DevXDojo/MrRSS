@@ -62,6 +62,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
     >
       <InputControl
         :model-value="props.settings.obsidian_vault_path"
+        class="font-mono lg:w-80"
         placeholder="C:\Users\username\Documents\Obsidian Vault"
         width="w-full"
         @update:model-value="updateSetting('obsidian_vault_path', $event)"

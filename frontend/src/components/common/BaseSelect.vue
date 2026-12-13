@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onUnmounted, type PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhCaretDown, PhX, PhPlus } from '@phosphor-icons/vue';
+import { PhCaretDown, PhCheck, PhMagnifyingGlass, PhX, PhPlus } from '@phosphor-icons/vue';
 import {
   type SelectOption,
   type SelectOptionGroup,
@@ -334,7 +334,7 @@ onUnmounted(() => {
       @click="handleTriggerClick"
       @keydown="onDropdownKeydown"
     >
-      <span class="select-text truncate flex-1 text-left">
+      <span class="select-text truncate flex-1 text-left" :title="displayText">
         {{ displayText }}
       </span>
       <div class="flex items-center gap-1 flex-shrink-0">
@@ -344,7 +344,7 @@ onUnmounted(() => {
           class="select-clear"
           @click.stop="clearSelection"
         />
-        <PhCaretDown :size="14" :class="['select-arrow', { open: isOpen }]" />
+        <PhCaretDown :size="14" weight="bold" aria-hidden="true" :class="['select-arrow', { open: isOpen }]" />
       </div>
     </button>
 
@@ -361,8 +361,14 @@ onUnmounted(() => {
       >
         <!-- Search input -->
         <div v-if="searchable" class="select-search">
+          <PhMagnifyingGlass
+            :size="15"
+            class="pointer-events-none ms-2.5 shrink-0"
+            aria-hidden="true"
+          />
           <input
             ref="searchInputRef"
+            :aria-label="t('common.select.searchPlaceholder')"
             v-model="searchQuery"
             type="text"
             :placeholder="t('common.select.searchPlaceholder')"
@@ -373,7 +379,7 @@ onUnmounted(() => {
         <template v-for="(item, groupIndex) in filteredOptions" :key="groupIndex">
           <!-- Option group -->
           <template v-if="isOptionGroup(item)">
-            <div class="select-group-label">
+            <div class="select-group-label" :class="{ 'with-search': searchable }">
               {{ item.label }}
             </div>
             <div
@@ -387,6 +393,13 @@ onUnmounted(() => {
               <slot name="option" :option="option">
                 {{ option.label }}
               </slot>
+              <PhCheck
+                v-if="option.value === modelValue"
+                :size="14"
+                weight="bold"
+                class="ms-auto shrink-0"
+                aria-hidden="true"
+              />
             </div>
           </template>
 
@@ -401,6 +414,13 @@ onUnmounted(() => {
             <slot name="option" :option="item">
               {{ item.label }}
             </slot>
+            <PhCheck
+              v-if="item.value === modelValue"
+              :size="14"
+              weight="bold"
+              class="ms-auto shrink-0"
+              aria-hidden="true"
+            />
           </div>
         </template>
 

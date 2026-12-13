@@ -86,6 +86,31 @@ function openArticle() {
 }
 
 describe('Reading interactions', () => {
+  for (const layout of ['normal', 'compact', 'card', 'table']) {
+    it(`keeps feed names at regular weight in the ${layout} article list`, () => {
+      cy.viewport(1280, 800);
+      setup({
+        layout_mode: layout,
+        article_table_columns: JSON.stringify(['title', 'feed']),
+        translation_enabled: 'false',
+      });
+      const source = () => cy.contains('[data-article-id="1"] span', article.feed_title);
+      source().should('be.visible').and('have.css', 'font-weight', '400');
+      openArticle();
+      source().should('have.css', 'font-weight', '400');
+      cy.get('[data-article-id="1"].active').should(($row) => {
+        const row = $row[0];
+        const edge = row.querySelector(':scope > td:first-child') ?? row;
+        const marker = getComputedStyle(edge, '::before');
+        expect(marker.borderLeftStyle).to.equal('solid');
+        expect(marker.borderLeftWidth).to.equal('3px');
+      });
+      cy.get('[data-article-id="1"].active')
+        .find('.article-title, .card-title, button[aria-current] span.min-w-0')
+        .should('have.css', 'font-weight', '400');
+    });
+  }
+
   it('aligns the feed and article search bars while keeping the feed list filter and editor', () => {
     cy.viewport(1120, 760);
     setup({ translation_enabled: 'false' }, 'global', false, {
@@ -95,6 +120,7 @@ describe('Reading interactions', () => {
     });
 
     const sidebar = '[role="complementary"][aria-label="Feeds"]';
+    cy.get(`${sidebar} h3 svg, .article-list h3 svg`).should('not.exist');
     const feedSearch = `${sidebar} input[aria-label^="Search feeds"]`;
     cy.get(`${feedSearch}, [data-search-input]`).should(($inputs) => {
       expect($inputs).to.have.length(2);
@@ -761,6 +787,22 @@ describe('Reading interactions', () => {
       cy.get('[role="dialog"][aria-modal="true"]').should('not.exist');
     });
   }
+
+  it('keeps the unread marker and platform outside the gallery thumbnail', () => {
+    setup();
+    cy.intercept('GET', '/api/articles/images*', [
+      { ...article, video_url: 'https://www.bilibili.com/video/BV12345' },
+    ]).as('videos');
+    cy.get('[title="Multimedia Gallery"]').click();
+    cy.wait('@videos');
+    cy.get('[data-gallery-article="1"]').should(($card) => {
+      const thumbnail = $card.find('img[alt="English title"]')[0].getBoundingClientRect();
+      for (const selector of ['[data-testid="gallery-unread-badge"]', 'img[alt="Bilibili"]']) {
+        const marker = $card.find(selector)[0].getBoundingClientRect();
+        expect(marker.top).to.be.at.least(thumbnail.bottom);
+      }
+    });
+  });
 
   it('allows an explicit rendered feed preference to override global external mode', () => {
     setup({ default_view_mode: 'external' }, 'rendered');

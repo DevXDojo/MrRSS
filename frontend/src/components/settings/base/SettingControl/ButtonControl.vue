@@ -24,13 +24,14 @@ async function handleClick() {
 <template>
   <button
     type="button"
-    class="btn shrink-0"
+    class="btn max-w-full shrink-0"
     :class="
       type === 'primary'
         ? 'overlay-button overlay-primary'
         : ['btn-secondary', { 'is-danger': type === 'danger' }]
     "
     :disabled="disabled || loading"
+    :aria-busy="loading"
     @click="handleClick"
   >
     <component
@@ -40,7 +41,7 @@ async function handleClick() {
       class="shrink-0"
       :class="{ 'animate-spin': loading }"
     />
-    <span v-if="label">{{ label }}</span>
-    <span v-if="loading">{{ '...' }}</span>
+    <span v-if="label" class="min-w-0 wrap-anywhere">{{ label }}</span>
+    <span v-if="loading && !icon">{{ '...' }}</span>
   </button>
 </template>

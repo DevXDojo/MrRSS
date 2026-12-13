@@ -55,6 +55,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
     >
       <InputControl
         :model-value="props.settings.zotero_user_id"
+        class="tabular-nums tracking-wide"
         :placeholder="t('setting.plugins.zotero.userIdPlaceholder')"
         width="lg"
         @update:model-value="updateSetting('zotero_user_id', $event)"

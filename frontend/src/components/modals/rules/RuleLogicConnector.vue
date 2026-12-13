@@ -41,22 +41,19 @@ const logicOptions: Array<{ value: 'and' | 'or'; labelKey: string }> = [
 .logic-branch {
   @apply flex items-center gap-2;
   padding-block: 0.125rem;
-  border-inline-start: 2px solid var(--overlay-line);
-}
-
-.logic-branch::before {
-  content: '';
-  width: 0.625rem;
-  border-block-end: 1px solid var(--overlay-line);
 }
 
 .logic-connector {
   --ui-control-height: 1.625rem;
-  padding: 0.1875rem;
 }
 
 .logic-btn {
   padding-inline: 0.5rem;
   font-size: 0.75rem;
+}
+.logic-btn[aria-pressed='true'] {
+  color: white;
+  background-color: var(--ui-strong-fill);
+  font-weight: 650;
 }
 </style>

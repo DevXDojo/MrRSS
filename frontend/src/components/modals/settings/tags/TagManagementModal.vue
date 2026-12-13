@@ -3,7 +3,7 @@ import { computed, ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAppStore } from '@/stores/app';
 import type { Tag } from '@/types/models';
-import { PhPencil, PhTrash } from '@phosphor-icons/vue';
+import { PhPencil, PhTrash, PhTag } from '@phosphor-icons/vue';
 import BaseModal from '@/components/common/BaseModal.vue';
 import ModalFooter from '@/components/common/ModalFooter.vue';
 import TagFormModal from './TagFormModal.vue';
@@ -186,16 +186,16 @@ function close() {
           <li
             v-for="tag in visibleTags"
             :key="tag.id"
-            class="flex min-w-0 items-center gap-2 py-1.5"
+            class="flex min-w-0 items-center gap-2 px-2 py-1.5 hover:bg-[var(--ui-hover)] focus-within:text-accent"
           >
             <span
-              class="size-2.5 shrink-0 rounded-full"
+              class="size-3 shrink-0 rounded-full ring-1 ring-[var(--overlay-line)]"
               :style="{ backgroundColor: tag.color }"
               aria-hidden="true"
             />
             <div class="min-w-0 flex-1">
               <span class="block break-words text-sm font-medium">{{ tag.name }}</span>
-              <span class="block text-xs text-text-secondary">
+              <span class="block text-xs text-text-secondary tabular-nums">
                 {{ t('modal.tag.assignedFeeds', { count: getFeedCount(tag) }) }}
               </span>
             </div>
@@ -224,7 +224,12 @@ function close() {
           {{ t('common.select.noResults') }}
         </p>
       </template>
-      <p v-else class="py-2 text-sm text-text-secondary" data-testid="tag-management-empty">
+      <p
+        v-else
+        class="flex items-center gap-3 py-2 text-sm text-text-secondary"
+        data-testid="tag-management-empty"
+      >
+        <PhTag :size="26" weight="duotone" class="text-[var(--ui-ink)]" aria-hidden="true" />
         {{ t('modal.tag.noTags') }}
       </p>
     </div>

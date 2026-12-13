@@ -55,8 +55,7 @@ const boxClass = computed(() => {
 <style scoped>
 @reference "../../../style.css";
 .tip-box {
-  @apply py-2.5 px-3 border;
-  border-radius: var(--ui-radius-surface);
+  @apply py-2.5 px-[var(--settings-row-inline,0.75rem)];
 }
 
 .tip-box-header {
@@ -77,7 +76,7 @@ const boxClass = computed(() => {
 }
 
 .tip-box-content {
-  @apply text-xs sm:text-sm text-text-secondary ps-6;
+  @apply wrap-anywhere text-xs sm:text-sm leading-relaxed text-[var(--ui-muted)] ps-6;
 }
 
 .tip-box-content :deep(p) {
@@ -111,11 +110,6 @@ const boxClass = computed(() => {
 
 .tip-box-tip {
   --tip-color: var(--overlay-success);
-}
-
-.tip-box {
-  background-color: color-mix(in srgb, var(--tip-color) 6%, var(--bg-primary));
-  border-color: color-mix(in srgb, var(--tip-color) 24%, var(--bg-primary));
 }
 
 .tip-box-header {

@@ -40,6 +40,18 @@ describe('Theme color', () => {
     });
 
     openGeneralSettings();
+    // A preference must look editable even before hovering or opening it.
+    cy.get(themeSetting)
+      .find('button.select-trigger')
+      .should(($trigger) => {
+        const style = getComputedStyle($trigger[0]);
+        expect(style.borderStyle).to.eq('solid');
+        expect(parseFloat(style.borderWidth)).to.be.at.least(1);
+        expect(style.borderColor).not.to.eq('rgba(0, 0, 0, 0)');
+        expect(style.borderColor).not.to.eq(style.backgroundColor);
+      })
+      .find('.select-arrow')
+      .should('be.visible');
     cy.get(colorSetting).find('input:checked').should('have.value', 'blue');
     cy.contains(colorSetting + ' label', 'Tech Blue').should('be.visible');
     cy.contains(colorSetting + ' label', 'Twilight Purple').click();

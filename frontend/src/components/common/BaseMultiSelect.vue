@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onUnmounted, type PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhCaretDown, PhCheck, PhChecks, PhPlus } from '@phosphor-icons/vue';
+import {
+  PhCaretDown,
+  PhCheck,
+  PhChecks,
+  PhMagnifyingGlass,
+  PhPlus,
+  PhX,
+} from '@phosphor-icons/vue';
 import { type SelectOption, flattenOptions } from '@/types/select';
 import { useSelect } from '@/composables/ui/useSelect';
 import './select.css';
@@ -255,14 +262,16 @@ onUnmounted(() => {
         v-for="option in selectedOptions"
         :key="option.value"
         class="select-chip"
-        :style="{
-          backgroundColor: option.color || 'var(--accent-color)',
-          color: 'white',
-        }"
+        :style="{ '--chip-color': option.color || 'var(--accent-color)' }"
       >
-        {{ option.label }}
-        <button type="button" class="hover:text-gray-200 ml-1" @click.stop="toggleOption(option)">
-          ×
+        <span class="min-w-0 wrap-anywhere">{{ option.label }}</span>
+        <button
+          type="button"
+          class="grid size-5 shrink-0 place-items-center text-text-secondary hover:text-[var(--overlay-danger)]"
+          :aria-label="t('common.clear') + ' ' + option.label"
+          @click.stop="toggleOption(option)"
+        >
+          <PhX :size="13" weight="bold" aria-hidden="true" />
         </button>
       </span>
     </div>
@@ -283,7 +292,7 @@ onUnmounted(() => {
       <span class="select-text truncate flex-1 text-left">
         {{ displayText }}
       </span>
-      <PhCaretDown :size="14" :class="['select-arrow', { open: isOpen }]" />
+      <PhCaretDown :size="14" weight="bold" aria-hidden="true" :class="['select-arrow', { open: isOpen }]" />
     </button>
 
     <!-- Dropdown menu -->
@@ -299,8 +308,14 @@ onUnmounted(() => {
       >
         <!-- Search input -->
         <div v-if="searchable" class="select-search">
+          <PhMagnifyingGlass
+            :size="15"
+            class="pointer-events-none ms-2.5 shrink-0"
+            aria-hidden="true"
+          />
           <input
             ref="searchInputRef"
+            :aria-label="t('common.select.searchPlaceholder')"
             v-model="searchQuery"
             type="text"
             :placeholder="t('common.select.searchPlaceholder')"

@@ -52,7 +52,7 @@ const homepage = computed(() => {
             class="size-4 shrink-0"
             @error="iconFailed = true"
           />
-          <PhRss v-else :size="16" class="shrink-0 text-text-secondary" aria-hidden="true" />
+          <PhRss v-else :size="16" class="shrink-0 text-[var(--ui-warm)]" aria-hidden="true" />
           <span class="min-w-0">{{ feed.name }}</span>
         </label>
       </h3>
@@ -86,7 +86,15 @@ const homepage = computed(() => {
 </template>
 
 <style scoped>
+.discovery-row:is(:hover, :focus-within) {
+  background: var(--ui-hover);
+}
+
 .discovery-row:has(input:checked) {
-  background-color: var(--overlay-hover);
+  background: var(--ui-tint);
+}
+
+.discovery-row:has(input:checked) h3 {
+  color: var(--ui-accent-text);
 }
 </style>

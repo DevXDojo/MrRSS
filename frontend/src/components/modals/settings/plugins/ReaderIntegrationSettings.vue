@@ -160,19 +160,26 @@ onBeforeUnmount(() => {
       <SubSettingItem :data-setting-id="provider + '.syncNow'" :title="t('setting.freshrss.syncNow')" :description="t('setting.freshrss.syncNowDesc')">
         <template #meta>
           {{ t('setting.freshrss.lastSync') }}:
-          {{ lastSync ? new Date(lastSync).toLocaleString() : t('setting.freshrss.never') }}
+          <span class="theme-number">{{
+            lastSync ? new Date(lastSync).toLocaleString() : t('setting.freshrss.never')
+          }}</span>
         </template>
         <template #extraInfo>
           <div
             v-if="lastError && !syncing"
-            class="mt-1 text-xs text-red-600 dark:text-red-400"
+            class="mt-1 wrap-anywhere text-xs text-[var(--overlay-danger)]"
             role="status"
           >
             {{ t(`setting.freshrss.syncErrors.${lastError}`) }}
           </div>
         </template>
-        <button class="btn-secondary" :disabled="syncing" @click="syncNow">
-          <PhArrowClockwise :size="16" :class="{ 'animate-spin': syncing }" />
+        <button
+          class="btn-secondary aria-busy:text-[var(--ui-accent-text)]"
+          :aria-busy="syncing"
+          :disabled="syncing"
+          @click="syncNow"
+        >
+          <PhArrowClockwise :size="16" :class="{ 'motion-safe:animate-spin': syncing }" />
           {{ t(syncing ? 'setting.freshrss.syncing' : 'setting.freshrss.sync') }}
         </button>
       </SubSettingItem>

@@ -189,7 +189,7 @@ function handleRefreshModeChange(value: string | number) {
       </div>
 
       <!-- Custom Proxy Configuration -->
-      <div v-if="props.proxyMode === 'custom'" class="space-y-2.5 pl-3 border-l-2 border-accent/30">
+      <div v-if="props.proxyMode === 'custom'" class="space-y-2.5 ps-4">
         <!-- Proxy Type -->
         <div>
           <label class="block mb-1 text-xs font-medium text-text-secondary">
@@ -285,7 +285,7 @@ function handleRefreshModeChange(value: string | number) {
       </div>
 
       <!-- Custom Refresh Interval -->
-      <div v-if="props.refreshMode === 'custom'" class="pl-3 border-l-2 border-accent/30">
+      <div v-if="props.refreshMode === 'custom'" class="ps-4">
         <label class="block mb-1 text-xs font-medium text-text-secondary">
           {{ t('modal.feed.refreshInterval') }}
         </label>
@@ -319,12 +319,10 @@ function handleRefreshModeChange(value: string | number) {
 <style scoped>
 .advanced-settings {
   margin-top: 0.75rem;
-  border: 1px solid var(--overlay-line);
-  border-radius: var(--ui-radius-surface);
 }
 
 .advanced-row {
-  padding: 0.875rem;
+  padding-block: 0.75rem;
 }
 
 .advanced-row + .advanced-row {

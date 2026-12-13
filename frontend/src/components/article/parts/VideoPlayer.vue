@@ -73,15 +73,17 @@ function openInNewTab() {
 </script>
 
 <template>
-  <div class="overflow-hidden reader-panel" @keydown.enter.stop @keydown.space.stop>
+  <div class="overflow-hidden" @keydown.enter.stop @keydown.space.stop>
     <div class="relative aspect-video w-full bg-bg-tertiary">
       <button
         v-if="videoSource && isBilibili && !videoRequested"
         type="button"
-        class="group absolute inset-0 flex w-full cursor-pointer flex-col items-center justify-center gap-2.5 text-sm font-medium text-text-primary focus-visible:-outline-offset-4"
+        class="group absolute inset-0 bg-[radial-gradient(ellipse_at_center,color-mix(in_srgb,var(--accent-fill)_30%,#202531),#101318)] flex w-full cursor-pointer flex-col items-center justify-center gap-2.5 text-sm font-medium text-white focus-visible:-outline-offset-4"
         @click="videoRequested = true"
       >
-        <span class="grid size-11 place-items-center rounded-full border border-border bg-bg-primary text-accent transition-colors group-hover:border-accent">
+        <span
+          class="grid size-11 place-items-center rounded-full bg-white ring-4 ring-white/15 group-hover:ring-white/25 text-[var(--accent-fill)] transition-colors group-hover:bg-[var(--accent-fill)] group-hover:text-white"
+        >
           <PhPlay :size="19" weight="fill" class="ms-0.5" aria-hidden="true" />
         </span>
         {{ t('article.videoPlayer.loadVideo') }}

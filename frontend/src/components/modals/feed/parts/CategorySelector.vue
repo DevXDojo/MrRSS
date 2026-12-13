@@ -64,10 +64,11 @@ function handleAddCategory(categoryName: string) {
 </script>
 
 <template>
-  <div class="mb-3 sm:mb-4">
-    <label class="block mb-1 sm:mb-1.5 font-medium text-sm text-text-primary">{{
-      t('common.form.category')
-    }}</label>
+  <div class="group mb-3 min-w-0 sm:mb-4">
+    <label
+      class="block mb-1 sm:mb-1.5 font-medium text-sm text-text-primary group-focus-within:text-[var(--ui-accent-text)]"
+      >{{ t('common.form.category') }}</label
+    >
 
     <!-- Using BaseSelect with add new option support -->
     <BaseSelect
@@ -93,7 +94,7 @@ function handleAddCategory(categoryName: string) {
       />
       <button
         type="button"
-        class="overlay-button overlay-secondary"
+        class="overlay-button overlay-secondary shrink-0"
         @click="
           emit('update:showCustomCategory', false);
           emit('update:categorySelection', '');

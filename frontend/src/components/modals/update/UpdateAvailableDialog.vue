@@ -109,23 +109,27 @@ function openReleasePage() {
     @close="handleClose"
   >
     <div class="px-4 py-3 sm:px-5 sm:py-4">
-      <dl class="grid grid-cols-2 gap-3">
-        <div class="min-w-0">
+      <dl class="grid grid-cols-2 gap-2">
+        <div class="min-w-0 py-2">
           <dt class="text-xs text-text-secondary">{{ t('setting.update.currentVersion') }}</dt>
-          <dd class="break-words text-sm font-medium tabular-nums">
+          <dd class="mt-1 wrap-anywhere text-lg font-medium tabular-nums">
             {{ updateInfo.current_version }}
           </dd>
         </div>
-        <div class="min-w-0">
+        <div class="min-w-0 border-s border-border ps-4 py-2">
           <dt class="text-xs text-text-secondary">{{ t('setting.update.latestVersion') }}</dt>
-          <dd class="break-words text-xl font-semibold tabular-nums text-accent">
+          <dd
+            class="mt-1 wrap-anywhere text-lg font-semibold tabular-nums text-[var(--ui-accent-text)]"
+          >
             {{ updateInfo.latest_version }}
           </dd>
         </div>
       </dl>
 
       <div v-if="props.downloadingUpdate" class="mt-4" data-testid="update-download-progress">
-        <div class="mb-1 flex items-center justify-between text-xs text-text-secondary">
+        <div
+          class="mb-1 flex items-center justify-between text-xs text-text-secondary tabular-nums"
+        >
           <span>{{ t('common.action.downloading') }}</span>
           <span>
             {{
@@ -140,7 +144,10 @@ function openReleasePage() {
           :value="props.downloadProgressKnown ? normalizedDownloadProgress : undefined"
           max="100"
         ></progress>
-        <div v-if="props.downloadProgressKnown" class="mt-1 text-right text-xs text-text-secondary">
+        <div
+          v-if="props.downloadProgressKnown"
+          class="mt-1 text-right text-xs text-text-secondary tabular-nums"
+        >
           {{ downloadSizeLabel }}
         </div>
       </div>
@@ -209,9 +216,12 @@ function openReleasePage() {
   background: var(--bg-tertiary);
 }
 
-.download-progress::-webkit-progress-value,
+.download-progress::-webkit-progress-value {
+  background: linear-gradient(90deg, var(--accent-color), var(--accent-companion));
+}
+
 .download-progress::-moz-progress-bar {
-  background: var(--accent-color);
+  background: linear-gradient(90deg, var(--accent-color), var(--accent-companion));
 }
 
 .download-progress:indeterminate {
@@ -236,6 +246,12 @@ function openReleasePage() {
   }
   50% {
     opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .download-progress:indeterminate,
+  .animate-spin {
+    animation: none;
   }
 }
 </style>

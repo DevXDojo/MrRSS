@@ -120,18 +120,22 @@ onBeforeUnmount(() => {
       </button>
       <span class="list-search-icon" aria-hidden="true">
         <PhSpinner v-if="isSearching" :size="16" class="animate-spin" />
-        <PhMagnifyingGlass v-else :size="16" />
+        <PhMagnifyingGlass v-else :size="16" weight="bold" />
       </span>
     </div>
 
     <div
       v-if="hasResults"
-      class="px-3 py-1.5 text-xs text-accent flex items-center gap-1 border-t border-border/50"
+      class="px-3 py-1.5 text-xs text-[var(--ui-accent-text)] flex items-center gap-1.5"
       role="status"
     >
       <PhMagnifyingGlass :size="12" />
       <span>{{ t('localSearch.showingResults') }}</span>
-      <button type="button" class="ml-1 underline hover:text-accent/80" @click="clearSearch">
+      <button
+        type="button"
+        class="ms-auto shrink-0 font-medium hover:underline"
+        @click="clearSearch"
+      >
         {{ t('common.clear') }}
       </button>
     </div>

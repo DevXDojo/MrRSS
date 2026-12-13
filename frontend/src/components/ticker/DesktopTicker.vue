@@ -522,25 +522,22 @@ onUnmounted(() => {
   border-radius: 8px;
 }
 .ticker-headline.is-read {
-  opacity: 0.65;
+  opacity: 0.76;
 }
 .ticker-source {
   max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 10px;
-  font-weight: 650;
+  font-weight: 400;
   letter-spacing: 0.02em;
-  padding: 3px 6px;
-  border-radius: 4px;
   color: var(--ticker-chrome);
-  background: color-mix(in srgb, var(--ticker-chrome) 8%, transparent);
   text-decoration: none;
 }
 .ticker-time {
   color: var(--ticker-chrome);
-  opacity: 0.5;
-  font-size: 10px;
+  opacity: 0.78;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 .ticker-separator {

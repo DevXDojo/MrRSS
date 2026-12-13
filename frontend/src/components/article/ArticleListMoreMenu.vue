@@ -137,7 +137,7 @@ onBeforeUnmount(() => {
         @keydown.space.stop
       >
         <div
-          class="overlay-heading overlay-heading--soft flex flex-wrap items-center justify-between gap-x-2 px-3 py-2.5"
+          class="overlay-heading flex flex-wrap items-center justify-between gap-x-2 px-3 py-2.5"
         >
           <span :id="`${id}-title`" class="text-sm font-semibold">{{
             t('article.list.options')
@@ -145,7 +145,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="space-y-2 px-3 pb-2">
           <fieldset class="min-w-0">
-            <legend class="mb-1 text-xs font-medium text-text-secondary">
+            <legend class="mb-1 text-xs font-semibold text-[var(--ui-muted)]">
               {{ t('article.list.sorting.label') }}
             </legend>
             <div class="more-choices ui-segments">
@@ -161,6 +161,7 @@ onBeforeUnmount(() => {
                 <span class="more-choice ui-segment">
                   <component
                     :is="order === 'newest' ? PhSortDescending : PhSortAscending"
+                    :weight="sortOrder === order ? 'bold' : 'regular'"
                     :size="16"
                     aria-hidden="true"
                   />
@@ -170,7 +171,7 @@ onBeforeUnmount(() => {
             </div>
           </fieldset>
           <fieldset class="min-w-0">
-            <legend class="mb-1 text-xs font-medium text-text-secondary">
+            <legend class="mb-1 text-xs font-semibold text-[var(--ui-muted)]">
               {{ t('article.list.grouping.label') }}
             </legend>
             <div class="more-choices ui-segments">
@@ -200,11 +201,17 @@ onBeforeUnmount(() => {
               emit('filter');
             "
           >
-            <PhFunnel :size="16" :class="filterCount ? 'text-accent' : 'text-text-secondary'" />
+            <PhFunnel
+              :size="16"
+              :weight="filterCount ? 'fill' : 'regular'"
+              :class="filterCount ? 'text-accent' : 'text-text-secondary'"
+            />
             <span class="flex-1">{{ t('modal.filter.filter') }}</span>
-            <span v-if="filterCount" class="text-xs font-medium tabular-nums text-accent">{{
-              filterCount
-            }}</span>
+            <span
+              v-if="filterCount"
+              class="px-1 text-xs font-semibold tabular-nums text-[var(--ui-accent-text)]"
+              >{{ filterCount }}</span
+            >
             <PhCaretRight :size="14" class="text-text-secondary" />
           </button>
           <button
@@ -238,7 +245,7 @@ onBeforeUnmount(() => {
               emit('report');
             "
           >
-            <PhSparkle :size="16" class="text-accent" />
+            <PhSparkle weight="duotone" :size="16" class="text-accent" />
             <span class="flex-1">{{ t('article.report.title') }}</span>
             <PhCaretRight :size="14" class="text-text-secondary" />
           </button>

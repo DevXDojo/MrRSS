@@ -239,4 +239,12 @@ onUnmounted(() => {
 .overlay-fade-leave-from {
   opacity: 1;
 }
+@media (prefers-reduced-motion: reduce) {
+  .drawer-position-enter-active,
+  .drawer-position-leave-active,
+  .overlay-fade-enter-active,
+  .overlay-fade-leave-active {
+    transition: none;
+  }
+}
 </style>

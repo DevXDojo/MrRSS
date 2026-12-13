@@ -10,5 +10,9 @@ const source = computed(() =>
 );
 </script>
 <template>
-  <img :src="source" :alt="provider === 'miniflux' ? 'Miniflux' : 'FreshRSS'" />
+  <img
+    :class="{ 'adaptive-logo': provider === 'miniflux' }"
+    :src="source"
+    :alt="provider === 'miniflux' ? 'Miniflux' : 'FreshRSS'"
+  />
 </template>

@@ -43,7 +43,6 @@ const widthClass = (width?: string) => {
     :class="[
       widthClass(width),
       {
-        'border-red-500': typeof error === 'boolean' ? error : error,
         'opacity-50 cursor-not-allowed': disabled,
       },
     ]"
@@ -52,9 +51,13 @@ const widthClass = (width?: string) => {
     :placeholder="placeholder"
     :disabled="disabled"
     :required="required"
+    :aria-invalid="Boolean(error) || undefined"
     @input="handleInput"
   />
-  <div v-if="typeof error === 'string' && error" class="text-red-500 text-xs mt-1">
+  <div
+    v-if="typeof error === 'string' && error"
+    class="mt-1 wrap-anywhere text-xs text-[var(--overlay-danger)]"
+  >
     {{ error }}
   </div>
 </template>

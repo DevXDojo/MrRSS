@@ -4,7 +4,6 @@ import { useAppStore } from '@/stores/app';
 import type { SettingsData } from '@/types/settings';
 import { useSettingsAutoSave } from '@/composables/core/useSettingsAutoSave';
 import { useI18n } from 'vue-i18n';
-import { PhPuzzlePiece } from '@phosphor-icons/vue';
 import { SettingGroup } from '@/components/settings';
 import ObsidianSettings from './ObsidianSettings.vue';
 import NotionSettings from './NotionSettings.vue';
@@ -57,7 +56,7 @@ onBeforeUnmount(() => window.removeEventListener('settings-updated', handleSaved
 </script>
 
 <template>
-  <SettingGroup class="plugin-settings" :icon="PhPuzzlePiece" :title="t('setting.tab.plugins')">
+  <SettingGroup class="plugin-settings" :title="t('setting.tab.plugins')">
     <ObsidianSettings :settings="settings" @update:settings="handleUpdateSettings" />
 
     <NotionSettings :settings="settings" @update:settings="handleUpdateSettings" />
@@ -84,8 +83,20 @@ onBeforeUnmount(() => window.removeEventListener('settings-updated', handleSaved
 
 <style scoped>
 @reference "../../../../style.css";
+.plugin-settings :deep(.setting-group-header) {
+  @apply sr-only;
+}
+
 .plugin-settings :deep(.setting-group-children > * + :not(.nested-settings-container)) {
   border-top: 1px solid var(--ui-line);
 }
 
+.plugin-settings :deep(.setting-item-copy > :first-child:where(img, svg, .setting-row-logo)) {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.plugin-settings :deep(.setting-item-copy > .adaptive-logo) {
+  background: var(--bg-primary);
+}
 </style>

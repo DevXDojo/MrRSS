@@ -36,11 +36,16 @@ onBeforeUnmount(() => {
 
 <template>
   <div v-if="visible" class="flex items-start gap-2 text-xs text-text-secondary" role="status">
-    <PhClock v-if="seconds" :size="14" class="mt-0.5 shrink-0" />
-    <PhTranslate v-else :size="14" class="mt-0.5 shrink-0" />
+    <PhClock
+      v-if="seconds"
+      weight="duotone"
+      :size="14"
+      class="mt-0.5 shrink-0 text-[var(--ui-accent-text)]"
+    />
+    <PhTranslate v-else :size="14" class="mt-0.5 shrink-0 text-[var(--ui-accent-text)]" />
     <div>
       <span>{{ t(seconds ? 'article.translation.waiting' : 'article.translation.resuming') }}</span>
-      <span v-if="seconds" aria-hidden="true" aria-live="off" class="ml-1">
+      <span v-if="seconds" aria-hidden="true" aria-live="off" class="ml-1 font-medium tabular-nums">
         {{ t('article.translation.retryCountdown', { seconds }) }}
       </span>
     </div>

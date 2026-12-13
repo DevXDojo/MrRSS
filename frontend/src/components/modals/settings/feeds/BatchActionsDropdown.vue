@@ -49,7 +49,7 @@ function handleAction(action: string) {
     :disabled="disabled"
     @click="toggleMenu"
   >
-    <PhDotsThree :size="16" aria-hidden="true" />
+    <PhDotsThree weight="bold" :size="16" aria-hidden="true" />
   </button>
   <Teleport to="body">
     <ContextMenu
@@ -69,5 +69,8 @@ function handleAction(action: string) {
 .batch-more-btn {
   min-height: var(--ui-control-height);
   inline-size: var(--ui-control-height);
+}
+.batch-more-btn[aria-expanded='true'] {
+  color: var(--ui-accent-text);
 }
 </style>

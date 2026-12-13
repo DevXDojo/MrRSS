@@ -243,20 +243,25 @@ function handleImageError(event: Event) {
   @apply flex-1 bg-bg-primary border overflow-hidden cursor-pointer;
   border-color: var(--overlay-line);
   border-radius: var(--ui-radius-surface);
-  box-shadow: var(--ui-shadow);
-  transition: border-color var(--ui-transition-fast);
+  transition:
+    border-color var(--ui-transition-fast),
+    box-shadow var(--ui-transition-fast);
   display: flex;
   flex-direction: column;
   position: relative;
 }
 
-.article-card-item:hover {
-  border-color: var(--accent-color);
+.article-card-item:is(:hover, :focus-within) {
+  border-color: var(--ui-hairline);
+  box-shadow: var(--ui-shadow);
 }
 
-.article-card-item:is(.active, .selected) {
+.article-card-item:not(.active):is(:hover, :focus-within) .card-title {
+  color: var(--ui-accent-text);
+}
+
+.article-card-item.selected {
   border-color: var(--accent-color);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-color) 25%, transparent);
 }
 
 .article-card-item.hidden-article {
@@ -265,7 +270,7 @@ function handleImageError(event: Event) {
 
 /* Thumbnail area - fixed height */
 .card-thumbnail {
-  @apply w-full bg-bg-secondary relative overflow-hidden flex-shrink-0 border-b border-border;
+  @apply w-full bg-bg-secondary relative overflow-hidden flex-shrink-0;
   aspect-ratio: 16 / 9;
   max-height: 11rem;
 }
@@ -363,7 +368,8 @@ function handleImageError(event: Event) {
 }
 
 .feed-name {
-  @apply font-medium truncate flex-1;
+  @apply font-normal truncate flex-1;
+  color: var(--ui-accent-text);
 }
 
 .publish-date {

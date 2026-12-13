@@ -19,7 +19,6 @@ import StatisticsTab from './settings/statistics/StatisticsTab.vue';
 import AboutTab from './settings/about/AboutTab.vue';
 import DiscoverAllFeedsModal from './discovery/DiscoverAllFeedsModal.vue';
 import {
-  PhGear,
   PhSlidersHorizontal,
   PhBookOpen,
   PhRss,
@@ -511,10 +510,12 @@ function handleDiscoverAll() {
       :inert="editorOpen"
     >
       <div
-        class="settings-header overlay-heading overlay-heading--soft overlay-divider grid min-h-14 grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_minmax(12rem,20rem)_minmax(0,1fr)] items-center gap-2 border-b px-4 py-2 shrink-0"
+        class="settings-header overlay-heading overlay-divider grid min-h-13 grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_minmax(12rem,20rem)_minmax(0,1fr)] items-center gap-2 border-b px-4 py-2 shrink-0"
       >
-        <h3 :id="settingsTitleId" class="m-0 flex items-center gap-2 justify-self-start text-base font-semibold">
-          <PhGear :size="22" weight="duotone" class="text-accent" aria-hidden="true" />
+        <h3
+          :id="settingsTitleId"
+          class="m-0 justify-self-start text-base font-semibold text-[var(--ui-heading)]"
+        >
           {{ t('setting.tab.settingsTitle') }}
         </h3>
         <button
@@ -541,11 +542,12 @@ function handleDiscoverAll() {
       <div class="flex flex-col sm:flex-row flex-1 min-h-0 min-w-0 overflow-hidden">
         <!-- Sidebar Navigation -->
         <div
+          :class="{ 'has-artwork': ['search', 'about', 'statistics'].includes(activeTab) }"
           class="settings-rail w-full shrink-0 overflow-x-auto border-b border-border sm:w-40 sm:overflow-x-hidden sm:overflow-y-auto sm:border-r sm:border-b-0 lg:w-46"
         >
           <nav
             ref="settingsNavigationRef"
-            class="flex w-max gap-1 p-2 sm:block sm:w-full sm:space-y-1 sm:p-3"
+            class="flex w-max shrink-0 gap-1 p-2 sm:block sm:w-full sm:space-y-1 sm:p-3"
             :aria-label="t('setting.tab.settingsTitle')"
           >
             <button
@@ -572,7 +574,7 @@ function handleDiscoverAll() {
               <component
                 :is="tabIcons[tab]"
                 :size="18"
-                :weight="activeTab === tab ? 'duotone' : 'regular'"
+                :weight="activeTab === tab ? 'fill' : 'duotone'"
               />
               <span>{{ t(settingsTabLabels[tab]) }}</span>
             </button>
@@ -582,13 +584,13 @@ function handleDiscoverAll() {
         <!-- Content Area -->
         <div
           ref="settingsContentRef"
-          class="overlay-focus-anchor settings-content min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 sm:px-6 sm:py-5 lg:px-8 lg:py-6 scroll-smooth overscroll-contain"
+          class="overlay-focus-anchor settings-content min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 sm:px-6 sm:py-5 scroll-smooth overscroll-contain"
           :class="{ 'settings-content-glow': activeTab === 'search' || activeTab === 'about' }"
           tabindex="-1"
           data-settings-content
           @click.capture="recordSettingAction"
         >
-          <h2 v-if="activeTab !== 'search' && activeTab !== 'statistics' && activeTab !== 'about'" class="settings-page-title">
+          <h2 v-if="activeTab !== 'search' && activeTab !== 'about'" class="settings-page-title">
             {{ t(settingsTabLabels[activeTab]) }}
           </h2>
           <SettingsSearch
@@ -605,7 +607,7 @@ function handleDiscoverAll() {
           <p
             v-if="navigationHint"
             role="status"
-            class="sticky top-0 z-10 mb-4 rounded-lg border border-border bg-bg-secondary p-3 text-sm text-text-secondary"
+            class="sticky top-0 z-10 mb-4 bg-bg-primary py-2 text-sm text-text-secondary"
           >
             {{ navigationHint }}
           </p>
@@ -707,27 +709,68 @@ function handleDiscoverAll() {
 <style scoped>
 @reference "../../style.css";
 .settings-window {
-  --settings-canvas: var(--ui-canvas);
-  --settings-rail: var(--ui-rail);
-  --settings-inset: color-mix(in srgb, var(--ui-canvas) 74%, var(--bg-primary));
-  --settings-divider: var(--ui-line);
-  --settings-row-inline: 1rem;
-  --ui-control-height: 2.125rem;
+  --settings-row-inline: 0.875rem;
+  --ui-control-height: 2rem;
   --setting-field-width: min(10.5rem, 43vw);
   --setting-number-width: min(7.25rem, 43vw);
   --setting-editor-width: 62%;
   --setting-list-row-height: 2.875rem;
-  --setting-row-height: 3rem;
+  --setting-row-height: 2.75rem;
   --setting-sub-row-height: 2.5rem;
-  --setting-row-padding: 0.375rem;
+  --setting-row-padding: 0.3125rem;
+}
+
+.settings-search {
+  background: var(--bg-secondary);
 }
 
 .settings-rail {
-  background: var(--settings-rail);
+  background: linear-gradient(155deg, var(--ui-tint), var(--ui-rail) 48%, var(--ui-selected));
+}
+
+@media (min-width: 640px) {
+  .settings-rail {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .settings-rail:not(.has-artwork)::after {
+    content: '';
+    pointer-events: none;
+    margin-top: auto;
+    flex: 0 1 7rem;
+    background: linear-gradient(115deg, var(--accent-color), var(--accent-companion));
+    mask-image:
+      repeating-radial-gradient(ellipse 105% 130% at -12% 132%, black 0 1px, transparent 1.5px 8%),
+      linear-gradient(30deg, black, transparent 77%);
+    mask-composite: intersect;
+    opacity: 0.33;
+  }
 }
 
 .settings-page-title {
-  @apply mb-4 text-xl font-semibold tracking-tight text-text-primary sm:text-2xl;
+  @apply relative mb-4 text-xl font-bold tracking-tight sm:text-2xl;
+  color: var(--ui-heading);
+}
+
+/* Two translucent sheets meet the top edge, away from the heading and actions. */
+@container settings-pane (min-width: 29rem) {
+  .settings-page-title::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    inset-block-start: -1.25rem;
+    inset-inline-end: -1.5rem;
+    width: min(44%, 18rem);
+    height: 4.25rem;
+    background:
+      linear-gradient(156deg, transparent 50%, var(--accent-color) 50.5%, transparent 82%),
+      linear-gradient(194deg, var(--accent-companion) 11%, transparent 11.5%),
+      linear-gradient(170deg, transparent 18%, var(--accent-color) 18.5%, transparent 68%);
+    mask-image: linear-gradient(to left, black, transparent), linear-gradient(black 15%, transparent);
+    mask-composite: intersect;
+    opacity: 0.14;
+  }
 }
 
 .settings-window :deep(:is(.btn-secondary, .overlay-button)) {
@@ -735,7 +778,11 @@ function handleDiscoverAll() {
   font-size: 0.8125rem;
 }
 
-.settings-window :deep(:is(.setting-item-action:not(.setting-item-action-column), .sub-setting-item-action:not(.setting-item-action-editor)) > :is(.select-container, input.input-field, .ai-profile-selector):not(.setting-numeric-field)) {
+.settings-window
+  :deep(
+    .setting-inline-value
+      > :is(.select-container, input.input-field, .ai-profile-selector):not(.setting-numeric-field)
+  ) {
   width: var(--setting-field-width);
 }
 
@@ -748,8 +795,8 @@ function handleDiscoverAll() {
 }
 
 .sidebar-tab-btn {
-  @apply relative flex min-h-9 w-auto cursor-pointer items-center gap-2.5 bg-transparent px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors sm:w-full;
   border-radius: var(--ui-radius-control);
+  @apply relative flex min-h-9 w-auto cursor-pointer items-center gap-2.5 bg-transparent px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors sm:w-full;
   color: color-mix(in srgb, var(--text-secondary) 64%, var(--text-primary));
 }
 
@@ -759,42 +806,55 @@ function handleDiscoverAll() {
 }
 
 .sidebar-tab-btn.active {
-  @apply text-accent font-semibold;
-  background: var(--bg-primary);
-  box-shadow:
-    var(--ui-shadow),
-    0 0 0 1px var(--ui-line);
+  color: var(--accent-color);
+  font-weight: 650;
+  background: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--accent-color) 17%, transparent),
+    color-mix(in srgb, var(--accent-color) 8%, transparent)
+  );
+}
+
+.sidebar-tab-btn.active span {
+  color: var(--ui-accent-text);
 }
 
 .settings-content {
   container: settings-pane / inline-size;
   overflow-anchor: none;
   scroll-padding-block: 0.75rem;
-  background: var(--settings-canvas);
+  background: var(--bg-primary);
+}
+
+.settings-content:has(.setting-group) {
+  background: var(--ui-canvas);
 }
 
 .settings-content-glow {
   position: relative;
   isolation: isolate;
-  background-image: radial-gradient(
-    ellipse 80% 24rem at 100% 0,
-    color-mix(in srgb, var(--accent-color) 9%, transparent),
-    transparent
-  );
+  background-image:
+    radial-gradient(
+      ellipse 64% 17rem at 90% 0,
+      color-mix(in srgb, var(--accent-color) 15%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 45% 22rem at 100% 25%,
+      color-mix(in srgb, var(--accent-companion) 10%, transparent),
+      transparent
+    );
 }
 
 .settings-content-glow::before {
   content: '';
   position: absolute;
-  z-index: -1;
   inset: 0;
+  z-index: -1;
   pointer-events: none;
-  background: repeating-radial-gradient(
-    circle at 102% -4rem,
-    transparent 0 2.25rem,
-    color-mix(in srgb, var(--accent-color) 11%, transparent) 2.3rem 2.34rem
-  );
-  mask-image: radial-gradient(ellipse 22rem 16rem at 100% 0, black, transparent);
+  background: radial-gradient(var(--accent-color) 0.8px, transparent 1px) 0 0 / 13px 13px;
+  mask-image: radial-gradient(ellipse 24rem 18rem at right top, black, transparent);
+  opacity: 0.22;
 }
 
 @media (max-width: 639px) {
@@ -813,6 +873,7 @@ function handleDiscoverAll() {
 
 @media (pointer: coarse) {
   .settings-window {
+    --setting-row-height: 3rem;
     --ui-control-height: 2.75rem;
     --setting-sub-row-height: 2.75rem;
   }

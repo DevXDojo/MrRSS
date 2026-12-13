@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhRobot, PhChatCircleText, PhBroom } from '@phosphor-icons/vue';
+import { PhChatCircleText, PhBroom } from '@phosphor-icons/vue';
 import {
   SettingGroup,
   SettingWithToggle,
@@ -80,7 +80,7 @@ async function clearAllChatSessions() {
 </script>
 
 <template>
-  <SettingGroup data-setting-id="setting.ai.aiFeatures" :icon="PhRobot" :title="t('setting.ai.aiFeatures')">
+  <SettingGroup data-setting-id="setting.ai.aiFeatures" :title="t('setting.ai.aiFeatures')">
     <!-- AI Chat -->
     <SettingWithToggle
       data-setting-id="setting.ai.aiChatEnabled"
@@ -148,7 +148,7 @@ async function clearAllChatSessions() {
         <button
           type="button"
           :disabled="isDeleting"
-          class="btn-secondary"
+          class="btn-secondary is-danger"
           @click="clearAllChatSessions"
         >
           <PhBroom :size="16" class="sm:w-5 sm:h-5" />

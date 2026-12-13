@@ -29,7 +29,14 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <SettingItem :icon="icon" :title="title" :description="description" :description-display="descriptionDisplay" :required="required">
+  <SettingItem
+    :class="{ 'setting-disabled': disabled }"
+    :icon="icon"
+    :title="title"
+    :description="description"
+    :description-display="descriptionDisplay"
+    :required="required"
+  >
     <template v-if="$slots.meta" #meta><slot name="meta" /></template>
     <SelectControl
       :model-value="modelValue"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { resolveFontFamily } from '@/utils/fontDetector';
 import { useI18n } from 'vue-i18n';
 import { PhTextT, PhTextIndent, PhTextAa } from '@phosphor-icons/vue';
 import { SettingGroup, SettingItem, NumberControl } from '@/components/settings';
@@ -21,10 +22,10 @@ const emit = defineEmits<{
 
 // Computed values for display (handle string/number conversion)
 const displayContentSize = computed(() => {
-  return parseInt(props.settings.content_font_size as any) || 16;
+  return parseInt(String(props.settings.content_font_size), 10) || 16;
 });
 const displayLineHeight = computed(() => {
-  return parseFloat(props.settings.content_line_height as any) || 1.6;
+  return parseFloat(String(props.settings.content_line_height)) || 1.6;
 });
 
 function updateSetting(key: keyof SettingsData, value: any) {
@@ -36,7 +37,18 @@ function updateSetting(key: keyof SettingsData, value: any) {
 </script>
 
 <template>
-  <SettingGroup data-setting-id="setting.tab.typography" :icon="PhTextT" :title="t('setting.tab.typography')">
+  <SettingGroup data-setting-id="setting.tab.typography" :title="t('setting.tab.typography')">
+    <template #actions>
+      <span
+        aria-hidden="true"
+        class="font-sample"
+        :style="{
+          fontFamily: resolveFontFamily(settings.content_font_family),
+          fontSize: Math.min(24, Math.max(10, displayContentSize)) + 'px',
+        }"
+        >Aa 123</span
+      >
+    </template>
     <!-- Content Font Family -->
     <SettingItem data-setting-id="setting.typography.contentFontFamily" :icon="PhTextT" :title="t('setting.typography.contentFontFamily')">
       <FontFamilySelect
@@ -72,5 +84,9 @@ function updateSetting(key: keyof SettingsData, value: any) {
 </template>
 
 <style scoped>
-/* Styles are now handled by BaseSelect and select.css */
+.font-sample {
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
 </style>

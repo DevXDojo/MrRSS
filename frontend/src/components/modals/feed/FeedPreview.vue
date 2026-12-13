@@ -110,13 +110,17 @@ function handleContentClick(event: MouseEvent) {
   overflow-wrap: anywhere;
 }
 
-.preview-article {
-  border-block-end: 1px solid var(--overlay-line);
+.preview-article + .preview-article {
+  border-top: 1px solid var(--ui-line);
 }
 
-.preview-article[open] {
-  border-radius: var(--ui-radius-control);
-  background-color: var(--overlay-inset);
+.preview-article[open] summary {
+  font-weight: 600;
+  color: var(--ui-accent-text);
+}
+
+.preview-article summary::marker {
+  color: var(--ui-accent-text);
 }
 
 .preview-article summary:hover {

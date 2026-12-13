@@ -135,7 +135,7 @@ function handleClose() {
               class="size-4 shrink-0 accent-accent"
             />
             <span
-              class="size-2.5 shrink-0 rounded-full"
+              class="size-2.5 shrink-0 rounded-full ring-1 ring-[var(--overlay-line)]"
               :style="{ backgroundColor: tag.color }"
               aria-hidden="true"
             />
@@ -196,7 +196,11 @@ function handleClose() {
 </template>
 
 <style scoped>
-.tag-option:is(:hover, :has(:checked)) {
+.tag-option:is(:hover, :focus-within) {
   background-color: var(--overlay-hover);
+}
+.tag-option:has(:checked) {
+  color: var(--ui-accent-text);
+  font-weight: 600;
 }
 </style>

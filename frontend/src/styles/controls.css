@@ -6,7 +6,7 @@
     min-width: 0;
     min-height: var(--ui-control-height);
     padding: 0.25rem 0.625rem;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--ui-control-border);
     border-radius: var(--ui-radius-control);
     background-color: var(--bg-primary);
     color: var(--text-primary);
@@ -15,6 +15,19 @@
     transition:
       border-color var(--ui-transition-fast),
       box-shadow var(--ui-transition-fast);
+  }
+
+  .input-field {
+    caret-color: var(--accent-color);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 4%);
+  }
+
+  .select-trigger {
+    background-image: linear-gradient(
+      transparent 40%,
+      color-mix(in srgb, var(--text-primary) 3%, transparent)
+    );
+    box-shadow: 0 1px 1px rgb(0 0 0 / 5%);
   }
 
   textarea.input-field {
@@ -57,10 +70,13 @@
   flex: none;
   display: block;
   appearance: none;
-  width: 2.375rem;
-  height: 1.375rem;
+  width: 2.25rem;
+  height: 1.25rem;
   border-radius: 999px;
-  background-color: color-mix(in srgb, var(--text-secondary) 32%, var(--bg-tertiary));
+  background-color: color-mix(in srgb, var(--text-secondary) 11%, var(--bg-tertiary));
+  box-shadow:
+    inset 0 1px 3px rgb(0 0 0 / 13%),
+    inset 0 0 0 1px var(--ui-control-border);
   transition: background-color var(--ui-transition-fast);
 }
 
@@ -71,8 +87,8 @@
 .toggle::after {
   content: '';
   position: absolute;
-  top: 0.1875rem;
-  left: 0.1875rem;
+  top: 0.125rem;
+  left: 0.125rem;
   width: 1rem;
   height: 1rem;
   border-radius: inherit;
@@ -82,7 +98,8 @@
 }
 
 .toggle:checked {
-  background-color: var(--accent-fill);
+  background-color: var(--ui-strong-fill);
+  box-shadow: none;
 }
 
 .toggle:checked::after {
@@ -117,7 +134,7 @@
   }
 
   .toolbar-button:is([aria-pressed='true'], [aria-expanded='true'], .is-active) {
-    background: var(--ui-selected);
+    background-color: var(--ui-selected);
     color: var(--ui-accent-text);
   }
 
@@ -138,9 +155,10 @@
 
 .reader-navigation {
   display: flex;
+  border-top: 1px solid var(--ui-line);
+  background-color: var(--bg-primary);
   justify-content: space-between;
   padding: 0.375rem 0.75rem;
-  border-top: 1px solid var(--ui-line);
 }
 
 .reader-nav-button {
@@ -149,9 +167,23 @@
   gap: 0.375rem;
   padding: 0.375rem 0.625rem;
   border-radius: var(--ui-radius-control);
-  color: var(--text-secondary);
+  color: var(--ui-accent-text);
   font-size: 0.8125rem;
   cursor: pointer;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .reader-nav-button > svg {
+    transition: transform var(--ui-transition-fast);
+  }
+
+  .reader-nav-button:hover > svg:first-child {
+    transform: translateX(-2px);
+  }
+
+  .reader-nav-button:hover > svg:last-child {
+    transform: translateX(2px);
+  }
 }
 
 .reader-nav-button:hover {
@@ -159,24 +191,20 @@
   background: var(--overlay-hover);
 }
 
-.reader-panel {
-  border: 1px solid var(--overlay-line);
-  border-radius: var(--ui-radius-surface);
-  background: var(--ui-canvas);
-}
-
-/* One segmented treatment for tabs, radio choices, and view filters. */
+/* One continuous control, including when tabs wrap to two rows. */
 .ui-segments {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.1875rem;
-  padding: 0.25rem;
-  border-radius: var(--overlay-radius);
-  background-color: var(--overlay-inset);
+  gap: 1px;
+  background: var(--ui-control-border);
+  border: 1px solid var(--ui-control-border);
+  border-radius: var(--ui-radius-control);
+  overflow: hidden;
 }
 
 .ui-segment {
   display: flex;
+  background: var(--overlay-paper);
   flex: 1 1 auto;
   min-width: 0;
   min-height: var(--ui-control-height);
@@ -184,29 +212,29 @@
   justify-content: center;
   gap: 0.375rem;
   padding: 0.25rem 0.625rem;
-  border-radius: var(--ui-radius-control);
-  color: var(--text-secondary);
+  color: var(--ui-muted);
   font-size: 0.875rem;
   font-weight: 500;
   overflow-wrap: anywhere;
   cursor: pointer;
-  transition:
-    color var(--ui-transition-fast),
-    background-color var(--ui-transition-fast);
+  transition: color var(--ui-transition-fast);
 }
 
-.ui-segment:not(:disabled):hover {
+.ui-segment:where(:not(:disabled):hover) {
+  background-color: var(--ui-hover);
   color: var(--text-primary);
 }
 
 .ui-segment:is([aria-selected='true'], [aria-pressed='true']),
 input:checked + .ui-segment {
-  background-color: var(--overlay-paper);
+  background-color: var(--ui-selected);
   color: var(--ui-accent-text);
-  box-shadow:
-    var(--ui-shadow),
-    0 0 0 1px var(--ui-line);
-  font-weight: 600;
+  font-weight: 700;
+}
+
+.ui-segment:disabled {
+  color: var(--text-tertiary);
+  cursor: not-allowed;
 }
 
 input:focus-visible + .ui-segment {

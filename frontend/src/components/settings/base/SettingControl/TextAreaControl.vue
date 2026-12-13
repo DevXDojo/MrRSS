@@ -47,7 +47,9 @@ function handleInput(event: Event) {
 <style scoped>
 @reference "../../../../style.css";
 .textarea {
-  @apply block w-full;
+  @apply block w-full resize-y wrap-anywhere;
+  line-height: 1.5;
+  tab-size: 2;
 }
 
 @media (min-width: 760px) and (pointer: fine) {

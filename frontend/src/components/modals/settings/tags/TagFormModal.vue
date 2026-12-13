@@ -3,7 +3,7 @@ import { ref, computed, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAppStore } from '@/stores/app';
 import type { Tag } from '@/types/models';
-import { PhCheck } from '@phosphor-icons/vue';
+import { PhCheck, PhTag } from '@phosphor-icons/vue';
 import BaseModal from '@/components/common/BaseModal.vue';
 import ModalFooter from '@/components/common/ModalFooter.vue';
 
@@ -100,42 +100,45 @@ const saveButtonText = computed(() => {
     @close="closeForm"
   >
     <!-- Form -->
-    <div class="p-4 sm:p-6 space-y-4">
+    <div class="tag-form space-y-4 p-4 sm:px-5">
       <!-- Name -->
       <div>
         <label :for="nameId" class="mb-1.5 block text-sm font-medium">
           {{ t('modal.tag.name') }}
         </label>
-        <input
-          v-model="newTagName"
-          :id="nameId"
-          :disabled="saving"
-          type="text"
-          class="input-field w-full"
-          :placeholder="t('modal.tag.name')"
-          @keydown.enter="saveTag"
-        />
+        <div class="relative">
+          <PhTag
+            :size="17"
+            weight="fill"
+            aria-hidden="true"
+            :style="{ color: newTagColor }"
+            class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2"
+          />
+          <input
+            v-model="newTagName"
+            :id="nameId"
+            :disabled="saving"
+            type="text"
+            class="input-field w-full ps-10"
+            :placeholder="t('modal.tag.name')"
+            @keydown.enter="saveTag"
+          />
+        </div>
       </div>
 
       <!-- Color -->
       <fieldset :disabled="saving">
         <legend class="mb-1.5 flex items-center gap-2 text-sm font-medium">
           {{ t('modal.tag.color') }}
-          <span
-            class="size-2.5 rounded-full"
-            :style="{ backgroundColor: newTagColor }"
-            aria-hidden="true"
-          />
         </legend>
-        <div class="flex gap-2 flex-wrap">
+        <div class="tag-palette">
           <button
             v-for="color in predefinedColors"
             :key="color"
             type="button"
             :aria-label="t('modal.tag.colorChoice', { color })"
             :aria-pressed="newTagColor === color"
-            class="w-8 h-8 rounded-md border-2 transition-all hover:scale-110 flex items-center justify-center"
-            :class="newTagColor === color ? 'border-accent scale-110' : 'border-transparent'"
+            class="tag-swatch grid size-8 cursor-pointer place-items-center"
             :style="{ backgroundColor: color }"
             @click="newTagColor = color"
           >
@@ -192,6 +195,40 @@ const saveButtonText = computed(() => {
 
 <style scoped>
 @reference "../../../../style.css";
+.tag-form {
+  container-type: inline-size;
+}
+
+.tag-palette {
+  display: grid;
+  grid-template-columns: repeat(10, 2rem);
+  justify-content: space-between;
+  gap: 0.625rem 0.5rem;
+  padding-block: 0.125rem;
+}
+
+@container (max-width: 24.5rem) {
+  .tag-palette {
+    grid-template-columns: repeat(5, minmax(0, 2rem));
+    max-width: 17rem;
+  }
+}
+
+.tag-swatch {
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
+}
+
+.tag-swatch:hover {
+  box-shadow: 0 0 0 2px var(--ui-hairline);
+}
+
+.tag-swatch[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px var(--overlay-paper),
+    0 0 0 4px var(--accent-color);
+}
+
 .swatch-check {
   color: #fff;
   filter: drop-shadow(0 1px 2px #000);

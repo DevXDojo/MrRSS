@@ -279,20 +279,15 @@ onBeforeUnmount(() => {
       <div class="col-start-1 row-start-1 flex items-center gap-2">
         <div
           v-if="!isVideo && allImages.length > 1"
-          class="px-2 py-1 text-center text-sm font-medium tabular-nums"
+          class="overlay-viewer-chrome px-2 py-1 text-center text-sm font-medium tabular-nums"
         >
-          {{ localImageIndex + 1 }} / {{ allImages.length }}
+          <strong>{{ localImageIndex + 1 }}</strong>
+          <span class="opacity-75">/ {{ allImages.length }}</span>
         </div>
-        <div
-          v-else-if="isYouTube"
-          class="px-2 py-1 rounded bg-red-600/80 text-white text-sm font-medium backdrop-blur-sm flex items-center gap-1"
-        >
+        <div v-else-if="isYouTube" class="overlay-viewer-chrome px-2 py-1 text-sm font-medium">
           YouTube
         </div>
-        <div
-          v-else-if="isBilibili"
-          class="px-2 py-1 rounded bg-pink-600/80 text-white text-sm font-medium backdrop-blur-sm flex items-center gap-1"
-        >
+        <div v-else-if="isBilibili" class="overlay-viewer-chrome px-2 py-1 text-sm font-medium">
           Bilibili
         </div>
       </div>
@@ -437,7 +432,7 @@ onBeforeUnmount(() => {
           <iframe
             :src="youtubeEmbedUrl"
             :title="article?.title || ''"
-            class="w-full h-full border-none rounded-lg"
+            class="w-full h-full border-none"
             allow="
               accelerometer;
               autoplay;
@@ -461,7 +456,7 @@ onBeforeUnmount(() => {
           <iframe
             :src="bilibiliVideoUrl"
             :title="article?.title || ''"
-            class="w-full h-full border-none rounded-lg"
+            class="w-full h-full border-none"
             allow="
               accelerometer;
               autoplay;
@@ -482,7 +477,7 @@ onBeforeUnmount(() => {
         :key="article?.id"
         :src="safeVideoUrl(article?.video_url)"
         :aria-label="article?.title"
-        class="w-full max-w-5xl max-h-[80vh] rounded-lg"
+        class="w-full max-w-5xl max-h-[80vh]"
         controls
         playsinline
         preload="metadata"
@@ -547,7 +542,7 @@ onBeforeUnmount(() => {
     <!-- Info bar -->
     <div
       v-if="!fullscreen.isFullscreen.value"
-      class="overlay-viewer-chrome mt-2 shrink-0 px-3 py-3"
+      class="overlay-viewer-chrome mt-2 shrink-0 px-3 py-2"
       @click.stop
     >
       <!-- Basic info -->

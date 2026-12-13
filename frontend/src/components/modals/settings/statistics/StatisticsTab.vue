@@ -1,12 +1,22 @@
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue';
+import { ref, onMounted, onBeforeUnmount, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhArrowCounterClockwise, PhCaretLeft, PhCaretRight } from '@phosphor-icons/vue';
-import { ButtonControl } from '@/components/settings';
-import BaseSelect from '@/components/common/BaseSelect.vue';
+import {
+  PhArrowCounterClockwise,
+  PhArrowsClockwise,
+  PhBookOpenText,
+  PhCaretLeft,
+  PhCaretRight,
+  PhChatCircleDots,
+  PhEye,
+  PhSparkle,
+  PhStar,
+} from '@phosphor-icons/vue';
+import { ButtonControl, SettingGroup } from '@/components/settings';
 import BaseDatePicker from '@/components/common/BaseDatePicker.vue';
 import { formatCalendarDate } from '@/utils/date';
 import ReadingTrend from './ReadingTrend.vue';
+import ReadingLandscape from './ReadingLandscape.vue';
 
 const { t, n } = useI18n();
 
@@ -31,18 +41,11 @@ const failed = ref(false);
 const stats = ref<StatSummary>();
 const isResetting = ref(false);
 
-// Separate state for the select dropdown to preserve value when switching away
-const selectedInterval = ref<Period>('week');
-
-// Watch for period changes and sync the interval select
-watch(
-  () => selectedPeriod.value,
-  (newPeriod) => {
-    if (['week', 'month', 'year'].includes(newPeriod)) {
-      selectedInterval.value = newPeriod;
-    }
-  }
-);
+const periods = [
+  { value: 'week', label: 'week', title: 'byWeek', id: 'statistic.week' },
+  { value: 'month', label: 'month', title: 'byMonth', id: 'statistic.month' },
+  { value: 'year', label: 'year', title: 'byYear', id: 'statistic.year' },
+] as const;
 
 // Custom date range
 const today = new Date();
@@ -61,6 +64,15 @@ const allStatTypes = [
   'ai_summary',
 ] as const;
 
+const statIcons = {
+  article_read: PhBookOpenText,
+  article_view: PhEye,
+  article_favorite: PhStar,
+  feed_refresh: PhArrowsClockwise,
+  ai_chat: PhChatCircleDots,
+  ai_summary: PhSparkle,
+};
+
 // Use computed for statLabels to avoid top-level t() calls
 const statLabels = computed<Record<string, string>>(() => ({
   feed_refresh: t('modal.feed.refreshes'),
@@ -70,15 +82,6 @@ const statLabels = computed<Record<string, string>>(() => ({
   ai_summary: t('setting.statistic.aiSummaries'),
   article_favorite: t('setting.statistic.articlesFavorited'),
 }));
-
-const intervalOptions = computed(() => [
-  { value: 'week', label: t('setting.statistic.byWeek') },
-  { value: 'month', label: t('setting.statistic.byMonth') },
-  { value: 'year', label: t('setting.statistic.byYear') },
-]);
-
-// Whether the fixed-interval group is the active period
-const isIntervalPeriod = computed(() => ['week', 'month', 'year'].includes(selectedPeriod.value));
 
 const totalStats = computed(() => {
   const currentStats = stats.value;
@@ -104,6 +107,8 @@ const displayLabel = computed(() => stats.value?.display_label || '');
 async function fetchStatistics() {
   statisticsRequest?.abort();
   if (selectedPeriod.value === 'custom' && !hasCustomRange.value) {
+    stats.value = undefined;
+    failed.value = false;
     loading.value = false;
     return;
   }
@@ -145,19 +150,6 @@ function setPeriod(period: Period) {
   fetchStatistics();
 }
 
-function handleIntervalClick() {
-  // If clicking the interval button but not on one of the interval modes,
-  // switch to the interval that's currently selected in the dropdown
-  if (!['week', 'month', 'year'].includes(selectedPeriod.value)) {
-    setPeriod(selectedInterval.value);
-  }
-}
-
-function onIntervalChange(value: string | number) {
-  selectedInterval.value = value as Period;
-  setPeriod(selectedInterval.value);
-}
-
 async function resetStatistics() {
   const confirmed = await window.showConfirm({
     title: t('setting.statistic.resetToDefault'),
@@ -194,238 +186,181 @@ onBeforeUnmount(() => statisticsRequest?.abort());
 
 <template>
   <section class="statistics-page" data-setting-id="setting.statistic.statistics">
-    <header class="statistics-heading">
-      <h2>{{ t('setting.statistic.statistics') }}</h2>
-      <button
-        type="button"
-        class="statistics-reset"
-        data-setting-id="setting.statistic.resetToDefault"
-        :disabled="isResetting"
-        @click="resetStatistics"
-      >
-        <PhArrowCounterClockwise :size="15" aria-hidden="true" />
-        {{ t('setting.statistic.resetToDefault') }}
-      </button>
-    </header>
-
-    <div class="statistics-toolbar">
-      <div class="statistics-periods ui-segments">
-        <div class="statistics-interval" :class="{ 'period-active': isIntervalPeriod }">
+    <SettingGroup :title="t('setting.statistic.overview')">
+      <template #actions>
+        <button
+          type="button"
+          class="statistics-reset btn-secondary"
+          data-setting-id="setting.statistic.resetToDefault"
+          :disabled="isResetting"
+          @click="resetStatistics"
+        >
+          <PhArrowCounterClockwise :size="15" aria-hidden="true" />
+          {{ t('setting.statistic.resetToDefault') }}
+        </button>
+      </template>
+      <div class="statistics-toolbar">
+        <div
+          class="statistics-periods ui-segments"
+          role="group"
+          data-setting-id="statisticInterval"
+          :aria-label="t('setting.feed.fixedInterval')"
+        >
+          <button
+            v-for="period in periods"
+            :key="period.value"
+            type="button"
+            class="ui-segment"
+            :title="t('setting.statistic.' + period.title)"
+            :aria-pressed="selectedPeriod === period.value"
+            :data-setting-id="period.id"
+            @click="setPeriod(period.value)"
+          >
+            {{ t('setting.statistic.' + period.label) }}
+          </button>
           <button
             type="button"
-            :aria-pressed="isIntervalPeriod"
-            data-setting-id="statisticInterval"
-            @click="handleIntervalClick"
+            class="ui-segment"
+            data-setting-id="setting.statistic.allTime"
+            :aria-pressed="selectedPeriod === 'all'"
+            @click="setPeriod('all')"
           >
-            {{ t('setting.feed.fixedInterval') }}
+            {{ t('setting.statistic.allTime') }}
           </button>
-          <BaseSelect
-            class="statistics-interval-select"
-            dropdown-class="select-dropdown-neutral"
-            :model-value="selectedInterval"
-            :options="intervalOptions"
-            :aria-label="t('setting.feed.fixedInterval')"
-            width="w-auto"
-            size="xs"
-            @update:model-value="onIntervalChange"
-          />
+          <button
+            type="button"
+            class="ui-segment"
+            data-setting-id="setting.statistic.customRange"
+            :aria-pressed="showCustomDatePickers"
+            :title="t('setting.statistic.customRange')"
+            @click="setPeriod('custom')"
+          >
+            {{ t('setting.statistic.custom') }}
+          </button>
         </div>
 
-        <button
-          type="button"
-          :class="{ 'period-active': selectedPeriod === 'all' }"
-          :aria-pressed="selectedPeriod === 'all'"
-          data-setting-id="setting.statistic.allTime"
-          @click="setPeriod('all')"
-        >
-          {{ t('setting.statistic.allTime') }}
-        </button>
-
-        <button
-          type="button"
-          :class="{ 'period-active': showCustomDatePickers }"
-          :aria-pressed="showCustomDatePickers"
-          data-setting-id="setting.statistic.customRange"
-          @click="setPeriod('custom')"
-        >
-          {{ t('setting.statistic.customRange') }}
-        </button>
+        <div v-if="showNavigation" class="statistics-navigation">
+          <button
+            type="button"
+            class="setting-icon-action"
+            :aria-label="t('setting.statistic.previousPeriod')"
+            :disabled="!stats?.has_previous || loading"
+            @click="navigatePeriod(-1)"
+          >
+            <PhCaretLeft :size="15" />
+          </button>
+          <span>{{ displayLabel }}</span>
+          <button
+            type="button"
+            class="setting-icon-action"
+            :aria-label="t('setting.statistic.nextPeriod')"
+            :disabled="!stats?.has_next || loading"
+            @click="navigatePeriod(1)"
+          >
+            <PhCaretRight :size="15" />
+          </button>
+        </div>
       </div>
 
-      <div v-if="showNavigation" class="statistics-navigation">
-        <button
-          type="button"
-          class="setting-icon-action"
-          :aria-label="t('setting.statistic.previousPeriod')"
-          :disabled="!stats?.has_previous || loading"
-          @click="navigatePeriod(-1)"
-        >
-          <PhCaretLeft :size="15" />
-        </button>
-        <span>{{ displayLabel }}</span>
-        <button
-          type="button"
-          class="setting-icon-action"
-          :aria-label="t('setting.statistic.nextPeriod')"
-          :disabled="!stats?.has_next || loading"
-          @click="navigatePeriod(1)"
-        >
-          <PhCaretRight :size="15" />
-        </button>
-      </div>
-    </div>
-
-    <div v-if="showCustomDatePickers" class="statistics-dates">
-      <div data-setting-id="setting.statistic.startDate">
-        <span>{{ t('setting.statistic.startDate') }}</span>
-        <BaseDatePicker
-          v-model="customStartDate"
-          :max="customEndDate"
-          :placeholder="t('common.datePicker.placeholder')"
-          :aria-label="t('setting.statistic.startDate')"
-          @change="fetchStatistics"
+      <div v-if="showCustomDatePickers" class="statistics-dates">
+        <div data-setting-id="setting.statistic.startDate">
+          <span>{{ t('setting.statistic.startDate') }}</span>
+          <BaseDatePicker
+            v-model="customStartDate"
+            :max="customEndDate"
+            :placeholder="t('common.datePicker.placeholder')"
+            :aria-label="t('setting.statistic.startDate')"
+            @change="fetchStatistics"
+          />
+        </div>
+        <div data-setting-id="setting.statistic.endDate">
+          <span>{{ t('setting.statistic.endDate') }}</span>
+          <BaseDatePicker
+            v-model="customEndDate"
+            :min="customStartDate"
+            :placeholder="t('common.datePicker.placeholder')"
+            :aria-label="t('setting.statistic.endDate')"
+            @change="fetchStatistics"
+          />
+        </div>
+        <ButtonControl
+          data-setting-id="common.form.apply"
+          type="primary"
+          :label="t('common.form.apply')"
+          :disabled="!hasCustomRange"
+          @click="fetchStatistics"
         />
       </div>
-      <div data-setting-id="setting.statistic.endDate">
-        <span>{{ t('setting.statistic.endDate') }}</span>
-        <BaseDatePicker
-          v-model="customEndDate"
-          :min="customStartDate"
-          :placeholder="t('common.datePicker.placeholder')"
-          :aria-label="t('setting.statistic.endDate')"
-          @change="fetchStatistics"
-        />
-      </div>
-      <ButtonControl
-        data-setting-id="common.form.apply"
-        type="primary"
-        :label="t('common.form.apply')"
-        :disabled="!hasCustomRange"
-        @click="fetchStatistics"
-      />
-    </div>
 
-    <div class="statistics-body" :aria-busy="loading">
-      <p v-if="loading" class="text-sm text-text-secondary" role="status">
-        {{ t('common.state.loading') }}
-      </p>
-      <p v-else-if="failed" class="text-sm text-text-secondary" role="alert">
-        {{ t('setting.statistic.loadFailed') }}
-      </p>
-      <template v-else-if="stats">
-        <dl class="statistics-totals">
+      <div class="statistics-body" :aria-busy="loading">
+        <p v-if="loading" class="text-sm text-text-secondary" role="status">
+          {{ t('common.state.loading') }}
+        </p>
+        <p v-else-if="failed" class="text-sm text-text-secondary" role="alert">
+          {{ t('setting.statistic.loadFailed') }}
+        </p>
+        <dl v-else-if="stats" class="statistics-totals">
           <div
             v-for="stat in totalStats"
             :key="stat.key"
+            :data-metric="stat.key"
             :data-setting-id="'statistic.' + stat.key"
           >
-            <dt>{{ stat.label }}</dt>
+            <dt>
+              <ReadingLandscape v-if="stat.key === 'article_read'" />
+              <component :is="statIcons[stat.key]" :size="16" weight="duotone" aria-hidden="true" />
+              <span>{{ stat.label }}</span>
+            </dt>
             <dd>{{ n(stat.value) }}</dd>
           </div>
         </dl>
-        <ReadingTrend
-          v-if="stats.start_date && stats.end_date"
-          :start-date="stats.start_date"
-          :end-date="stats.end_date"
-          :daily-data="stats.daily_data"
-        />
-      </template>
-    </div>
+      </div>
+    </SettingGroup>
+
+    <ReadingTrend
+      v-if="!failed && !loading && stats?.start_date && stats.end_date"
+      :start-date="stats.start_date"
+      :end-date="stats.end_date"
+      :daily-data="stats.daily_data"
+    />
   </section>
 </template>
 
 <style scoped>
-.statistics-heading,
-.statistics-toolbar,
-.statistics-periods,
-.statistics-navigation,
-.statistics-dates {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.statistics-heading {
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin-block-end: 1.25rem;
-}
-
-.statistics-heading h2 {
-  color: var(--text-primary);
-  font-size: 1.5rem;
-  line-height: 1.25;
-  font-weight: 600;
-}
-
 .statistics-reset {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  min-height: var(--ui-control-height);
-  color: var(--text-secondary);
-  font-size: 0.75rem;
-}
-
-.statistics-reset:disabled {
-  opacity: 0.55;
-}
-
-.statistics-reset:not(:disabled):hover,
-.statistics-periods button:hover {
-  color: var(--accent-color);
-}
-
-.statistics-toolbar {
-  justify-content: space-between;
-  gap: 0.625rem 1rem;
-}
-
-.statistics-periods {
-  background: var(--ui-rail);
-}
-
-.statistics-periods > button,
-.statistics-interval {
-  flex: auto;
-  padding-inline: 0.5rem;
-  border-radius: var(--ui-radius-control);
   color: var(--text-secondary);
 }
 
-.statistics-periods button {
-  min-height: var(--ui-control-height);
-  font-size: 0.8125rem;
-  font-weight: 550;
-  cursor: pointer;
+.statistics-reset:enabled:hover {
+  color: var(--overlay-danger);
 }
 
-.statistics-periods .period-active {
-  background: var(--bg-primary);
-  box-shadow: var(--ui-shadow);
-  color: var(--text-primary);
-}
-
-.statistics-interval {
-  display: inline-flex;
+.statistics-toolbar,
+.statistics-dates {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.375rem;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.625rem var(--settings-row-inline);
 }
 
-.statistics-interval-select :deep(.select-trigger) {
-  min-height: var(--ui-control-height);
-  padding-inline: 0.25rem;
-  border: 0;
-  background-color: transparent;
-  color: var(--text-secondary);
-  font-size: 0.75rem;
+.statistics-periods .ui-segment {
+  font-size: 0.8125rem;
+  padding-inline: clamp(0.375rem, 1.7cqi, 1rem);
 }
 
-.statistics-interval-select :deep(.select-trigger:hover) {
-  color: var(--accent-color);
+.statistics-periods [aria-pressed='true'] {
+  background: var(--accent-fill);
+  color: white;
 }
 
 .statistics-navigation {
+  display: flex;
+  align-items: center;
   flex-wrap: nowrap;
   gap: 0.125rem;
   margin-inline-start: auto;
@@ -437,63 +372,143 @@ onBeforeUnmount(() => statisticsRequest?.abort());
 
 .statistics-dates {
   align-items: flex-end;
-  gap: 0.75rem;
-  padding-block-start: 1rem;
+  gap: 0.5rem;
+  justify-content: flex-start;
+  padding-block-start: 0;
 }
 
 .statistics-dates > div {
   display: grid;
-  flex: 1 1 8rem;
+  flex: 1 1 7rem;
+  min-width: 0;
   max-width: 14rem;
   gap: 0.375rem;
   color: var(--text-secondary);
   font-size: 0.75rem;
 }
 
-.statistics-body {
-  padding-block-start: 1.25rem;
+.statistics-body:not(:empty) {
+  border-block-start: 1px solid var(--ui-line);
+}
+
+.statistics-body p {
+  padding: 1rem var(--settings-row-inline);
 }
 
 .statistics-totals {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-radius: var(--ui-radius-surface);
-  border: 1px solid var(--overlay-line);
-  box-shadow: var(--ui-shadow);
-  background: var(--ui-line);
-  gap: 1px;
-  overflow: hidden;
-}
-
-.statistics-body :deep(.reading-trend) {
-  margin-block-start: 1.25rem;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .statistics-totals > div {
-  display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
+  display: grid;
+  align-content: start;
   min-width: 0;
-  gap: 0.125rem;
-  padding: 0.75rem;
-  background: var(--bg-primary);
+  gap: 0.375rem;
+  padding: 1rem clamp(0.625rem, 2cqi, 1.5rem);
   overflow-wrap: anywhere;
 }
 
+.statistics-totals > [data-metric='article_read'] {
+  grid-column: 1 / -1;
+  position: relative;
+  isolation: isolate;
+  align-content: center;
+  min-height: 7.25rem;
+  padding-inline: clamp(1rem, 3cqi, 2.5rem);
+  background: linear-gradient(
+    110deg,
+    var(--ui-tint),
+    var(--ui-selected) 70%,
+    color-mix(in srgb, var(--accent-companion) 22%, var(--ui-tint))
+  );
+}
+
+.statistics-totals .reading-landscape {
+  z-index: -1;
+}
+
+.statistics-totals [data-metric='article_read'] dd {
+  color: var(--ui-accent-text);
+  font-weight: 700;
+  font-size: clamp(1.75rem, 6cqi, 2.5rem);
+  letter-spacing: -0.035em;
+}
+
 .statistics-totals dt {
-  color: var(--text-secondary);
-  font-size: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-weight: 500;
+  color: var(--ui-muted);
+  font-size: 0.8125rem;
+}
+
+.statistics-totals [data-metric='article_favorite'] {
+  --metric-color: var(--ui-warm);
+}
+
+.statistics-totals [data-metric='feed_refresh'] {
+  --metric-color: var(--overlay-success);
+}
+
+.statistics-totals [data-metric^='ai_'] {
+  --metric-color: color-mix(in srgb, #946be5 76%, var(--text-primary));
+}
+
+.statistics-totals dt svg:not(.reading-landscape) {
+  flex: none;
+  color: var(--metric-color, var(--ui-accent-text));
 }
 
 .statistics-totals dd {
   color: var(--text-primary);
-  font: 700 calc(1.7rem * var(--ui-font-scale)) / 1.15 var(--ui-font-family);
+  font-size: calc(1.375rem * var(--ui-font-scale));
+  line-height: 1.15;
+  font-weight: 650;
   font-variant-numeric: lining-nums tabular-nums;
 }
 
-@container settings-pane (max-width: 23rem) {
+.statistics-page :deep(.reading-trend) {
+  margin-block-start: 1rem;
+}
+
+@container settings-pane (max-width: 40rem) {
+  .statistics-periods {
+    flex: 1 1 100%;
+  }
+
+  .statistics-navigation {
+    margin-inline: auto;
+  }
+
+  .statistics-toolbar {
+    gap: 0.25rem;
+  }
+
   .statistics-totals {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 100%;
+    padding-bottom: 0.375rem;
+  }
+
+  .statistics-totals > [data-metric='article_read'] {
+    min-height: 5.75rem;
+    margin-block-end: 0.375rem;
+  }
+
+  .statistics-totals > div:not(:first-child) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.3125rem var(--settings-row-inline);
+  }
+
+  .statistics-totals dd {
+    font-size: 0.9375rem;
+  }
+
+  .statistics-totals dt {
+    font-size: 0.75rem;
   }
 }
 </style>

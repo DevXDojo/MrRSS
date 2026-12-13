@@ -53,7 +53,7 @@ const { t } = useI18n();
     <!-- Title -->
     <div class="flex min-w-0 items-center gap-2 flex-auto">
       <h1
-        class="text-base sm:text-lg font-semibold truncate text-text-primary line-height-fixed-32"
+        class="text-base sm:text-lg font-bold truncate text-[var(--ui-heading)] line-height-fixed-32"
       >
         {{ title }}
       </h1>
@@ -142,6 +142,14 @@ const { t } = useI18n();
 }
 
 .gallery-filters button {
+  padding-inline: 0.375rem;
   font-size: 0.8125rem;
+  min-width: 3.25rem;
+}
+
+@media (pointer: coarse) {
+  .gallery-filters {
+    --ui-control-height: 2.75rem;
+  }
 }
 </style>

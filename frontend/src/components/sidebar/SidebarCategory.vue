@@ -3,6 +3,7 @@ import { computed, ref, inject, onUnmounted } from 'vue';
 import { categoryDragKey } from '@/composables/ui/useCategoryOrder';
 import {
   PhFolder,
+  PhFolderOpen,
   PhFolderDashed,
   PhCaretDown,
   PhDotsSixVertical,
@@ -247,7 +248,14 @@ onUnmounted(() => {
       </span>
       <span class="flex flex-1 min-w-0 items-center gap-2">
         <PhFolderDashed v-if="isUncategorized" :size="18" class="shrink-0" />
-        <PhFolder v-else :size="18" weight="duotone" class="shrink-0" />
+        <component
+          :is="isOpen ? PhFolderOpen : PhFolder"
+          v-else
+          :size="18"
+          weight="duotone"
+          class="shrink-0 text-[var(--ui-ink)]"
+          aria-hidden="true"
+        />
         <PhPushPin v-if="isItemPinned(`category:${fullPath}`)" :size="12" class="text-accent" />
         <span class="truncate" :title="name">{{ name }}</span>
         <!-- FreshRSS indicator on category -->
@@ -380,9 +388,9 @@ onUnmounted(() => {
 <style scoped>
 @reference "../../style.css";
 .category-header {
-  @apply sticky top-0 z-10 flex cursor-pointer items-center justify-between gap-1 px-2 py-1 text-sm font-semibold text-text-secondary transition-colors;
-  background: var(--drawer-bg);
-  border-radius: var(--ui-radius-control);
+  @apply sticky top-0 z-10 flex cursor-pointer items-center justify-between gap-1 px-3 py-1.5 text-sm font-semibold text-text-secondary transition-colors;
+  background: var(--ui-canvas);
+  color: var(--ui-muted);
 }
 
 .category-header.compact {
@@ -413,7 +421,6 @@ onUnmounted(() => {
 
 /* Container drag-over styling */
 .category-container.drag-over {
-  @apply rounded-lg;
   outline: 2px solid var(--accent-color, #007bff);
   outline-offset: -2px;
   background-color: var(--bg-tertiary, rgba(0, 123, 255, 0.05));

@@ -11,7 +11,7 @@ import {
   PhGear,
   PhSidebar,
 } from '@phosphor-icons/vue';
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, type Component } from 'vue';
 import { useAppStore } from '@/stores/app';
 import { useI18n } from 'vue-i18n';
 import { useArticleFilter } from '@/composables/article/useArticleFilter';
@@ -37,9 +37,9 @@ const emit = defineEmits<{
 
 interface NavItem {
   id: string;
-  icon: any;
+  icon: Component;
+  activeIcon?: Component;
   label: string;
-  activeIcon?: any;
   shortcut?: (keyof import('@/composables/ui/shortcutBindings').KeyboardShortcuts)[];
   filterType: 'all' | 'unread' | 'favorites' | 'readLater' | 'imageGallery';
 }
@@ -138,16 +138,19 @@ function handleNavClick(item: NavItem) {
         >
           <!-- Icon -->
           <component
-            :is="store.currentFilter === item.filterType ? item.activeIcon || item.icon : item.icon"
+            :is="
+              store.currentFilter === item.filterType && item.activeIcon
+                ? item.activeIcon
+                : item.icon
+            "
             :size="24"
             :weight="store.currentFilter === item.filterType ? 'fill' : 'regular'"
-            class="transition-colors"
           />
 
           <!-- Unread Badge (only for 'all' button) -->
           <span
             v-if="settings.show_unread_counts && item.id === 'all' && store.unreadCounts?.total > 0"
-            class="absolute bottom-0.5 right-0.5 min-w-[14px] h-[14px] px-0.5 text-[9px] font-semibold flex items-center justify-center rounded-full bg-accent text-white ring-1 ring-bg-primary"
+            class="activity-count"
           >
             {{ store.unreadCounts?.total > 99 ? '99+' : store.unreadCounts?.total }}
           </span>
@@ -162,7 +165,7 @@ function handleNavClick(item: NavItem) {
         :title="withShortcut(t('sidebar.activity.addFeed'), 'addFeed')"
         @click="emit('add-feed')"
       >
-        <PhPlus :size="24" weight="regular" class="transition-all" />
+        <PhPlus :size="24" weight="bold" />
       </button>
 
       <!-- Feed List Button -->
@@ -187,7 +190,7 @@ function handleNavClick(item: NavItem) {
         :title="withShortcut(t('setting.tab.settings'), 'openSettings')"
         @click="emit('settings')"
       >
-        <PhGear :size="24" weight="regular" class="transition-all" />
+        <PhGear :size="24" />
       </button>
     </div>
   </div>
@@ -195,7 +198,13 @@ function handleNavClick(item: NavItem) {
 
 <style scoped>
 .smart-activity-bar {
-  background: var(--ui-rail);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent-color) 7%, var(--bg-tertiary)),
+    var(--bg-tertiary) 18rem,
+    var(--bg-tertiary) 78%,
+    color-mix(in srgb, var(--accent-companion) 5%, var(--bg-tertiary))
+  );
   width: 56px;
   min-width: 56px;
   position: absolute;
@@ -243,14 +252,6 @@ function handleNavClick(item: NavItem) {
   will-change: transform;
 }
 
-/* Ensure smooth transitions for icon scale changes */
-.smart-activity-bar button .ph,
-.smart-activity-bar button svg {
-  display: block;
-  shape-rendering: geometricPrecision;
-  transition: color 0.2s ease;
-}
-
 .activity-button {
   position: relative;
   flex: none;
@@ -258,29 +259,68 @@ function handleNavClick(item: NavItem) {
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: var(--ui-radius-surface);
   color: var(--text-secondary);
   cursor: pointer;
-  transition:
-    color var(--ui-transition-fast),
-    background-color var(--ui-transition-fast);
+  transition: color var(--ui-transition-fast);
+}
+
+.activity-add {
+  color: var(--ui-ink);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .activity-button > svg {
+    transition: transform var(--ui-transition-fast);
+  }
+
+  .activity-button:hover > svg {
+    transform: translateY(-1px);
+  }
 }
 
 .activity-button:hover,
-.activity-button[aria-expanded='true'] {
-  color: var(--ui-accent-text);
-  background: var(--ui-hover);
-}
-
-.activity-button[aria-current],
-.activity-add {
+.activity-button[aria-current] {
   color: var(--accent-color);
-  background: var(--bg-primary);
-  box-shadow: var(--ui-shadow);
 }
 
-.activity-add:hover {
-  background: var(--ui-selected);
+.activity-button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Reserve the same slot even when the last unread article is opened. */
+.nav-items-container .activity-button:first-child {
+  height: 44px;
+}
+
+.activity-count {
+  position: absolute;
+  /* Anchor the badge to the icon, independent of the rail width. */
+  inset-inline-end: max(0px, 50% - 19px);
+  top: calc(50% + 5px);
+  min-width: 14px;
+  padding-inline: 2.5px;
+  text-align: center;
+  border-radius: 999px;
+  background-color: var(--accent-fill);
+  box-shadow:
+    0 0 0 1px var(--bg-primary),
+    0 1px 3px rgb(0 0 0 / 16%);
+  color: white;
+  font-size: 10px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activity-button,
+  .nav-items-container,
+  .nav-item-enter-active,
+  .nav-item-leave-active,
+  .nav-item-move {
+    transition: none;
+  }
 }
 
 /* Smaller screens (laptops, tablets) */

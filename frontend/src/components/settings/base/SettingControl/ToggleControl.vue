@@ -19,7 +19,7 @@ function handleChange(event: Event) {
 <template>
   <input
     type="checkbox"
-    class="toggle"
+    class="toggle focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none motion-reduce:after:transition-none"
     :checked="modelValue"
     :disabled="disabled"
     @change="handleChange"

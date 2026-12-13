@@ -234,7 +234,7 @@ onBeforeUnmount(() => {
       :aria-controls="outlineId"
       @click="open = !open"
     >
-      <PhListBullets :size="16" aria-hidden="true" />
+      <PhListBullets class="text-[var(--ui-ink)]" :size="16" aria-hidden="true" />
       <span class="shrink-0 font-medium">{{ t('article.content.outline') }}</span>
       <span v-if="items[activeIndex]" class="min-w-0 truncate text-text-secondary">{{ items[activeIndex].text }}</span>
       <span class="ms-auto shrink-0 tabular-nums text-text-secondary">{{ articleProgress }}%</span>
@@ -348,13 +348,11 @@ onBeforeUnmount(() => {
   line-height: 1.4;
   cursor: pointer;
   outline-offset: -2px;
-  border-radius: var(--ui-radius-control);
 }
 
 .outline-entry[aria-current] {
-  color: var(--accent-color);
+  color: var(--ui-accent-text);
   font-weight: 600;
-  background: var(--ui-selected);
 }
 
 .outline-section-progress {
@@ -362,7 +360,7 @@ onBeforeUnmount(() => {
   height: 1px;
   inset-inline-start: 0;
   bottom: 0;
-  background: color-mix(in srgb, var(--accent-color) 50%, transparent);
+  background: linear-gradient(90deg, var(--accent-companion), var(--accent-color));
 }
 
 .outline-top {

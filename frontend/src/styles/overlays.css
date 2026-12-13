@@ -3,12 +3,11 @@
   --overlay-inset: color-mix(in srgb, var(--ui-rail) 80%, var(--bg-primary));
   --overlay-line: color-mix(in srgb, var(--border-color) 82%, var(--overlay-paper));
   --overlay-hover: color-mix(in srgb, var(--accent-color) 9%, var(--overlay-paper));
-  --overlay-glow: color-mix(in srgb, var(--accent-color) 10%, transparent);
-  --overlay-scrim: rgb(23 33 50 / 32%);
+  --overlay-scrim: rgb(26 34 48 / 36%);
   --overlay-shadow: 0 2px 5px rgb(21 30 44 / 6%), 0 12px 36px rgb(21 30 44 / 14%);
   --overlay-dialog-shadow: 0 4px 10px rgb(21 30 44 / 8%), 0 28px 80px rgb(21 30 44 / 22%);
-  --overlay-radius: var(--ui-radius-surface);
-  --overlay-dialog-radius: 1.125rem;
+  --overlay-radius: 0.625rem;
+  --overlay-dialog-radius: 0.9375rem;
   --overlay-danger: #a6293e;
   --overlay-danger-fill: #ab2c41;
   --overlay-danger-hover: #8a2133;
@@ -31,7 +30,6 @@
   --overlay-success: #8dd9b0;
   --overlay-warning: #f9bf76;
   --overlay-viewer: #141a21;
-  --overlay-glow: color-mix(in srgb, var(--accent-color) 12%, transparent);
 }
 
 .overlay-scrim {
@@ -45,12 +43,16 @@
   color: var(--text-primary);
   border: 1px solid var(--overlay-line);
   border-radius: var(--overlay-radius);
-  box-shadow: var(--overlay-shadow);
+  box-shadow:
+    inset 0 1px var(--ui-highlight),
+    var(--overlay-shadow);
 }
 
 .overlay-dialog {
   border-radius: var(--overlay-dialog-radius);
-  box-shadow: var(--overlay-dialog-shadow);
+  box-shadow:
+    inset 0 1px var(--ui-highlight),
+    var(--overlay-dialog-shadow);
 }
 
 :is(.overlay-dialog, .overlay-popover, .settings-window, .feed-drawer-wrapper, .overlay-focus-anchor)[tabindex='-1']:focus {
@@ -59,23 +61,59 @@
 
 .overlay-heading {
   position: relative;
-  background-image: radial-gradient(ellipse 24rem 8rem at 0 0, var(--overlay-glow), transparent);
-}
-
-.overlay-heading--soft {
-  --overlay-glow: color-mix(in srgb, var(--accent-color) 6%, transparent);
 }
 
 .overlay-dialog-header {
+  isolation: isolate;
   gap: 0.75rem;
-  padding: 0.875rem 1rem;
+  padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--overlay-line);
+  background-image: radial-gradient(ellipse 17rem 6rem at 100% 0, var(--ui-selected), transparent);
+}
+
+.overlay-dialog-header.modal-compact-header {
+  background-image: none;
+  padding-block: 0.625rem;
+}
+
+.overlay-dialog-header.modal-danger-header {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--overlay-danger) 6%, transparent),
+    transparent
+  );
+}
+
+@media (min-width: 640px) {
+  .overlay-dialog-header.modal-compact-header {
+    padding-inline: 1.25rem;
+  }
+}
+
+/* A small sweep along the bottom edge keeps the close target clear. */
+.overlay-dialog-header:not(.modal-danger-header, .modal-compact-header)::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  bottom: 0;
+  inset-inline-end: 0;
+  width: min(54%, 17rem);
+  height: min(100%, 3.75rem);
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent,
+    var(--accent-color) 54%,
+    var(--accent-companion)
+  );
+  mask: url('./signal.svg') right bottom / 100% 100% no-repeat;
+  opacity: 0.22;
 }
 
 .overlay-dialog-footer {
   border-top: 1px solid var(--overlay-line);
+  background-color: var(--overlay-inset);
   padding: 0.75rem 1rem;
-  background: color-mix(in srgb, var(--overlay-inset) 50%, var(--overlay-paper));
 }
 
 .overlay-icon-button,
@@ -113,21 +151,26 @@
 
 .overlay-secondary,
 .btn-secondary {
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--ui-control-border);
   background-color: var(--overlay-paper);
-  box-shadow: var(--ui-shadow);
 }
 
 .overlay-primary,
 .overlay-danger {
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 15%),
-    0 1px 3px rgb(21 30 44 / 12%);
   font-weight: 600;
+  background-image: linear-gradient(rgb(255 255 255 / 9%), transparent 70%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 14%),
+    0 1px 2px rgb(0 0 0 / 12%);
+}
+
+:is(.overlay-primary, .overlay-danger):not(:disabled):active {
+  background-image: none;
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 18%);
 }
 
 .overlay-primary {
-  background-color: color-mix(in srgb, var(--accent-fill) 85%, #101925);
+  background-color: var(--ui-strong-fill);
   color: #fff;
 }
 
@@ -137,10 +180,11 @@
 }
 
 .overlay-ghost {
-  color: var(--accent-color);
+  color: var(--ui-accent-text);
 }
 
 .overlay-menu-item {
+  border-radius: 0;
   inline-size: 100%;
   min-block-size: 2.125rem;
   justify-content: flex-start;
@@ -150,6 +194,7 @@
   text-align: start;
 }
 
+.overlay-secondary:not(:disabled)[aria-pressed='true'],
 .overlay-icon-button:not(:disabled):is([aria-pressed='true'], [aria-expanded='true']),
 .overlay-menu-item:not(:disabled):is([aria-pressed='true'], [aria-expanded='true']) {
   color: var(--ui-accent-text);
@@ -173,6 +218,14 @@
   background-color: var(--overlay-hover);
 }
 
+:is(.overlay-secondary, .btn-secondary):not(:disabled):hover {
+  border-color: var(--accent-color);
+}
+
+.overlay-menu-item:not(.is-danger, :disabled):is(:hover, :focus-visible) {
+  color: var(--ui-accent-text);
+}
+
 .overlay-primary:not(:disabled):hover {
   background-color: var(--accent-fill-hover);
 }
@@ -183,6 +236,13 @@
 
 :is(.overlay-menu-item, .overlay-icon-button, .btn-secondary).is-danger:not(:disabled):hover {
   background-color: color-mix(in srgb, var(--overlay-danger) 11%, var(--overlay-paper));
+}
+
+.discovery-error {
+  padding: 0.75rem;
+  border-radius: var(--ui-radius-control);
+  background-color: color-mix(in srgb, var(--overlay-danger) 7%, var(--overlay-paper));
+  overflow-wrap: anywhere;
 }
 
 .overlay-divider {
@@ -203,7 +263,8 @@
   height: 3rem;
   transform: translateY(-50%);
   color: var(--overlay-viewer-text);
-  background: rgb(0 0 0 / 55%);
+  background: rgb(0 0 0 / 60%);
+  box-shadow: inset 0 0 0 1px var(--overlay-viewer-control);
   border-radius: var(--overlay-radius);
   cursor: pointer;
   transition: background-color var(--ui-transition-fast);

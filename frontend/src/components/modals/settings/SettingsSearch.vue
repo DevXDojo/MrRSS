@@ -97,6 +97,22 @@ watch(query, () => {
   <section class="settings-search-main">
     <header class="search-heading">
       <h2>{{ t('setting.search.title') }}</h2>
+      <svg
+        class="search-waves"
+        viewBox="0 0 460 140"
+        fill="none"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path
+          v-for="i in 12"
+          :key="i"
+          :d="`M0 ${94 - i * 2.55} C 106 ${131 - i * 4.5}, 145 ${-10 + i * 7.5}, 239 ${53 + i * 3}
+               S 368 ${107 - i * 9}, 466 ${8 + i * 7.5}`"
+          :stroke="i < 7 ? 'var(--accent-color)' : 'var(--accent-companion)'"
+          stroke-width="1.1"
+        />
+      </svg>
       <div class="search-field">
         <PhMagnifyingGlass
           :size="17"
@@ -118,7 +134,7 @@ watch(query, () => {
           "
           :aria-label="t('setting.search.placeholder')"
           :placeholder="t('setting.search.promptPlaceholder')"
-          class="w-full rounded-xl border border-border bg-bg-primary py-3 pe-10 ps-10 text-sm text-text-primary placeholder:text-text-secondary transition-[border-color,box-shadow]"
+          class="w-full rounded-[var(--ui-radius-surface)] border border-border bg-bg-primary py-3 pe-10 ps-10 text-sm text-text-primary placeholder:text-text-secondary transition-[border-color,box-shadow]"
           @keydown="onKeydown"
         />
         <button
@@ -147,7 +163,6 @@ watch(query, () => {
           v-for="(result, resultIndex) in visibleResults"
           :id="listId + '-' + resultIndex"
           :key="result.id"
-          class="overlay-divider border-b last:border-0"
           role="option"
           :aria-selected="activeIndex === resultIndex"
           @mouseenter="activeId = result.id"
@@ -176,7 +191,7 @@ watch(query, () => {
             </span>
             <kbd
               v-if="result.shortcut"
-              class="max-w-32 break-all rounded border border-border bg-bg-secondary px-1.5 py-0.5 text-xs text-text-secondary"
+              class="max-w-32 break-all px-1 py-0.5 text-xs text-text-secondary"
               >{{ result.shortcut }}</kbd
             >
             <PhArrowRight :size="15" class="shrink-0 text-text-secondary" />
@@ -220,7 +235,7 @@ watch(query, () => {
               )
             "
           >
-            <span class="suggestion-icon">
+            <span class="suggestion-icon" :data-topic="suggestion.id.split(':')[0]">
               <component :is="suggestion.icon" :size="20" weight="duotone" aria-hidden="true" />
             </span>
             <span class="min-w-0 flex-1 break-words leading-5">
@@ -251,20 +266,40 @@ watch(query, () => {
 }
 
 .search-heading {
-  @apply mb-8 grid gap-5;
+  @apply relative mb-6 grid gap-5;
 }
 
 .search-heading h2 {
   @apply m-0 text-2xl leading-tight font-semibold tracking-tight text-text-primary sm:text-3xl;
 }
 
+.search-waves {
+  position: absolute;
+  width: min(68%, 29rem);
+  top: -3rem;
+  right: -2rem;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.46;
+  mask-image: linear-gradient(90deg, transparent, black 55%, black 88%, transparent);
+}
+
+@container settings-pane (max-width: 32rem) {
+  .search-waves {
+    width: 42%;
+    top: -1.25rem;
+    right: -1rem;
+  }
+}
+
 .search-field {
-  @apply relative rounded-xl;
-  box-shadow: 0 6px 20px color-mix(in srgb, var(--accent-color) 9%, transparent);
+  @apply relative;
 }
 
 .search-field input {
   min-height: 3.25rem;
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
 }
 
 .search-field input:focus {
@@ -276,42 +311,67 @@ watch(query, () => {
 .search-suggestions {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
+  column-gap: 2rem;
 }
 
 .search-row {
   @apply flex min-h-11 w-full cursor-pointer items-center gap-3 px-3 py-2.5 text-left text-sm text-text-primary transition-colors;
 }
 
-.search-list,
-.search-suggestion {
-  border: 1px solid var(--overlay-line);
+.search-list {
+  @apply overflow-hidden divide-y divide-[var(--ui-line)] bg-bg-primary;
   border-radius: var(--ui-radius-surface);
-  background-color: var(--bg-primary);
   box-shadow: var(--ui-shadow);
 }
 
-.search-list {
-  @apply overflow-hidden;
-}
-
 .search-suggestion {
-  @apply min-h-16 font-medium;
+  @apply min-h-14 ps-0 pe-1 font-medium;
+  border-block-end: 1px solid var(--ui-line);
 }
 
 .suggestion-icon {
-  @apply grid size-9 shrink-0 place-items-center text-accent;
-  background: var(--ui-selected);
-  border-radius: var(--ui-radius-control);
+  @apply grid size-7 shrink-0 place-items-center;
+  --topic: var(--accent-color);
+  color: color-mix(in srgb, var(--topic) 72%, var(--text-primary));
 }
 
-.search-row:hover,
+.suggestion-icon[data-topic='feeds'] {
+  --topic: #f59030;
+}
+
+.suggestion-icon[data-topic='ai'] {
+  --topic: #9772f4;
+}
+
+.suggestion-icon[data-topic='content'] {
+  --topic: #1cb89c;
+}
+
+.search-list .search-row:hover,
 .search-result-active {
   background-color: var(--ui-hover);
 }
 
+.search-result-active .text-text-primary {
+  color: var(--ui-accent-text);
+}
+
+.search-result-active > svg {
+  color: var(--ui-accent-text);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .search-suggestion > svg:last-child {
+    transition: transform var(--ui-transition-fast);
+  }
+
+  .search-suggestion:hover > svg:last-child {
+    transform: translateY(-1px);
+  }
+}
+
 .search-suggestion:hover {
-  border-color: color-mix(in srgb, var(--accent-color) 40%, var(--border-color));
+  color: var(--ui-accent-text);
 }
 
 @container settings-pane (min-width: 32rem) {

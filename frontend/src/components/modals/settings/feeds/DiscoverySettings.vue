@@ -15,8 +15,11 @@ function handleDiscoverAll() {
 </script>
 
 <template>
-  <SettingGroup data-setting-id="modal.feed.feedDiscovery" :icon="PhBinoculars" :title="t('modal.feed.feedDiscovery')" :description="t('modal.discovery.discoveryLongRunningWarning')">
-
+  <SettingGroup
+    data-setting-id="modal.feed.feedDiscovery"
+    :title="t('modal.feed.feedDiscovery')"
+    :description="t('modal.discovery.discoveryLongRunningWarning')"
+  >
     <!-- Discover All Feeds -->
     <SettingItem
       data-setting-id="modal.discovery.discoverAllFeeds"
@@ -27,6 +30,7 @@ function handleDiscoverAll() {
         data-setting-id="modal.discovery.startDiscovery"
         :label="t('modal.discovery.startDiscovery')"
         :icon="PhPlay"
+        class="text-[var(--ui-accent-text)]"
         type="secondary"
         @click="handleDiscoverAll"
       />

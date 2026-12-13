@@ -417,7 +417,6 @@ const submitButtonText = computed(() => {
   >
     <template #header>
       <h3 ref="previewHeading" tabindex="-1" class="overlay-focus-anchor feed-form-title">
-        <PhRss :size="20" weight="bold" aria-hidden="true" />
         {{ modalTitle }}
       </h3>
     </template>
@@ -538,7 +537,7 @@ const submitButtonText = computed(() => {
       </label>
 
       <section class="feed-organization" :aria-label="t('modal.feed.organization')">
-        <h4 class="sr-only">{{ t('modal.feed.organization') }}</h4>
+        <h4 class="mb-2.5 text-sm font-semibold">{{ t('modal.feed.organization') }}</h4>
         <div class="feed-taxonomy">
           <div class="min-w-0">
             <CategorySelector
@@ -569,11 +568,15 @@ const submitButtonText = computed(() => {
       <div class="feed-advanced-toggle">
         <button
           type="button"
-          class="overlay-menu-item"
+          class="overlay-button overlay-secondary"
           :aria-expanded="showAdvancedSettings"
           @click="showAdvancedSettings = !showAdvancedSettings"
         >
-          <PhSlidersHorizontal :size="18" aria-hidden="true" />
+          <PhSlidersHorizontal
+            :size="18"
+            :weight="showAdvancedSettings ? 'fill' : 'regular'"
+            aria-hidden="true"
+          />
           <span>
             {{
               showAdvancedSettings
@@ -669,16 +672,9 @@ const submitButtonText = computed(() => {
 <style scoped>
 @reference "../../../style.css";
 .feed-form-title {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
+  color: var(--ui-heading);
   font-size: 1.125rem;
   font-weight: 600;
-}
-
-.feed-form-title svg {
-  flex: none;
-  color: var(--ui-accent-text);
 }
 
 .feed-form {
@@ -690,7 +686,8 @@ const submitButtonText = computed(() => {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.625rem;
-  margin-block-start: 1.25rem;
+  padding: 0.875rem;
+  background: var(--overlay-inset);
 }
 
 .feed-url-row {
@@ -708,6 +705,11 @@ const submitButtonText = computed(() => {
   margin-block: 1rem;
 }
 
+.feed-organization {
+  border-top: 1px solid var(--overlay-line);
+  padding-top: 0.875rem;
+}
+
 .feed-taxonomy {
   display: grid;
   gap: 0 1rem;
@@ -716,11 +718,6 @@ const submitButtonText = computed(() => {
 .feed-advanced-toggle {
   padding-block-start: 0.875rem;
   border-top: 1px solid var(--overlay-line);
-}
-
-.feed-advanced-toggle button {
-  min-height: var(--ui-control-height);
-  background-color: var(--overlay-inset);
 }
 
 @container (min-width: 26rem) {
@@ -734,8 +731,8 @@ const submitButtonText = computed(() => {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .feed-form :deep(.ui-segment) {
-    flex-basis: calc(50% - 0.25rem);
+  .feed-form :deep(.overlay-tab) {
+    flex: 1 1 calc(50% - 0.5rem);
   }
 }
 

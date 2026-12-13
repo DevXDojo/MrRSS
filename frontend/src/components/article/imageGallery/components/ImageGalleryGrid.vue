@@ -58,11 +58,11 @@ function getImageCount(article: Article): number {
     data-testid="gallery-scroll"
   >
     <!-- Masonry Grid -->
-    <div v-if="hasImages" class="p-4 flex gap-4">
+    <div v-if="hasImages" class="p-2 flex gap-2 sm:p-4 sm:gap-4">
       <div
         v-for="(column, colIndex) in columns"
         :key="colIndex"
-        class="flex-1 min-w-0 flex flex-col gap-4"
+        class="flex-1 min-w-0 flex flex-col gap-2 sm:gap-4"
       >
         <ImageCard
           v-for="article in column"
@@ -81,7 +81,7 @@ function getImageCount(article: Article): number {
 
     <div v-if="showMarkAllRead" class="px-4 pb-6 text-center">
       <button type="button" class="overlay-button overlay-primary" @click="emit('markAllRead')">
-        <PhCheckCircle :size="18" />
+        <PhCheckCircle weight="fill" :size="18" />
         {{ t('article.imageGallery.markAllRead') }}
       </button>
     </div>
@@ -96,7 +96,7 @@ function getImageCount(article: Article): number {
         <PhCheckCircle
           :size="40"
           weight="duotone"
-          class="mb-3 text-[var(--overlay-success)]"
+          class="mb-3 size-11 text-[var(--overlay-success)]"
           aria-hidden="true"
         />
         <div class="text-base font-medium text-text-primary">
@@ -105,7 +105,12 @@ function getImageCount(article: Article): number {
         <div class="mt-1 text-sm">{{ t('article.list.noUnreadArticles') }}</div>
       </template>
       <template v-else>
-        <PhImage :size="40" weight="duotone" class="mb-3 text-accent" aria-hidden="true" />
+        <PhImage
+          :size="40"
+          weight="duotone"
+          class="mb-3 size-11 text-[var(--ui-ink)]"
+          aria-hidden="true"
+        />
         <p class="text-sm font-medium">{{ t('article.content.noArticles') }}</p>
       </template>
     </div>

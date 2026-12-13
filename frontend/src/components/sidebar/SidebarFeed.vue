@@ -122,7 +122,12 @@ function handleDragEnd() {
     </div>
 
     <FeedIcon :feed="feed" class="w-4 h-4" />
-    <span class="truncate flex-1">{{ feed.title }}</span>
+    <span
+      class="min-w-0 flex-1 truncate"
+      :class="{ 'font-medium': settings.show_unread_counts && unreadCount > 0 && !isActive }"
+    >
+      {{ feed.title }}
+    </span>
 
     <!-- RSSHub indicator -->
     <img
@@ -166,8 +171,7 @@ function handleDragEnd() {
 <style scoped>
 @reference "../../style.css";
 .feed-item {
-  @apply flex cursor-pointer items-center gap-2 px-2 py-2 text-sm text-text-primary transition-colors;
-  border-radius: var(--ui-radius-control);
+  @apply flex cursor-pointer items-center gap-1.5 px-3 py-2 text-sm text-text-primary transition-colors;
 }
 
 .feed-item.compact {
@@ -179,8 +183,8 @@ function handleDragEnd() {
 }
 
 .feed-item.active {
-  color: var(--ui-accent-text);
   background: var(--ui-selected);
+  color: var(--ui-accent-text);
   font-weight: 600;
 }
 

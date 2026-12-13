@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { withShortcut } from '@/composables/ui/shortcutBindings';
-import { PhNewspaper, PhCaretLeft, PhCaretRight } from '@phosphor-icons/vue';
+import { PhCaretLeft, PhCaretRight } from '@phosphor-icons/vue';
 import { useArticleDetail } from '@/composables/article/useArticleDetail';
 import { useArticleTranslationView } from '@/composables/article/useArticleTranslation';
 import ArticleToolbar from './ArticleToolbar.vue';
@@ -99,12 +99,31 @@ onBeforeUnmount(() => {
       v-if="!article"
       class="hidden md:flex flex-col items-center justify-center h-full text-text-secondary text-center px-4"
     >
-      <div
-        class="mb-4 grid size-20 place-items-center rounded-3xl bg-[var(--ui-hover)] text-[var(--ui-accent-text)]"
-      >
-        <PhNewspaper :size="44" weight="duotone" aria-hidden="true" />
-      </div>
-      <p class="text-sm sm:text-base">{{ t('article.content.selectArticle') }}</p>
+      <svg class="reader-illustration" viewBox="0 0 144 96" fill="none" aria-hidden="true">
+        <g stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <path
+            d="M14 39q32-1 58 19 26-20 58-19l-7 40q-28-2-51 9-23-11-51-9Z"
+            fill="currentColor"
+            fill-opacity=".1"
+            stroke-width="2"
+          />
+          <path
+            d="M22 30q30 2 50 28 20-26 50-28l-6 41q-27 1-44 17-17-16-44-17Z"
+            fill="var(--bg-primary)"
+            stroke-width="2.5"
+          />
+          <path d="M72 58v29" stroke-width="2" />
+          <path d="M36 49q10 2 22 11m28 0q12-9 22-11" stroke-width="2" opacity=".5" />
+        </g>
+        <g stroke="var(--ui-ink)" stroke-linecap="round" stroke-width="4">
+          <path d="M59 8a29 29 0 0 1 29 29" opacity=".55" />
+          <path d="M59 19a18 18 0 0 1 18 18" />
+          <circle cx="61" cy="35" r="1.5" />
+        </g>
+      </svg>
+      <p class="text-sm font-medium tracking-wide text-[var(--ui-muted)] sm:text-base">
+        {{ t('article.content.selectArticle') }}
+      </p>
     </div>
 
     <div v-else class="flex flex-col h-full bg-bg-primary">
@@ -219,3 +238,13 @@ onBeforeUnmount(() => {
     />
   </main>
 </template>
+
+<style scoped>
+.reader-illustration {
+  width: min(8.5rem, 55%);
+  max-height: 42%;
+  color: color-mix(in srgb, var(--ui-ink) 56%, var(--bg-primary));
+  opacity: 0.82;
+  margin-bottom: 0.875rem;
+}
+</style>

@@ -71,6 +71,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
     >
       <InputControl
         :model-value="props.settings.notion_page_id"
+        class="font-mono"
         :placeholder="t('setting.plugins.notion.pageIdPlaceholder')"
         width="lg"
         @update:model-value="updateSetting('notion_page_id', $event)"

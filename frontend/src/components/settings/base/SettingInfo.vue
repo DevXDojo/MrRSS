@@ -136,11 +136,11 @@ onUnmounted(hide);
 }
 
 .setting-info-trigger {
-  @apply inline-grid size-5 shrink-0 cursor-pointer place-items-center rounded text-text-secondary hover:text-accent focus-visible:text-accent;
+  @apply inline-grid size-5 shrink-0 cursor-pointer place-items-center rounded-full text-text-secondary hover:bg-[var(--ui-selected)] hover:text-[var(--ui-accent-text)] focus-visible:bg-[var(--ui-selected)] focus-visible:text-[var(--ui-accent-text)];
 }
 
 .setting-info-text {
-  @apply fixed w-max break-words px-2.5 py-1.5 text-xs font-normal;
+  @apply fixed w-max wrap-anywhere px-3 py-2 text-xs font-normal leading-relaxed;
   border-radius: var(--ui-radius-control);
   max-width: min(21rem, calc(100vw - 1rem));
 }

@@ -551,13 +551,14 @@ function onFeedUpdated(): void {
   z-index: 60;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  width: max-content;
+  max-width: min(28rem, calc(100vw - 2rem));
   gap: 8px;
   pointer-events: none;
 }
 
-.toast-container > * {
-  top: 42px; /* Account for MacOS top padding */
+.app-container.macos-padding .toast-container {
+  top: 42px;
 }
 
 .toast-container > * {
@@ -572,6 +573,34 @@ function onFeedUpdated(): void {
     top: 52px; /* Account for MacOS top padding on larger screens */
   }
 }
+.resizer,
+.table-resizer {
+  position: relative;
+}
+
+.resizer::after,
+.table-resizer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 3px;
+  height: min(2rem, 30%);
+  border-radius: 3px;
+  background-color: var(--border-color);
+  pointer-events: none;
+}
+
+.table-resizer::after {
+  width: min(2rem, 30%);
+  height: 3px;
+  background-color: var(--text-tertiary);
+}
+
+:is(.resizer, .table-resizer):is(:hover, :active, :focus-visible)::after {
+  background-color: var(--accent-color);
+}
+
 .resizer {
   width: 4px;
   cursor: col-resize;
@@ -605,7 +634,8 @@ function onFeedUpdated(): void {
     height: 4px;
     flex-shrink: 0;
     cursor: row-resize;
-    background-color: var(--color-border);
+    background: linear-gradient(var(--border-color), var(--border-color)) center / 100% 1px
+      no-repeat;
     touch-action: none;
   }
   .table-resizer:hover,

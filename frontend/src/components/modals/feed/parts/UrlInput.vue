@@ -50,10 +50,19 @@ function handleInput(event: Event) {
   <div>
     <label :for="inputId" class="mb-1 block text-sm font-medium"
       >{{ t('modal.feed.rssUrl') }}
-      <span v-if="props.mode === 'add'" class="text-red-500">*</span></label
+      <span v-if="props.mode === 'add'" class="text-[var(--overlay-danger)]">*</span></label
     >
-    <div class="relative">
-      <PhLinkSimple :size="17" class="pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
+    <div class="group relative">
+      <PhLinkSimple
+        :size="17"
+        class="pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 opacity-90 group-focus-within:opacity-100"
+        :class="
+          localValue && props.isInvalid
+            ? 'text-[var(--overlay-danger)] opacity-100'
+            : 'text-text-secondary group-focus-within:text-[var(--ui-accent-text)]'
+        "
+        aria-hidden="true"
+      />
       <input
         v-model="localValue"
         :id="inputId"

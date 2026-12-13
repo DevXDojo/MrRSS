@@ -50,11 +50,11 @@ MrRSS works with any OpenAI-compatible API service and Ollama for local models.
 
 ### Cost Management
 
-1. **Set Usage Limits**: Configure a maximum token limit in settings
-2. **Monitor Usage**: Check the usage statistics regularly
-3. **Choose Appropriate Models**:
-   - If you use OpenAI-compatible API services, small models like `gpt-4o-mini` can reduce costs and satisfy most use cases.
-   - For Ollama, use smaller or quantized models like `llama3.2:1b` to save resources and accelerate response times.
+Open **Settings → AI → AI Usage** to see the token count. MrRSS uses the provider's count when available and estimates missing usage.
+
+- Enter a token count in **Set Usage Limit**. The ring updates as you edit the limit. Enter `0` for unlimited usage, shown as **∞**.
+- Select **Reset Usage** and confirm to clear the local counter. Your provider's usage records and the configured limit stay unchanged.
+- For OpenAI-compatible services, a smaller model such as `gpt-4o-mini` can reduce costs. For Ollama, a smaller or quantized model such as `llama3.2:1b` can reduce resource use.
 
 ## Troubleshooting
 

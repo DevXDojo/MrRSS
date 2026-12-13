@@ -1,10 +1,30 @@
 @reference "../../style.css";
 
+.setting-empty {
+  @apply flex items-center gap-2.5 py-2 text-sm text-text-primary;
+}
+
+.setting-empty > svg {
+  flex: none;
+  color: var(--ui-ink);
+}
+
+.setting-empty p + p {
+  @apply mt-0.5 text-xs text-text-secondary;
+}
+
+.setting-disabled .setting-item-copy {
+  color: var(--text-secondary);
+}
+
+.btn-secondary.cache-clear:not(:disabled):is(:hover, :focus-visible) {
+  color: var(--overlay-danger);
+  border-color: color-mix(in srgb, var(--overlay-danger) 35%, var(--border-color));
+}
+
 .setting-error {
   padding: 0.5rem 0.75rem;
-  border-radius: var(--ui-radius-control);
   color: var(--overlay-danger);
-  background-color: color-mix(in srgb, var(--overlay-danger) 8%, var(--bg-primary));
 }
 
 /* Theme number - highlights numbers in settings */
@@ -14,6 +34,20 @@
 
 .setting-label-line {
   @apply flex min-w-0 flex-wrap items-center gap-x-2;
+}
+
+:is(.setting-item, .sub-setting-item, .shortcut-row):focus-within {
+  background-color: var(--ui-tint);
+}
+
+@media (hover: hover) {
+  :is(.setting-item, .sub-setting-item, .shortcut-row):hover {
+    background-color: var(--ui-hover);
+  }
+}
+
+.setting-item:is(:hover, :focus-within) > .setting-item-copy > svg {
+  color: var(--ui-accent-text);
 }
 
 .setting-row-meta {

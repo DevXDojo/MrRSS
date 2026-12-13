@@ -126,7 +126,7 @@ async function copyTitle(article: Article) {
 
 <template>
   <div
-    class="flex min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-bg-primary px-2 py-2 sm:px-4 sm:py-2.5"
+    class="flex min-h-10 shrink-0 items-center justify-between gap-2 border-b border-[var(--ui-line)] bg-bg-primary px-2 py-2 sm:px-4"
   >
     <!-- Modal mode: X button always visible -->
     <button
@@ -138,11 +138,16 @@ async function copyTitle(article: Article) {
       <PhX :size="20" class="sm:w-5 sm:h-5" />
     </button>
     <!-- Normal mode: Back button on mobile -->
-    <button v-else class="toolbar-button md:hidden w-auto gap-1 px-1.5" @click="$emit('close')">
+    <button
+      v-else
+      class="toolbar-button md:hidden w-auto gap-1 px-1.5"
+      :aria-label="t('common.back')"
+      @click="$emit('close')"
+    >
       <PhArrowLeft :size="18" class="sm:w-5 sm:h-5" />
       <span class="hidden xs:inline">{{ t('common.back') }}</span>
     </button>
-    <div class="ml-auto flex flex-wrap justify-end gap-x-0.5 gap-y-1 sm:gap-x-1">
+    <div class="article-tools ml-auto flex flex-wrap justify-end gap-x-0.5 gap-y-1 sm:gap-x-1">
       <template v-for="action in visibleActions" :key="action.id">
         <button
           v-if="action.id === 'readingMode'"
@@ -168,7 +173,7 @@ async function copyTitle(article: Article) {
           @click="$emit('toggleContentView')"
         >
           <PhGlobe v-if="showContent" :size="18" class="sm:w-5 sm:h-5" />
-          <PhArticle v-else :size="18" class="sm:w-5 sm:h-5" />
+          <PhArticle v-else weight="duotone" :size="18" class="sm:w-5 sm:h-5" />
         </button>
         <template v-if="action.id === 'translation'">
           <button
@@ -181,7 +186,7 @@ async function copyTitle(article: Article) {
             @click="$emit('translateEntireArticle')"
           >
             <PhSpinnerGap v-if="isTranslatingArticle" :size="18" class="animate-spin sm:w-5 sm:h-5" />
-            <PhArticleNyTimes v-else :size="18" class="sm:w-5 sm:h-5" />
+            <PhArticleNyTimes v-else weight="duotone" :size="18" class="sm:w-5 sm:h-5" />
           </button>
           <button
             type="button"
@@ -355,13 +360,14 @@ async function copyTitle(article: Article) {
       </template>
       <button
         ref="toolbarSettingsButton"
-        class="toolbar-button"
+        class="toolbar-button sm:ms-2 text-text-secondary"
         aria-haspopup="dialog"
+        :aria-expanded="showToolbarSettings"
         :title="t('article.toolbar.customize')"
         :aria-label="t('article.toolbar.customize')"
         @click="showToolbarSettings = true"
       >
-        <PhSlidersHorizontal :size="18" class="sm:w-5 sm:h-5" />
+        <PhSlidersHorizontal weight="duotone" :size="18" class="sm:w-5 sm:h-5" />
       </button>
     </div>
   </div>
@@ -374,3 +380,15 @@ async function copyTitle(article: Article) {
     />
   </Teleport>
 </template>
+
+<style scoped>
+@media (max-width: 26rem) {
+  .article-tools {
+    column-gap: 0;
+  }
+
+  .article-tools > .toolbar-button {
+    width: clamp(1.875rem, calc((100vw - 3.5rem) / 10), 2rem);
+  }
+}
+</style>
