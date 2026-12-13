@@ -148,7 +148,7 @@ async function cancel() {
           <input
             v-model="path"
             ref="destination"
-            class="min-h-8 min-w-36 flex-1 rounded border border-border bg-bg-secondary px-2 text-sm"
+            class="input-field min-w-36 flex-1"
             :disabled="busy"
             :aria-label="t('setting.database.directoryDestination')"
             :placeholder="t('setting.database.directoryDestination')"
@@ -158,7 +158,7 @@ async function cancel() {
           </button>
           <button
             type="button"
-            class="min-h-8 cursor-pointer rounded bg-accent px-2.5 text-xs text-white disabled:opacity-40"
+            class="overlay-button overlay-primary"
             :disabled="busy || !path.trim()"
             @click="save"
           >

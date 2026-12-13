@@ -55,7 +55,8 @@ defineProps<Props>();
   display: grid;
   gap: 0.75rem;
   padding: 1rem;
-  border-inline-start: 2px solid var(--accent-color);
+  border: 1px solid var(--overlay-line);
+  border-radius: var(--ui-radius-surface);
   background: var(--overlay-inset);
 }
 

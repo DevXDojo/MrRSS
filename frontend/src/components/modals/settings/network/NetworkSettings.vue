@@ -136,11 +136,7 @@ onMounted(() => {
     />
 
     <!-- Error Message -->
-    <div
-      v-if="errorMessage"
-      role="alert"
-      class="mx-3 mb-2 rounded bg-red-500/10 px-2 py-1 text-xs text-red-500"
-    >
+    <div v-if="errorMessage" role="alert" class="setting-error mx-3 mb-2 text-xs">
       {{ errorMessage }}
     </div>
   </SettingGroup>

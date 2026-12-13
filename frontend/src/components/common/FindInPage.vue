@@ -247,7 +247,7 @@ onBeforeUnmount(() => {
         ref="searchInput"
         v-model="searchQuery"
         type="text"
-        class="find-input"
+        class="find-input input-field w-full px-8"
         :placeholder="t('common.findInPage.findInPagePlaceholder')"
         :aria-label="t('common.findInPage.findInPagePlaceholder')"
         @keydown.enter="findMatch"
@@ -266,7 +266,7 @@ onBeforeUnmount(() => {
     <div v-if="searchQuery" class="find-navigation">
       <span class="find-count" role="status"> {{ currentIndex }} / {{ totalMatches }} </span>
       <button
-        class="nav-button"
+        class="nav-button toolbar-button size-7"
         :disabled="totalMatches === 0"
         :title="t('common.findInPage.previousMatch')"
         @click="goToPrevious"
@@ -274,7 +274,7 @@ onBeforeUnmount(() => {
         <PhCaretUp :size="16" />
       </button>
       <button
-        class="nav-button"
+        class="nav-button toolbar-button size-7"
         :disabled="totalMatches === 0"
         :title="t('common.findInPage.nextMatch')"
         @click="goToNext"
@@ -285,7 +285,7 @@ onBeforeUnmount(() => {
 
     <button
       type="button"
-      class="nav-button"
+      class="nav-button toolbar-button size-7"
       :title="t('common.close')"
       :aria-label="t('common.close')"
       @click="close"
@@ -313,8 +313,7 @@ onBeforeUnmount(() => {
 }
 
 .find-input {
-  @apply w-full min-w-0 rounded-md border border-transparent py-1.5 pl-8 pr-8 text-sm text-text-primary;
-  background-color: var(--overlay-inset);
+  --ui-control-height: 2.125rem;
 }
 
 .clear-icon {
@@ -327,9 +326,5 @@ onBeforeUnmount(() => {
 
 .find-count {
   @apply px-1 text-center text-xs whitespace-nowrap text-text-secondary;
-}
-
-.nav-button {
-  @apply flex items-center justify-center w-7 h-7 rounded hover:bg-bg-tertiary text-text-primary disabled:opacity-30 disabled:cursor-not-allowed transition-colors;
 }
 </style>

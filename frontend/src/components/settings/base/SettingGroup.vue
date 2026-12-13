@@ -39,7 +39,14 @@ const groupId = useId();
           {{ title }}
         </button>
         <template v-else>
-          <component :is="icon" v-if="icon" :size="16" class="shrink-0" aria-hidden="true" />
+          <component
+            :is="icon"
+            v-if="icon"
+            :size="18"
+            weight="duotone"
+            class="shrink-0"
+            aria-hidden="true"
+          />
           {{ title }}
         </template>
       </h3>
@@ -63,15 +70,15 @@ const groupId = useId();
 }
 
 .setting-group-header {
-  @apply mb-2 flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 px-0.5 text-text-primary;
+  @apply mb-2.5 flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 px-0.5 text-text-primary;
 }
 
 .setting-group-label {
-  @apply m-0 flex min-w-0 items-center gap-2 text-sm font-semibold wrap-anywhere;
+  @apply m-0 flex min-w-0 items-center gap-2 text-[0.9375rem] font-semibold wrap-anywhere;
 }
 
 .setting-group-label :deep(svg) {
-  @apply shrink-0 text-text-secondary;
+  @apply shrink-0 text-accent;
 }
 
 .setting-group-actions {
@@ -79,7 +86,9 @@ const groupId = useId();
 }
 
 .setting-group-children {
-  @apply min-w-0 border border-border bg-bg-primary;
+  @apply min-w-0 border bg-bg-primary;
+  border-color: var(--overlay-line);
+  box-shadow: var(--ui-shadow);
   border-radius: var(--ui-radius-surface);
 }
 

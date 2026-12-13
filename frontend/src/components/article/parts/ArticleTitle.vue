@@ -98,7 +98,7 @@ function selectArticleFeed() {
         <button
           v-if="canReadAloud"
           type="button"
-          class="inline-flex min-h-6 items-center gap-1 rounded-sm text-accent hover:underline"
+          class="toolbar-button h-7 w-auto gap-1 bg-accent/5 px-2 text-[var(--ui-accent-text)]"
           @click="emit('read-aloud')"
         >
           <PhSpeakerHigh :size="15" aria-hidden="true" />
@@ -131,7 +131,7 @@ function selectArticleFeed() {
         <button
           v-if="translationSkipped"
           type="button"
-          class="grid size-5 shrink-0 place-items-center rounded transition-colors hover:bg-bg-tertiary disabled:opacity-50"
+          class="toolbar-button size-6"
           :disabled="isTranslatingContent"
           :title="t('common.text.forceTranslate')"
           :aria-label="t('common.text.forceTranslate')"

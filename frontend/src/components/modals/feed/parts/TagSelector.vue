@@ -108,7 +108,7 @@ const pendingTagName = ref('');
 
 <template>
   <div class="mb-3 sm:mb-4">
-    <label class="block mb-1.5 font-semibold text-xs sm:text-sm text-text-secondary">{{
+    <label class="block mb-1.5 font-medium text-sm text-text-primary">{{
       t('modal.tag.selectTags')
     }}</label>
 

@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './styles/overlays.css';
+@import './styles/controls.css';
 
 /* Decorative icons must not replace the button as the native tooltip target. */
 button[title] > svg,
@@ -9,39 +10,34 @@ button[title] > img {
 @config "../tailwind.config.js";
 
 .list-search-row {
-  @apply flex h-9 min-w-0 items-stretch;
+  @apply flex min-w-0 items-stretch gap-1 mx-3 mb-2.5 h-9;
 }
 
 .list-search-input {
-  @apply block h-full w-full bg-bg-tertiary ps-3 pe-8 text-sm;
+  @apply block h-full w-full ps-9 pe-8 text-sm placeholder:text-text-secondary;
+  min-height: 0;
+  background: var(--bg-primary);
+  border-color: var(--overlay-line);
+}
+
+.list-search-input:focus {
+  border-color: var(--accent-color);
 }
 
 .list-search-input::-webkit-search-cancel-button {
   display: none;
 }
 
-.list-search-input--with-icon {
-  @apply pe-16;
-}
-
 .list-search-icon {
-  @apply pointer-events-none absolute inset-y-0 end-0 flex w-9 items-center justify-center text-text-secondary;
+  @apply pointer-events-none absolute inset-y-0 start-0 flex w-9 items-center justify-center text-text-secondary;
 }
 
-.list-search-action {
-  @apply flex w-9 shrink-0 items-center justify-center text-text-secondary;
-}
-
-button.list-search-action:not(:disabled):is(:hover, [aria-pressed='true']) {
+.list-search-input:focus ~ .list-search-icon {
   color: var(--accent-color);
 }
 
 .list-search-clear {
-  @apply absolute end-2 top-1/2 -translate-y-1/2 p-1 text-text-secondary hover:text-text-primary;
-}
-
-.list-search-clear--with-icon {
-  @apply end-9;
+  @apply absolute end-1.5 top-1/2 -translate-y-1/2 p-1.5 cursor-pointer rounded-md text-text-secondary hover:text-text-primary;
 }
 
 @layer base {
@@ -60,10 +56,18 @@ button.list-search-action:not(:disabled):is(:hover, [aria-pressed='true']) {
     --ui-font-family: Inter, 'Noto Sans CJK SC', system-ui, sans-serif;
     --ui-font-size: 16px;
     --ui-font-scale: 1;
-    --ui-radius-control: 0.5rem;
-    --ui-radius-surface: 0.75rem;
+    --ui-radius-control: 0.5625rem;
+    --ui-radius-surface: 0.875rem;
     --ui-control-height: 2.375rem;
     --ui-transition-fast: 150ms ease;
+    --ui-line: color-mix(in srgb, var(--border-color) 68%, var(--bg-primary));
+    --ui-canvas: color-mix(in srgb, var(--bg-secondary) 98%, var(--accent-color));
+    --ui-rail: color-mix(in srgb, var(--ui-canvas) 65%, var(--bg-tertiary));
+    --ui-hover: color-mix(in srgb, var(--accent-color) 6%, var(--bg-primary));
+    --ui-selected: color-mix(in srgb, var(--accent-color) 12%, var(--bg-primary));
+    --ui-accent-text: color-mix(in srgb, var(--accent-color) 78%, var(--text-primary));
+    --ui-focus: 0 0 0 3px color-mix(in srgb, var(--accent-color) 15%, transparent);
+    --ui-shadow: 0 1px 2px rgb(25 37 56 / 5%), 0 3px 8px rgb(25 37 56 / 3%);
   }
 
   .dark-mode {
@@ -74,6 +78,7 @@ button.list-search-action:not(:disabled):is(:hover, [aria-pressed='true']) {
     --text-secondary: #a0a0a0;
     --text-tertiary: #808080;
     --border-color: #3e3e42;
+    --ui-shadow: 0 1px 3px rgb(0 0 0 / 18%);
     --mark-bg-color: rgba(255, 220, 100, 0.25);
     --table-stripe-color: rgba(255, 255, 255, 0.06);
     --code-bg-color: #1e1e1e;
@@ -199,8 +204,8 @@ textarea,
 
 /* Keep keyboard focus feedback consistent across native and custom controls. */
 :where(button, a, input, textarea, select, [role='button']):focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent-color) 65%, transparent);
-  outline-offset: 2px;
+  outline: 2px solid var(--accent-color);
+  outline-offset: -2px;
 }
 
 /* Allow text selection in article content area */
@@ -319,8 +324,8 @@ input[type='checkbox']:not(.toggle) {
 }
 
 input[type='checkbox']:not(.toggle):checked {
-  background-color: var(--accent-color);
-  border-color: var(--accent-color);
+  background-color: var(--accent-fill);
+  border-color: var(--accent-fill);
 }
 
 input[type='checkbox']:not(.toggle):checked::after {
@@ -329,38 +334,6 @@ input[type='checkbox']:not(.toggle):checked::after {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-}
-
-input[type='checkbox']:not(.toggle):focus {
-  outline: none;
-}
-
-/* Dark mode checkbox (not .toggle) */
-.dark-mode input[type='checkbox']:not(.toggle) {
-  background-color: var(--bg-primary);
-  border-color: var(--border-color);
-}
-
-.dark-mode input[type='checkbox']:not(.toggle):checked {
-  background-color: var(--accent-color);
-  border-color: var(--accent-color);
-}
-
-/* Remove focus outline from all interactive elements */
-button,
-a,
-input,
-textarea,
-select {
-  outline: none !important;
-}
-
-button:focus,
-a:focus,
-input:focus,
-textarea:focus,
-select:focus {
-  outline: none !important;
 }
 
 /* Fixed line height utility */

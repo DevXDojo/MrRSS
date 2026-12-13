@@ -331,13 +331,13 @@ const imageStyle = computed<CSSProperties>(() => ({
       <template v-if="hasMultipleImages">
         <button
           type="button"
-          class="nav-btn nav-btn-prev"
+          class="viewer-nav-button nav-btn-prev"
           :aria-label="t('common.imageViewer.previousImage')"
           @click.stop="previousImage"
         ><PhCaretLeft :size="22" aria-hidden="true" /></button>
         <button
           type="button"
-          class="nav-btn nav-btn-next"
+          class="viewer-nav-button nav-btn-next"
           :aria-label="t('common.imageViewer.nextImage')"
           @click.stop="nextImage"
         ><PhCaretRight :size="22" aria-hidden="true" /></button>
@@ -401,11 +401,8 @@ const imageStyle = computed<CSSProperties>(() => ({
 }
 
 /* Navigation buttons */
-.nav-btn {
-  @apply absolute top-1/2 -translate-y-1/2 w-12 h-12 rounded;
-  @apply text-white bg-black/55;
-  @apply cursor-pointer flex items-center justify-center transition-colors;
-  @apply z-10;
+.viewer-nav-button {
+  top: 50%;
 }
 
 .nav-btn-prev {
@@ -414,10 +411,6 @@ const imageStyle = computed<CSSProperties>(() => ({
 
 .nav-btn-next {
   @apply right-4;
-}
-
-.nav-btn:hover {
-  @apply bg-black/80;
 }
 
 /* Controls container */

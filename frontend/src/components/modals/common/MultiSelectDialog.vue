@@ -76,7 +76,7 @@ function handleCancel() {
           type="text"
           :aria-label="t('common.select.searchPlaceholder')"
           :placeholder="t('common.select.searchPlaceholder')"
-          class="selection-search w-full rounded-md border px-3 py-2 text-sm"
+          class="selection-search input-field w-full"
         />
       </div>
 
@@ -147,11 +147,6 @@ function handleCancel() {
 </template>
 
 <style scoped>
-.selection-search {
-  border-color: var(--overlay-line);
-  background-color: var(--overlay-inset);
-}
-
 .selection-option + .selection-option {
   border-top: 1px solid var(--overlay-line);
 }

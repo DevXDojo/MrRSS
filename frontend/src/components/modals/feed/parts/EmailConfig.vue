@@ -139,7 +139,7 @@ defineExpose({
   <div class="email-config space-y-4">
     <!-- Email Address -->
     <div class="mb-3">
-      <label class="block mb-1 sm:mb-1.5 font-semibold text-xs sm:text-sm text-text-secondary">
+      <label class="block mb-1 sm:mb-1.5 font-medium text-sm text-text-primary">
         {{ t('modal.feed.emailAddress') }}
       </label>
       <input
@@ -153,7 +153,7 @@ defineExpose({
 
     <!-- IMAP Server -->
     <div class="mb-3">
-      <label class="block mb-1 sm:mb-1.5 font-semibold text-xs sm:text-sm text-text-secondary">
+      <label class="block mb-1 sm:mb-1.5 font-medium text-sm text-text-primary">
         {{ t('modal.feed.emailServer') }} <span class="text-red-500">*</span>
       </label>
 
@@ -163,7 +163,7 @@ defineExpose({
           v-for="provider in providers"
           :key="provider.name"
           type="button"
-          class="text-xs px-2 py-1 rounded bg-bg-tertiary text-text-secondary hover:bg-accent hover:text-white transition-colors"
+          class="text-xs px-2 py-1 rounded-md bg-bg-secondary text-text-secondary hover:bg-accent/10 hover:text-accent transition-colors"
           @click="selectProvider(provider)"
         >
           {{ provider.name }}
@@ -188,7 +188,7 @@ defineExpose({
 
     <!-- Username -->
     <div class="mb-3">
-      <label class="block mb-1 sm:mb-1.5 font-semibold text-xs sm:text-sm text-text-secondary">
+      <label class="block mb-1 sm:mb-1.5 font-medium text-sm text-text-primary">
         {{ t('modal.feed.emailUsername') }} <span class="text-red-500">*</span>
       </label>
       <input
@@ -201,7 +201,7 @@ defineExpose({
 
     <!-- Password -->
     <div class="mb-3">
-      <label class="block mb-1 sm:mb-1.5 font-semibold text-xs sm:text-sm text-text-secondary">
+      <label class="block mb-1 sm:mb-1.5 font-medium text-sm text-text-primary">
         {{ t('modal.feed.emailPassword') }} <span class="text-red-500">*</span>
       </label>
       <input
@@ -214,7 +214,7 @@ defineExpose({
 
     <!-- Folder (Optional) -->
     <div class="mb-3">
-      <label class="block mb-1 sm:mb-1.5 font-semibold text-xs sm:text-sm text-text-secondary">
+      <label class="block mb-1 sm:mb-1.5 font-medium text-sm text-text-primary">
         {{ t('modal.feed.emailFolder') }}
       </label>
       <input v-model="folder" type="text" placeholder="INBOX" class="input-field w-full" />
@@ -225,7 +225,7 @@ defineExpose({
       <button
         type="button"
         :disabled="isTesting || !imapServer || !username || !password"
-        class="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-lg border border-border bg-bg-tertiary hover:bg-bg-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        class="overlay-button overlay-secondary"
         @click="testConnection"
       >
         <PhSpinner v-if="isTesting" :size="16" class="animate-spin" />
@@ -250,10 +250,3 @@ defineExpose({
     </div>
   </div>
 </template>
-
-<style scoped>
-@reference "../../../../style.css";
-.input-field {
-  @apply p-2.5 border border-border rounded-md bg-bg-tertiary text-text-primary text-sm focus:border-accent focus:outline-none transition-colors;
-}
-</style>

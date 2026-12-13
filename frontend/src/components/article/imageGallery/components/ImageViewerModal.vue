@@ -399,7 +399,7 @@ onBeforeUnmount(() => {
     <!-- Navigation buttons (available for both images and videos) -->
     <template v-if="viewer.canNavigatePrevious.value">
       <button
-        class="absolute top-[calc(50%-64px-8px)] left-4 -translate-y-1/2 w-12 h-12 rounded text-white text-4xl flex items-center justify-center transition-all duration-200 hover:scale-110 hover:bg-white/10 active:scale-95 z-10"
+        class="viewer-nav-button top-[calc(50%-64px-8px)] left-4"
         style="
           text-shadow:
             0 1px 3px rgba(0, 0, 0, 0.8),
@@ -413,7 +413,7 @@ onBeforeUnmount(() => {
     </template>
     <template v-if="viewer.canNavigateNext.value">
       <button
-        class="absolute top-[calc(50%-64px-8px)] right-4 -translate-y-1/2 w-12 h-12 rounded text-white text-4xl flex items-center justify-center transition-all duration-200 hover:scale-110 hover:bg-white/10 active:scale-95 z-10"
+        class="viewer-nav-button top-[calc(50%-64px-8px)] right-4"
         style="
           text-shadow:
             0 1px 3px rgba(0, 0, 0, 0.8),

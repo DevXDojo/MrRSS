@@ -99,7 +99,11 @@ onBeforeUnmount(() => {
       v-if="!article"
       class="hidden md:flex flex-col items-center justify-center h-full text-text-secondary text-center px-4"
     >
-      <PhNewspaper :size="48" class="mb-4 sm:mb-5 opacity-50 sm:w-16 sm:h-16" />
+      <div
+        class="mb-4 grid size-20 place-items-center rounded-3xl bg-[var(--ui-hover)] text-[var(--ui-accent-text)]"
+      >
+        <PhNewspaper :size="44" weight="duotone" aria-hidden="true" />
+      </div>
       <p class="text-sm sm:text-base">{{ t('article.content.selectArticle') }}</p>
     </div>
 
@@ -166,10 +170,7 @@ onBeforeUnmount(() => {
       />
 
       <!-- Navigation buttons -->
-      <div
-        v-if="hasPreviousArticle || hasNextArticle"
-        class="flex items-center justify-between bg-bg-primary px-3 py-1.5"
-      >
+      <div v-if="hasPreviousArticle || hasNextArticle" class="reader-navigation">
         <button
           v-if="hasPreviousArticle"
           :title="
@@ -178,7 +179,7 @@ onBeforeUnmount(() => {
               'previousArticleArrow',
             ])
           "
-          class="flex items-center gap-1.5 px-2 py-1 rounded text-text-secondary/70 hover:text-text-primary hover:bg-bg-secondary/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          class="reader-nav-button"
           @click="goToPreviousArticle"
         >
           <PhCaretLeft :size="16" />
@@ -195,7 +196,7 @@ onBeforeUnmount(() => {
               'nextArticleArrow',
             ])
           "
-          class="flex items-center gap-1.5 px-2 py-1 rounded text-text-secondary/70 hover:text-text-primary hover:bg-bg-secondary/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          class="reader-nav-button"
           @click="goToNextArticle"
         >
           <span class="text-xs">{{ t('article.navigation.nextArticle') || 'Next' }}</span>

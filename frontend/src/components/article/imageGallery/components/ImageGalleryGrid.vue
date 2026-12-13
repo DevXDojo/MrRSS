@@ -80,11 +80,7 @@ function getImageCount(article: Article): number {
     </div>
 
     <div v-if="showMarkAllRead" class="px-4 pb-6 text-center">
-      <button
-        type="button"
-        class="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent-hover"
-        @click="emit('markAllRead')"
-      >
+      <button type="button" class="overlay-button overlay-primary" @click="emit('markAllRead')">
         <PhCheckCircle :size="18" />
         {{ t('article.imageGallery.markAllRead') }}
       </button>
@@ -97,14 +93,19 @@ function getImageCount(article: Article): number {
       data-testid="gallery-empty"
     >
       <template v-if="showOnlyUnread">
-        <PhCheckCircle :size="40" weight="duotone" class="mb-3 text-green-500" aria-hidden="true" />
+        <PhCheckCircle
+          :size="40"
+          weight="duotone"
+          class="mb-3 text-[var(--overlay-success)]"
+          aria-hidden="true"
+        />
         <div class="text-base font-medium text-text-primary">
           {{ t('article.list.allCaughtUp') }}
         </div>
         <div class="mt-1 text-sm">{{ t('article.list.noUnreadArticles') }}</div>
       </template>
       <template v-else>
-        <PhImage :size="64" class="mb-4 opacity-50" aria-hidden="true" />
+        <PhImage :size="40" weight="duotone" class="mb-3 text-accent" aria-hidden="true" />
         <p class="text-sm font-medium">{{ t('article.content.noArticles') }}</p>
       </template>
     </div>

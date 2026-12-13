@@ -91,7 +91,7 @@ watch(
     <!-- Header -->
     <template #header>
       <div class="min-w-0">
-        <h2 class="text-base sm:text-xl font-bold text-text-primary">
+        <h2 class="text-base sm:text-lg font-semibold text-text-primary">
           {{ t('modal.discovery.discoverAllFeeds') }}
         </h2>
         <p class="text-xs sm:text-sm text-text-secondary mt-1">

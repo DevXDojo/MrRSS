@@ -276,6 +276,20 @@ describe('Reading interactions', () => {
     cy.get(dialog).should('not.exist');
   });
 
+  it('keeps the selection indicator clear of the article title in card view', () => {
+    setup({ layout_mode: 'card', translation_enabled: 'false' });
+    cy.get('button[aria-label="More"]').click();
+    cy.contains('.overlay-popover button', 'Select articles').click();
+    cy.get('.article-card-item')
+      .first()
+      .should(($card) => {
+        const checkbox = $card.find('.card-checkbox')[0].getBoundingClientRect();
+        const title = $card.find('.card-title')[0].getBoundingClientRect();
+        expect(checkbox.width).to.be.greaterThan(0);
+        expect(checkbox.right).to.be.at.most(title.left);
+      });
+  });
+
   it('exposes select all separately from the count and returns to More when bulk selection closes', () => {
     cy.viewport(375, 740);
     setup({ translation_enabled: 'false' }, 'global', false, { FeedListExpanded: 'false' });
@@ -670,7 +684,9 @@ describe('Reading interactions', () => {
     cy.contains('Translate on demand')
       .should('be.visible')
       .then(() => expect(calls).to.equal(0));
-    cy.get('button[title="Translate title"]').click();
+    cy.contains('button', /^\s*Translate title\s*$/)
+      .should('be.visible')
+      .click();
     cy.wait('@titleTranslation');
     cy.contains('翻译后的标题').should('be.visible');
     cy.get('.prose-content p').first().click({ ctrlKey: true });
@@ -987,19 +1003,19 @@ describe('Reading interactions', () => {
           req.reply({ summary: 'Generated on request.', sentence_count: 1, is_too_short: false });
         }).as('generateSummary');
         openArticle();
-        cy.contains('button', /^Generate Summary$/).should('be.visible');
+        cy.contains('button', /^\s*Generate Summary\s*$/).should('be.visible');
         cy.then(() => expect(requests).to.equal(0));
         cy.press(Cypress.Keyboard.Keys.TAB);
-        cy.contains('button', /^Generate Summary$/)
+        cy.contains('button', /^\s*Generate Summary\s*$/)
           .focus()
           .should('be.focused')
           .should(($button) => {
             expect(getComputedStyle($button[0]).boxShadow).not.to.equal('none');
           });
         if (activation === 'click') {
-          cy.contains('button', /^Generate Summary$/).click();
+          cy.contains('button', /^\s*Generate Summary\s*$/).click();
         } else if (activation === 'Enter') {
-          cy.contains('button', /^Generate Summary$/).type('{enter}');
+          cy.contains('button', /^\s*Generate Summary\s*$/).type('{enter}');
         } else {
           cy.press(Cypress.Keyboard.Keys.SPACE);
         }

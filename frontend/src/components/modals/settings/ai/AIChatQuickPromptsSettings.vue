@@ -64,7 +64,7 @@ function removePrompt(index: number) {
         v-model="newPrompt"
         type="text"
         maxlength="500"
-        class="min-h-[var(--ui-control-height)] min-w-24 flex-1 rounded-md border border-border bg-bg-primary px-2 text-sm text-text-primary outline-none transition-colors focus:border-accent"
+        class="input-field min-w-24 flex-1"
         :placeholder="t('setting.ai.quickPromptPlaceholder')"
         :aria-label="t('setting.ai.quickPromptPlaceholder')"
         @keydown.enter.prevent="addPrompt"

@@ -1,14 +1,14 @@
 :root {
-  --overlay-paper: color-mix(in srgb, var(--bg-primary) 98%, var(--accent-color));
-  --overlay-inset: color-mix(in srgb, var(--bg-secondary) 94%, var(--accent-color));
-  --overlay-line: color-mix(in srgb, var(--border-color) 84%, var(--overlay-paper));
-  --overlay-hover: color-mix(in srgb, var(--accent-color) 10%, var(--overlay-paper));
-  --overlay-glow: color-mix(in srgb, var(--accent-color) 16%, transparent);
-  --overlay-scrim: rgb(24 32 46 / 40%);
-  --overlay-shadow: 0 1px 3px rgb(21 30 44 / 9%), 0 12px 32px rgb(21 30 44 / 17%);
-  --overlay-dialog-shadow: 0 1px 5px rgb(21 30 44 / 11%), 0 20px 58px rgb(21 30 44 / 25%);
-  --overlay-radius: 0.75rem;
-  --overlay-dialog-radius: 1rem;
+  --overlay-paper: var(--bg-primary);
+  --overlay-inset: color-mix(in srgb, var(--ui-rail) 80%, var(--bg-primary));
+  --overlay-line: color-mix(in srgb, var(--border-color) 82%, var(--overlay-paper));
+  --overlay-hover: color-mix(in srgb, var(--accent-color) 9%, var(--overlay-paper));
+  --overlay-glow: color-mix(in srgb, var(--accent-color) 10%, transparent);
+  --overlay-scrim: rgb(23 33 50 / 32%);
+  --overlay-shadow: 0 2px 5px rgb(21 30 44 / 6%), 0 12px 36px rgb(21 30 44 / 14%);
+  --overlay-dialog-shadow: 0 4px 10px rgb(21 30 44 / 8%), 0 28px 80px rgb(21 30 44 / 22%);
+  --overlay-radius: var(--ui-radius-surface);
+  --overlay-dialog-radius: 1.125rem;
   --overlay-danger: #a6293e;
   --overlay-danger-fill: #ab2c41;
   --overlay-danger-hover: #8a2133;
@@ -20,7 +20,8 @@
 }
 
 :root.dark-mode {
-  --overlay-paper: color-mix(in srgb, var(--bg-secondary) 96%, var(--accent-color));
+  --overlay-paper: var(--bg-secondary);
+  --overlay-inset: color-mix(in srgb, var(--bg-primary) 97%, var(--accent-color));
   --overlay-scrim: rgb(5 8 13 / 61%);
   --overlay-shadow: 0 1px 3px rgb(0 0 0 / 20%), 0 12px 32px rgb(0 0 0 / 36%);
   --overlay-dialog-shadow: 0 1px 5px rgb(0 0 0 / 23%), 0 20px 58px rgb(0 0 0 / 48%);
@@ -30,11 +31,12 @@
   --overlay-success: #8dd9b0;
   --overlay-warning: #f9bf76;
   --overlay-viewer: #141a21;
-  --overlay-glow: color-mix(in srgb, var(--accent-color) 19%, transparent);
+  --overlay-glow: color-mix(in srgb, var(--accent-color) 12%, transparent);
 }
 
 .overlay-scrim {
   background-color: var(--overlay-scrim);
+  backdrop-filter: blur(5px);
 }
 
 .overlay-surface,
@@ -57,15 +59,11 @@
 
 .overlay-heading {
   position: relative;
-  background-image: radial-gradient(
-    ellipse 20rem 5rem at 98% -1rem,
-    var(--overlay-glow),
-    transparent
-  );
+  background-image: radial-gradient(ellipse 24rem 8rem at 0 0, var(--overlay-glow), transparent);
 }
 
 .overlay-heading--soft {
-  --overlay-glow: color-mix(in srgb, var(--accent-color) 10%, transparent);
+  --overlay-glow: color-mix(in srgb, var(--accent-color) 6%, transparent);
 }
 
 .overlay-dialog-header {
@@ -76,11 +74,13 @@
 
 .overlay-dialog-footer {
   border-top: 1px solid var(--overlay-line);
-  padding: 0.625rem 1rem;
+  padding: 0.75rem 1rem;
+  background: color-mix(in srgb, var(--overlay-inset) 50%, var(--overlay-paper));
 }
 
 .overlay-icon-button,
 .overlay-button,
+.btn-secondary,
 .overlay-menu-item {
   display: inline-flex;
   align-items: center;
@@ -101,18 +101,29 @@
   color: var(--text-secondary);
 }
 
-.overlay-button {
+.overlay-button,
+.btn-secondary {
   min-block-size: var(--ui-control-height);
   padding: 0.375rem 0.75rem;
   font-size: 0.875rem;
-  font-weight: 550;
+  font-weight: 500;
   text-align: center;
   overflow-wrap: anywhere;
 }
 
-.overlay-secondary {
-  border: 1px solid var(--overlay-line);
-  background-color: var(--overlay-inset);
+.overlay-secondary,
+.btn-secondary {
+  border: 1px solid var(--border-color);
+  background-color: var(--overlay-paper);
+  box-shadow: var(--ui-shadow);
+}
+
+.overlay-primary,
+.overlay-danger {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 15%),
+    0 1px 3px rgb(21 30 44 / 12%);
+  font-weight: 600;
 }
 
 .overlay-primary {
@@ -139,17 +150,26 @@
   text-align: start;
 }
 
-.overlay-menu-item.is-danger {
+.overlay-icon-button:not(:disabled):is([aria-pressed='true'], [aria-expanded='true']),
+.overlay-menu-item:not(:disabled):is([aria-pressed='true'], [aria-expanded='true']) {
+  color: var(--ui-accent-text);
+  background-color: var(--ui-selected);
+}
+
+.overlay-menu-item.is-danger,
+.overlay-icon-button.is-danger:hover,
+.btn-secondary.is-danger {
   color: var(--overlay-danger);
 }
 
-:is(.overlay-icon-button, .overlay-button, .overlay-menu-item):disabled {
+:is(.overlay-icon-button, .overlay-button, .btn-secondary, .overlay-menu-item):disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
-:is(.overlay-icon-button, .overlay-button, .overlay-menu-item):not(:disabled):hover,
-.overlay-menu-item:not(:disabled):is([aria-pressed='true'], [aria-expanded='true']) {
+:is(.overlay-icon-button, .overlay-button, .btn-secondary, .overlay-menu-item):not(
+    :disabled
+  ):hover {
   background-color: var(--overlay-hover);
 }
 
@@ -161,7 +181,7 @@
   background-color: var(--overlay-danger-hover);
 }
 
-.overlay-menu-item.is-danger:not(:disabled):hover {
+:is(.overlay-menu-item, .overlay-icon-button, .btn-secondary).is-danger:not(:disabled):hover {
   background-color: color-mix(in srgb, var(--overlay-danger) 11%, var(--overlay-paper));
 }
 
@@ -174,19 +194,49 @@
   color: var(--overlay-viewer-text);
 }
 
+.viewer-nav-button {
+  position: absolute;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  transform: translateY(-50%);
+  color: var(--overlay-viewer-text);
+  background: rgb(0 0 0 / 55%);
+  border-radius: var(--overlay-radius);
+  cursor: pointer;
+  transition: background-color var(--ui-transition-fast);
+}
+
+.viewer-nav-button:hover {
+  background: rgb(0 0 0 / 80%);
+}
+
 .overlay-viewer-chrome {
   background-color: var(--overlay-viewer-control);
   color: var(--overlay-viewer-text);
   border-radius: var(--overlay-radius);
 }
 
-:is(.overlay-icon-button, .overlay-button, .overlay-menu-item, .overlay-viewer button, .date-picker-panel button):focus-visible {
-  outline: 1px solid currentColor !important;
+:is(
+  .overlay-icon-button,
+  .overlay-button,
+  .btn-secondary,
+  .overlay-menu-item,
+  .date-picker-panel button
+):focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: -2px;
+}
+
+.overlay-viewer button:focus-visible {
+  outline: 1px solid currentColor;
   outline-offset: -2px;
 }
 
 :is(.overlay-dialog, .settings-window) input[type='checkbox']:not(.toggle):focus-visible {
-  outline: 1px solid var(--accent-color) !important;
+  outline: 2px solid var(--accent-color);
   outline-offset: 2px;
 }
 
@@ -197,7 +247,7 @@
 }
 
 @media (pointer: coarse) {
-  :is(.overlay-button, .overlay-menu-item) {
+  :is(.overlay-button, .btn-secondary, .overlay-menu-item) {
     min-block-size: 2.75rem;
   }
 }

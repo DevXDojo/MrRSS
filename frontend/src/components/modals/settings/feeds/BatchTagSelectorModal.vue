@@ -118,7 +118,7 @@ function handleClose() {
         type="search"
         :aria-label="t('modal.tag.searchTags')"
         :placeholder="t('modal.tag.searchTags')"
-        class="tag-search w-full rounded-md border px-3 py-2 text-sm"
+        class="tag-search input-field w-full"
       />
       <ul
         v-if="visibleTags.length"
@@ -196,11 +196,6 @@ function handleClose() {
 </template>
 
 <style scoped>
-.tag-search {
-  border-color: var(--overlay-line);
-  background-color: var(--overlay-inset);
-}
-
 .tag-option:is(:hover, :has(:checked)) {
   background-color: var(--overlay-hover);
 }

@@ -1,7 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhArrowClockwise, PhCaretDown, PhCaretRight, PhRss } from '@phosphor-icons/vue';
+import {
+  PhArrowClockwise,
+  PhCaretDown,
+  PhCode,
+  PhEnvelopeSimple,
+  PhEye,
+  PhRss,
+  PhSlidersHorizontal,
+  PhTreeStructure,
+} from '@phosphor-icons/vue';
 import type { Feed } from '@/types/models';
 import { useFeedForm } from '@/composables/feed/useFeedForm';
 import { useFeedPreview } from '@/composables/feed/useFeedPreview';
@@ -96,10 +105,10 @@ const {
 
 const sourceId = useId();
 const sourceTypes = computed(() => [
-  { id: 'url' as const, label: t('modal.feed.sourceRSS') },
-  { id: 'script' as const, label: t('modal.feed.sourceScript') },
-  { id: 'xpath' as const, label: 'XPath' },
-  { id: 'email' as const, label: t('modal.feed.sourceEmail') },
+  { id: 'url' as const, icon: PhRss, label: t('modal.feed.sourceRSS') },
+  { id: 'script' as const, icon: PhCode, label: t('modal.feed.sourceScript') },
+  { id: 'xpath' as const, icon: PhTreeStructure, label: 'XPath' },
+  { id: 'email' as const, icon: PhEnvelopeSimple, label: t('modal.feed.sourceEmail') },
 ]);
 const previewTrigger = useTemplateRef<HTMLButtonElement>('previewTrigger');
 const previewHeading = useTemplateRef<HTMLElement>('previewHeading');
@@ -408,7 +417,7 @@ const submitButtonText = computed(() => {
   >
     <template #header>
       <h3 ref="previewHeading" tabindex="-1" class="overlay-focus-anchor feed-form-title">
-        <PhRss :size="19" aria-hidden="true" />
+        <PhRss :size="20" weight="bold" aria-hidden="true" />
         {{ modalTitle }}
       </h3>
     </template>
@@ -434,28 +443,29 @@ const submitButtonText = computed(() => {
         class="feed-source-panel"
       >
         <template v-if="feedType === 'url'">
-          <UrlInput ref="urlField" v-model="url" :mode="mode" :is-invalid="isUrlInvalid" />
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div class="feed-url-row">
+            <UrlInput ref="urlField" v-model="url" :mode="mode" :is-invalid="isUrlInvalid" />
             <button
               v-if="mode === 'add'"
               ref="previewTrigger"
               type="button"
-              class="source-link"
+              class="overlay-button overlay-secondary"
               :disabled="!canPreview || isSubmitting"
               @click="startPreview"
             >
+              <PhEye :size="17" aria-hidden="true" />
               {{ t('modal.feed.previewTitle') }}
             </button>
-            <button
-              v-if="isRSSHubEnabled"
-              type="button"
-              class="source-link"
-              @click="insertRSSHubPrefix"
-            >
-              <img src="/assets/plugin_icons/rsshub.svg" class="size-3" alt="" />
-              {{ t('modal.feed.useRSSHub') }}
-            </button>
           </div>
+          <button
+            v-if="isRSSHubEnabled"
+            type="button"
+            class="source-link"
+            @click="insertRSSHubPrefix"
+          >
+            <img src="/assets/plugin_icons/rsshub.svg" class="size-3" alt="" />
+            {{ t('modal.feed.useRSSHub') }}
+          </button>
         </template>
         <ScriptSelector
           v-else-if="feedType === 'script'"
@@ -523,12 +533,12 @@ const submitButtonText = computed(() => {
           v-model="title"
           type="text"
           :placeholder="mode === 'add' ? t('modal.feed.titlePlaceholder') : ''"
-          class="input-field"
+          class="input-field w-full"
         />
       </label>
 
       <section class="feed-organization" :aria-label="t('modal.feed.organization')">
-        <h4 class="feed-organization-title">{{ t('modal.feed.organization') }}</h4>
+        <h4 class="sr-only">{{ t('modal.feed.organization') }}</h4>
         <div class="feed-taxonomy">
           <div class="min-w-0">
             <CategorySelector
@@ -559,23 +569,24 @@ const submitButtonText = computed(() => {
       <div class="feed-advanced-toggle">
         <button
           type="button"
-          class="overlay-button overlay-secondary"
+          class="overlay-menu-item"
           :aria-expanded="showAdvancedSettings"
           @click="showAdvancedSettings = !showAdvancedSettings"
         >
-          <PhCaretRight
-            v-if="!showAdvancedSettings"
-            :size="12"
-            class="transition-transform duration-200"
-          />
-          <PhCaretDown v-else :size="12" class="transition-transform duration-200" />
-          <span class="hover:underline">
+          <PhSlidersHorizontal :size="18" aria-hidden="true" />
+          <span>
             {{
               showAdvancedSettings
                 ? t('setting.reading.hideAdvancedSettings')
                 : t('setting.reading.showAdvancedSettings')
             }}
           </span>
+          <PhCaretDown
+            :size="15"
+            class="ms-auto motion-safe:transition-transform"
+            :class="{ 'rotate-180': showAdvancedSettings }"
+            aria-hidden="true"
+          />
         </button>
       </div>
 
@@ -661,12 +672,13 @@ const submitButtonText = computed(() => {
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  font: 700 calc(1.375rem * var(--ui-font-scale)) / 1.2 var(--ui-font-family);
+  font-size: 1.125rem;
+  font-weight: 600;
 }
 
 .feed-form-title svg {
   flex: none;
-  color: var(--accent-color);
+  color: var(--ui-accent-text);
 }
 
 .feed-form {
@@ -676,31 +688,24 @@ const submitButtonText = computed(() => {
 
 .feed-source-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.625rem;
-  padding: 1rem;
-  background: var(--overlay-inset);
-  border-inline: 1px solid var(--overlay-line);
-  border-bottom: 1px solid var(--overlay-line);
+  margin-block-start: 1.25rem;
+}
+
+.feed-url-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.625rem;
+}
+
+.feed-url-row > :only-child {
+  grid-column: 1 / -1;
 }
 
 .feed-title-field {
-  margin-block: 1.25rem;
-}
-
-.input-field {
-  @apply w-full p-2 sm:p-2.5 border border-border bg-bg-primary text-text-primary text-sm focus:border-accent transition-colors;
-  border-radius: var(--ui-radius-control);
-}
-
-.feed-organization {
-  border-top: 1px solid var(--overlay-line);
-  padding-top: 1rem;
-}
-
-.feed-organization-title {
-  font-size: 0.875rem;
-  font-weight: 650;
-  margin-bottom: 0.75rem;
+  margin-block: 1rem;
 }
 
 .feed-taxonomy {
@@ -709,9 +714,13 @@ const submitButtonText = computed(() => {
 }
 
 .feed-advanced-toggle {
-  border-top: 1px solid var(--overlay-line);
   padding-block-start: 0.875rem;
-  margin-block-end: 0.5rem;
+  border-top: 1px solid var(--overlay-line);
+}
+
+.feed-advanced-toggle button {
+  min-height: var(--ui-control-height);
+  background-color: var(--overlay-inset);
 }
 
 @container (min-width: 26rem) {
@@ -720,7 +729,18 @@ const submitButtonText = computed(() => {
   }
 }
 
+@container (max-width: 25rem) {
+  .feed-url-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .feed-form :deep(.ui-segment) {
+    flex-basis: calc(50% - 0.25rem);
+  }
+}
+
 .source-link {
+  justify-self: start;
   display: inline-flex;
   gap: 0.375rem;
   align-items: center;

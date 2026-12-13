@@ -1,21 +1,12 @@
 @reference "../../style.css";
-/* ============================================
-   Shared Styles for Select Components
-   Based on existing components: TagSelector, RuleConditionItem
-   ============================================ */
 
-/* Trigger button - based on TagSelector and RuleConditionItem */
 .select-trigger {
-  @apply w-full p-1.5 sm:p-2 border border-border bg-bg-primary text-text-primary;
-  @apply flex items-center justify-between cursor-pointer hover:border-accent transition-colors;
-  @apply text-xs sm:text-sm;
+  @apply flex w-full items-center justify-between;
   height: var(--ui-control-height);
-  border-radius: var(--ui-radius-control);
-  box-sizing: border-box;
 }
 
-.select-trigger:disabled {
-  @apply opacity-50 cursor-not-allowed hover:border-border;
+.select-trigger:not(:disabled) {
+  cursor: pointer;
 }
 
 .select-trigger.select-mode-secondary {
@@ -36,7 +27,7 @@
 .select-dropdown {
   @apply overflow-y-auto scroll-smooth;
   overscroll-behavior: contain;
-  padding: 0.25rem;
+  padding: 0.3125rem;
   /* Position and dimensions are set via inline styles by useSelect */
 }
 
@@ -109,8 +100,8 @@
 
 /* Option group label */
 .select-group-label {
-  @apply px-2 sm:px-3 py-1 text-xs font-semibold text-text-secondary;
-  @apply bg-bg-secondary sticky top-0 z-10;
+  @apply sticky top-0 z-10 px-2 py-1.5 text-xs font-semibold text-text-secondary sm:px-3;
+  background-color: var(--overlay-paper);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }

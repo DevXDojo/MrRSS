@@ -313,7 +313,9 @@ function handleImageError(event: Event) {
         }"
       >
         <span class="flex items-center gap-1.5 truncate flex-1 min-w-0 mr-2">
-          <span class="font-medium text-accent">{{ article.feed_title }}</span>
+          <span class="truncate font-medium text-[var(--ui-accent-text)]">{{
+            article.feed_title
+          }}</span>
           <template v-if="article.author && article.author !== article.feed_title">
             <span
               class="text-[11px] sm:text-[11px] text-text-secondary opacity-75 truncate max-w-[120px]"
@@ -365,24 +367,13 @@ function handleImageError(event: Event) {
 <style scoped>
 @reference "../../style.css";
 .article-card {
-  @apply py-2 px-1.5 sm:p-3 border-b border-border cursor-pointer transition-colors flex gap-2 sm:gap-3 relative border-l-2 sm:border-l-[3px] border-l-transparent;
+  @apply py-2 px-1.5 sm:p-3 border-b cursor-pointer transition-colors flex gap-2 sm:gap-3 relative border-l-2 sm:border-l-[3px] border-l-transparent;
+  border-block-end-color: var(--ui-line);
 }
 
 /* Compact mode: reduce padding */
 .article-card.compact {
   @apply py-1 px-2;
-}
-
-.article-card:hover {
-  @apply bg-bg-tertiary;
-}
-
-.article-card.active {
-  @apply bg-bg-tertiary border-l-accent;
-}
-
-.article-card.selected {
-  @apply bg-accent/10 border-l-accent;
 }
 
 .article-card.read h4 {
@@ -394,19 +385,32 @@ function handleImageError(event: Event) {
 }
 
 .article-card.favorite {
-  background-color: rgba(255, 215, 0, 0.05);
+  background-color: color-mix(in srgb, var(--overlay-warning) 5%, var(--bg-primary));
 }
 
 .article-card.read-later {
-  background-color: rgba(59, 130, 246, 0.05);
+  background-color: color-mix(in srgb, var(--accent-color) 4%, var(--bg-primary));
 }
 
 .article-card.hidden {
-  @apply opacity-60 bg-gray-100 dark:bg-gray-800;
+  @apply opacity-60 bg-bg-secondary;
 }
 
 .article-card.hidden:hover {
   @apply opacity-80;
+}
+
+.article-card:hover {
+  background-color: var(--ui-hover);
+}
+
+.article-card:is(.active, .selected) {
+  border-inline-start-color: var(--accent-color);
+  background-color: var(--ui-selected);
+}
+
+.article-card.active h4 {
+  color: var(--text-primary);
 }
 
 .article-title {
@@ -508,10 +512,9 @@ function handleImageError(event: Event) {
     font-size: calc(0.688rem * var(--ui-font-scale, 1)) !important;
   }
 
-  /* Tighter spacing */
-  .article-card {
-    padding: 0.5rem 0.5rem !important; /* py-2 px-1.5 -> py-2 px-1.5 (8px 6px) */
-    gap: 0.5rem !important; /* gap-2 sm:gap-3 -> gap-2 */
+  .article-card:not(.compact) {
+    padding: 0.625rem 0.75rem;
+    gap: 0.5rem;
   }
 
   /* Smaller icon sizes */

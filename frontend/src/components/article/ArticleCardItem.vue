@@ -153,14 +153,6 @@ function handleImageError(event: Event) {
     @click="emit('click', $event)"
     @contextmenu="emit('contextmenu', $event)"
   >
-    <span
-      v-if="selectionMode"
-      class="absolute left-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-md bg-bg-primary/90 text-accent shadow"
-      aria-hidden="true"
-    >
-      <PhCheckSquare v-if="selected" :size="20" weight="fill" />
-      <PhSquare v-else :size="20" />
-    </span>
     <!-- Thumbnail area - only shown when image exists -->
     <div v-if="shouldShowImage" ref="imageContainerRef" class="card-thumbnail">
       <img
@@ -180,6 +172,10 @@ function handleImageError(event: Event) {
     <div class="card-content">
       <!-- Title row with indicators on the right -->
       <div class="card-title-row">
+        <span v-if="selectionMode" class="card-checkbox shrink-0 text-accent" aria-hidden="true">
+          <PhCheckSquare v-if="selected" :size="20" weight="fill" />
+          <PhSquare v-else :size="20" />
+        </span>
         <div class="card-title-wrapper">
           <!-- Title -->
           <h4 class="card-title" :class="{ 'read-title': article.is_read }">
@@ -244,7 +240,10 @@ function handleImageError(event: Event) {
 <style scoped>
 @reference "../../style.css";
 .article-card-item {
-  @apply flex-1 bg-bg-primary border border-border rounded-lg overflow-hidden cursor-pointer;
+  @apply flex-1 bg-bg-primary border overflow-hidden cursor-pointer;
+  border-color: var(--overlay-line);
+  border-radius: var(--ui-radius-surface);
+  box-shadow: var(--ui-shadow);
   transition: border-color var(--ui-transition-fast);
   display: flex;
   flex-direction: column;
@@ -389,6 +388,7 @@ function handleImageError(event: Event) {
 
   .has-thumbnail .card-content {
     grid-area: 1 / 1;
+    align-self: stretch;
     min-width: 0;
     padding: 0;
   }

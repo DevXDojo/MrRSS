@@ -64,10 +64,10 @@ function handleDelete(event: Event) {
 <template>
   <div
     :class="[
-      'cursor-pointer select-none rounded-md transition-all duration-200 border border-transparent flex items-center justify-between gap-1.5 sm:gap-2.5',
+      'cursor-pointer select-none rounded-lg transition-colors flex items-center justify-between gap-2',
       isActive
-        ? 'bg-bg-tertiary hover:bg-bg-tertiary text-accent font-medium'
-        : 'bg-transparent hover:bg-bg-tertiary',
+        ? 'bg-[var(--ui-selected)] text-accent font-medium'
+        : 'bg-transparent hover:bg-[var(--ui-hover)]',
       props.compactMode ? 'px-1 sm:px-1.5 py-0.5 sm:py-1' : 'px-2 sm:px-3 py-1.5 sm:py-2 mx-1',
       isDragging ? 'opacity-50' : '',
     ]"
@@ -91,15 +91,11 @@ function handleDelete(event: Event) {
 
     <!-- Edit mode actions -->
     <div v-if="isEditMode" class="flex gap-1">
-      <button
-        class="bg-transparent border-0 p-1 cursor-pointer text-text-secondary rounded transition-all duration-200 hover:bg-bg-secondary hover:text-text-primary"
-        :title="t('common.edit')"
-        @click="handleEdit"
-      >
+      <button class="toolbar-button size-7" :title="t('common.edit')" @click="handleEdit">
         <PhPencil :size="14" />
       </button>
       <button
-        class="bg-transparent border-0 p-1 cursor-pointer text-text-secondary rounded transition-all duration-200 hover:text-red-500 hover:bg-[rgba(239,68,68,0.1)]"
+        class="toolbar-button is-danger size-7"
         :title="t('common.delete')"
         @click="handleDelete"
       >

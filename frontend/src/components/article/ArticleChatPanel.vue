@@ -764,9 +764,9 @@ const currentSessionTitle = computed(() => {
               <div
                 v-for="session in sessions"
                 :key="session.id"
-                class="flex items-center gap-2 p-2 rounded-lg hover:bg-bg-tertiary cursor-pointer group"
+                class="flex items-center gap-2 p-2 rounded-lg hover:bg-accent/5 cursor-pointer group"
                 :class="{
-                  'bg-bg-tertiary': session.id === currentSessionId,
+                  'bg-accent/10': session.id === currentSessionId,
                   'pointer-events-none opacity-60': isLoading,
                 }"
                 :data-session-id="session.id"
@@ -779,7 +779,7 @@ const currentSessionTitle = computed(() => {
                 >
                   <input
                     v-model="editingSessionTitle"
-                    class="flex-1 min-w-0 px-2 py-1 text-sm bg-bg-primary border border-border rounded focus:outline-none focus:border-accent"
+                    class="input-field flex-1"
                     @keyup.enter="saveSessionTitle(session.id)"
                     @keyup.esc="cancelEditSession"
                     @click.stop
@@ -959,7 +959,7 @@ const currentSessionTitle = computed(() => {
               v-model="inputMessage"
               type="text"
               :placeholder="t('article.chat.aiChatInputPlaceholder')"
-              class="chat-panel-input min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm"
+              class="chat-panel-input input-field flex-1"
               :disabled="isLoading || showSessions || articleMismatch"
               @keydown="handleKeydown"
             />
@@ -1018,20 +1018,20 @@ const currentSessionTitle = computed(() => {
 }
 
 .chat-panel-input {
-  background-color: var(--overlay-inset);
-  border-color: var(--overlay-line);
+  --ui-control-height: 2.5rem;
 }
 
 .chat-prompt-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  column-gap: 0.875rem;
+  gap: 0.625rem;
 }
 
 .chat-prompt {
-  border-radius: 0;
-  border-bottom: 1px solid var(--overlay-line);
-  padding-inline: 0.25rem;
+  border-radius: var(--ui-radius-control);
+  border: 1px solid var(--overlay-line);
+  background: var(--overlay-inset);
+  padding: 0.625rem;
   overflow-wrap: anywhere;
 }
 

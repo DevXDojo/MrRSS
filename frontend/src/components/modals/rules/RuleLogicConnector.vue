@@ -21,11 +21,11 @@ const logicOptions: Array<{ value: 'and' | 'or'; labelKey: string }> = [
 
 <template>
   <div class="logic-branch">
-    <div class="logic-connector">
+    <div class="logic-connector ui-segments">
       <button
         v-for="opt in logicOptions"
         :key="opt.value"
-        :class="['logic-btn', logic === opt.value ? 'active' : '']"
+        class="logic-btn ui-segment"
         type="button"
         :aria-pressed="logic === opt.value"
         @click="emit('update', opt.value)"
@@ -51,28 +51,12 @@ const logicOptions: Array<{ value: 'and' | 'or'; labelKey: string }> = [
 }
 
 .logic-connector {
-  @apply flex items-center gap-0.5 p-0.5;
-  border: 1px solid var(--overlay-line);
-  border-radius: var(--ui-radius-control);
+  --ui-control-height: 1.625rem;
+  padding: 0.1875rem;
 }
 
 .logic-btn {
-  @apply cursor-pointer px-2 py-1 text-xs font-semibold transition-colors;
-  color: var(--text-secondary);
-}
-
-.logic-btn:hover {
-  background-color: var(--overlay-hover);
-}
-
-.logic-btn.active {
-  background-color: var(--overlay-hover);
-  color: var(--accent-color);
-}
-
-@media (pointer: coarse) {
-  .logic-btn {
-    min-height: 2.75rem;
-  }
+  padding-inline: 0.5rem;
+  font-size: 0.75rem;
 }
 </style>

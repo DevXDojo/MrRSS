@@ -413,12 +413,12 @@ async function onDrop(targetRuleId: number, event: DragEvent) {
 }
 
 .empty-state {
-  @apply px-3 py-2;
+  @apply space-y-1 px-4 py-5 text-center;
 }
 
 /* Rules list container */
 .rules-list {
-  @apply divide-y divide-border;
+  @apply divide-y divide-[var(--ui-line)];
   position: relative;
 }
 

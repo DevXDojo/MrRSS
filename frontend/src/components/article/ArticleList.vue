@@ -13,6 +13,7 @@ import {
   PhClock,
   PhLightning,
   PhStar,
+  PhTray,
   PhCheckSquare,
   PhSquare,
   PhX,
@@ -44,7 +45,6 @@ import { useArticleListWindow } from '@/composables/article/useArticleListWindow
 import { useArticleListScrollReset } from '@/composables/article/useArticleListScrollReset';
 import { useShowPreviewImages } from '@/composables/ui/useShowPreviewImages';
 import { useSettings } from '@/composables/core/useSettings';
-import { parseSettingsData } from '@/composables/core/useSettings.generated';
 import { openInBrowser } from '@/utils/browser';
 import { proxyImagesInHtml, isMediaCacheEnabled } from '@/utils/mediaProxy';
 import type { Article } from '@/types/models';
@@ -623,13 +623,10 @@ onMounted(async () => {
   await initializeShowPreviewImages();
 
   try {
-    const res = await fetch('/api/settings');
-    const data = await res.json();
-    defaultViewMode.value = data.default_view_mode || 'original';
-
-    // Parse and apply settings including layout_mode
-    settings.value = parseSettingsData(data);
-    console.log('ArticleList settings loaded on mount:', settings.value.layout_mode);
+    // main.ts loads the shared settings before mount. A second startup fetch can
+    // reset edits made in the settings dialog while the article list initializes.
+    const mode = settings.value.default_view_mode;
+    defaultViewMode.value = mode === 'rendered' || mode === 'external' ? mode : 'original';
 
     // Set up intersection observer for auto-translation
     if (translationSettings.value.enabled && listRef.value) {
@@ -655,8 +652,6 @@ onMounted(async () => {
   );
   // Listen for layout mode changes
   window.addEventListener('layout-mode-changed', onLayoutModeChanged as EventListener);
-  // Listen for settings loaded event (from App.vue on startup)
-  window.addEventListener('settings-loaded', onSettingsLoaded as EventListener);
   // Listen for refresh articles events
   window.addEventListener('refresh-articles', onRefreshArticles);
   // Listen for toggle filter events (from keyboard shortcut)
@@ -806,7 +801,6 @@ onBeforeUnmount(() => {
     onShowPreviewImagesChanged as EventListener
   );
   window.removeEventListener('layout-mode-changed', onLayoutModeChanged as EventListener);
-  window.removeEventListener('settings-loaded', onSettingsLoaded as EventListener);
   window.removeEventListener('refresh-articles', onRefreshArticles);
   window.removeEventListener('toggle-filter', onToggleFilter);
   window.removeEventListener('mark-all-as-read', onMarkAllAsRead);
@@ -852,27 +846,9 @@ function onShowPreviewImagesChanged(e: Event): void {
 }
 
 function onLayoutModeChanged(): void {
-  // Force a re-fetch of settings to update the reactive settings object
-  fetch('/api/settings')
-    .then((res) => res.json())
-    .then((data) => {
-      settings.value = parseSettingsData(data);
-      if (isCardMode.value && !isSearchActive.value && !activeFilters.value.length) {
-        void store.fetchArticles(false, 'navigation');
-      }
-    })
-    .catch((err) => console.error('Error refreshing settings after layout mode change:', err));
-}
-
-function onSettingsLoaded(): void {
-  // Load initial settings when App.vue has loaded them
-  fetch('/api/settings')
-    .then((res) => res.json())
-    .then((data) => {
-      settings.value = parseSettingsData(data);
-      console.log('ArticleList settings loaded on startup:', settings.value.layout_mode);
-    })
-    .catch((err) => console.error('Error loading initial settings in ArticleList:', err));
+  if (isCardMode.value && !isSearchActive.value && !activeFilters.value.length) {
+    void store.fetchArticles(false, 'navigation');
+  }
 }
 
 function onRefreshArticles(): void {
@@ -1346,26 +1322,26 @@ async function reloadArticleOrder(): Promise<void> {
       { 'card-mode': isCardMode, 'table-mode': isTableMode },
     ]"
   >
-    <div class="border-b border-border bg-bg-primary px-2 sm:px-4">
-      <div class="flex min-h-10 items-center justify-between gap-2 py-1.5 sm:py-2">
+    <div class="px-3 sm:px-4">
+      <div class="flex min-h-10 items-center justify-between gap-2 py-2 sm:py-2.5">
         <h3
           class="m-0 text-base sm:text-lg font-semibold truncate flex-1"
           :title="articleListTitle"
         >
           {{ articleListTitle }}
         </h3>
-        <div class="flex items-center gap-1 sm:gap-2">
+        <div class="flex items-center gap-0.5 sm:gap-1">
           <!-- Clear Read Later button - only shown when viewing Read Later list -->
           <button
             v-if="store.currentFilter === 'readLater'"
-            class="text-text-secondary hover:text-red-500 hover:bg-bg-tertiary p-1 sm:p-1.5 rounded transition-colors"
+            class="toolbar-button is-danger"
             :title="t('common.clearReadLater')"
             @click="clearReadLater"
           >
             <PhTrash :size="18" class="sm:w-5 sm:h-5" />
           </button>
           <button
-            class="text-text-secondary hover:text-text-primary hover:bg-bg-tertiary p-1 sm:p-1.5 rounded transition-colors"
+            class="toolbar-button"
             :title="withShortcut(t('article.action.markAllRead'), 'markAllRead')"
             :disabled="isMarkingAllRead || store.isLoading || isFilterLoading"
             @click="markAllAsRead"
@@ -1374,8 +1350,8 @@ async function reloadArticleOrder(): Promise<void> {
           </button>
           <button
             v-if="store.currentFilter !== 'favorites'"
-            class="text-text-secondary hover:text-text-primary hover:bg-bg-tertiary p-1 sm:p-1.5 rounded transition-colors"
-            :class="store.showOnlyUnread ? 'text-accent' : ''"
+            class="toolbar-button"
+            :aria-pressed="store.showOnlyUnread"
             :title="
               store.showOnlyUnread
                 ? t('setting.reading.showAllArticles')
@@ -1413,7 +1389,7 @@ async function reloadArticleOrder(): Promise<void> {
             @mouseleave="onRefreshTooltipHide"
           >
             <button
-              class="text-text-secondary hover:text-text-primary hover:bg-bg-tertiary p-1 sm:p-1.5 rounded transition-colors"
+              class="toolbar-button"
               :title="withShortcut(t('article.action.refresh'), 'refreshFeeds')"
               :aria-describedby="showRefreshTooltip ? refreshTooltipId : undefined"
               @focus="onRefreshTooltipShow"
@@ -1545,7 +1521,7 @@ async function reloadArticleOrder(): Promise<void> {
             </Transition>
           </div>
           <button
-            class="md:hidden text-xl sm:text-2xl p-1"
+            class="toolbar-button md:hidden"
             :title="t('shortcut.toggle.sidebar')"
             :aria-expanded="isSidebarOpen"
             @click="emit('toggleSidebar')"
@@ -1585,7 +1561,7 @@ async function reloadArticleOrder(): Promise<void> {
             @update:model-value="applySelection"
           />
           <button
-            class="rounded p-1 text-text-secondary hover:bg-bg-tertiary hover:text-text-primary"
+            class="toolbar-button"
             :title="t('common.cancel')"
             :aria-label="t('common.cancel')"
             @click="closeSelectionFromToolbar"
@@ -1634,14 +1610,15 @@ async function reloadArticleOrder(): Promise<void> {
             <div class="mt-1 text-sm">{{ t('article.list.noFavoritesHint') }}</div>
           </template>
           <template v-else-if="isUnreadEmptyState">
-            <PhCheckCircle :size="40" weight="duotone" class="mb-3 text-green-500" />
+            <PhCheckCircle :size="40" weight="duotone" class="mb-3 text-[var(--overlay-success)]" />
             <div class="text-base font-medium text-text-primary">
               {{ t('article.list.allCaughtUp') }}
             </div>
             <div class="mt-1 text-sm">{{ t('article.list.noUnreadArticles') }}</div>
           </template>
           <template v-else>
-            {{ t('article.content.noArticles') }}
+            <PhTray :size="40" weight="duotone" class="mb-3 text-accent" aria-hidden="true" />
+            <div class="text-sm">{{ t('article.content.noArticles') }}</div>
           </template>
         </div>
 
@@ -1776,7 +1753,7 @@ async function reloadArticleOrder(): Promise<void> {
         >
           <div v-if="shouldShowBottomMarkAllRead" class="mx-3 mb-3 pt-6 pb-3 text-center">
             <button
-              class="inline-flex items-center gap-2 px-4 py-2 bg-accent hover:bg-accent/80 text-white rounded-lg transition-colors text-sm font-medium"
+              class="overlay-button overlay-primary"
               :disabled="isMarkingAllRead"
               @click="markAllAsRead"
             >
@@ -1881,8 +1858,12 @@ async function reloadArticleOrder(): Promise<void> {
   }
 }
 
+.card-mode .article-list-scroll {
+  background: var(--ui-canvas);
+}
+
 .card-grid-container {
-  @apply grid items-start gap-3 p-3;
+  @apply grid gap-3 p-3;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
 }
 
@@ -1892,7 +1873,7 @@ async function reloadArticleOrder(): Promise<void> {
 
 .filter-active {
   @apply text-accent border-accent;
-  background-color: rgba(59, 130, 246, 0.1);
+  background-color: var(--ui-selected);
 }
 
 .animate-spin {

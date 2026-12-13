@@ -28,11 +28,11 @@ defineOptions({
 const statusClass = computed(() => {
   switch (props.status.type) {
     case 'success':
-      return 'text-green-500';
+      return 'text-[var(--overlay-success)]';
     case 'error':
-      return 'text-red-500';
+      return 'text-[var(--overlay-danger)]';
     case 'warning':
-      return 'text-yellow-500';
+      return 'text-[var(--overlay-warning)]';
     default:
       return 'text-text-secondary';
   }

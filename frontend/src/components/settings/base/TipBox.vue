@@ -101,36 +101,24 @@ const boxClass = computed(() => {
   @apply text-accent underline underline-offset-2 hover:no-underline;
 }
 
-/* Info type - blue */
 .tip-box-info {
-  background-color: rgba(59, 130, 246, 0.05);
-  border-color: rgba(59, 130, 246, 0.3);
+  --tip-color: var(--ui-accent-text);
 }
 
-.tip-box-info .tip-box-icon,
-.tip-box-info .tip-box-title {
-  @apply text-blue-500;
-}
-
-/* Help type - purple */
 .tip-box-help {
-  background-color: rgba(139, 92, 246, 0.05);
-  border-color: rgba(139, 92, 246, 0.3);
+  --tip-color: var(--text-secondary);
 }
 
-.tip-box-help .tip-box-icon,
-.tip-box-help .tip-box-title {
-  @apply text-purple-500;
-}
-
-/* Tip type - green (default) */
 .tip-box-tip {
-  background-color: rgba(34, 197, 94, 0.05);
-  border-color: rgba(34, 197, 94, 0.4);
+  --tip-color: var(--overlay-success);
 }
 
-.tip-box-tip .tip-box-icon,
-.tip-box-tip .tip-box-title {
-  @apply text-green-600;
+.tip-box {
+  background-color: color-mix(in srgb, var(--tip-color) 6%, var(--bg-primary));
+  border-color: color-mix(in srgb, var(--tip-color) 24%, var(--bg-primary));
+}
+
+.tip-box-header {
+  color: var(--tip-color);
 }
 </style>

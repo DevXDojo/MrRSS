@@ -9,6 +9,7 @@ import { parseShortcutSettings } from '@/composables/ui/shortcutBindings';
 import { generateInitialSettings, parseSettingsData } from './useSettings.generated';
 
 const sharedSettings: Ref<SettingsData> = ref(generateInitialSettings());
+let latestFetch = 0;
 
 export function setSettingsFromRawData(data: Record<string, string>) {
   sharedSettings.value = parseSettingsData(data);
@@ -23,12 +24,17 @@ export function useSettings() {
    * Fetch settings from backend
    */
   async function fetchSettings(): Promise<SettingsData> {
+    const request = ++latestFetch;
+    const initial = settings.value;
     try {
       const res = await fetch('/api/settings');
       const data = await res.json();
 
-      // Use generated helper to parse settings (alphabetically sorted)
-      setSettingsFromRawData(data);
+      // The modal replaces the shared object on edit, before debounced autosave runs.
+      // Neither a late refresh nor an older concurrent request should reset its controls.
+      if (request === latestFetch && settings.value === initial) {
+        setSettingsFromRawData(data);
+      }
 
       return settings.value;
     } catch (e) {

@@ -79,15 +79,18 @@ function formatKey(key: string): string {
   @apply max-w-[45%] min-w-20 shrink-0 cursor-pointer border border-border bg-bg-secondary px-2 py-0.5 text-center font-mono text-xs break-words text-text-primary transition-colors;
   min-height: var(--ui-control-height);
   border-radius: var(--ui-radius-control);
+  box-shadow: 0 1px 0 var(--border-color);
 }
 
 .shortcut-key:hover {
-  @apply border-accent bg-bg-tertiary;
+  @apply border-accent;
+  background-color: var(--ui-hover);
 }
 
 .shortcut-key.recording {
   @apply border-accent;
-  background-color: color-mix(in srgb, var(--accent-color) 10%, var(--bg-primary));
+  background-color: var(--ui-selected);
+  box-shadow: var(--ui-focus);
 }
 
 .animate-pulse {

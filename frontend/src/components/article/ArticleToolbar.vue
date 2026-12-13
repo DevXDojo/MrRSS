@@ -126,31 +126,27 @@ async function copyTitle(article: Article) {
 
 <template>
   <div
-    class="flex min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-bg-primary px-2 py-1.5 sm:px-4 sm:py-2"
+    class="flex min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-bg-primary px-2 py-2 sm:px-4 sm:py-2.5"
   >
     <!-- Modal mode: X button always visible -->
     <button
       v-if="isModal"
-      class="flex items-center gap-1.5 sm:gap-2 text-text-secondary hover:text-text-primary text-sm sm:text-base"
+      class="toolbar-button"
       :title="withShortcut(t('common.close'), 'closeArticle')"
       @click="$emit('close')"
     >
       <PhX :size="20" class="sm:w-5 sm:h-5" />
     </button>
     <!-- Normal mode: Back button on mobile -->
-    <button
-      v-else
-      class="md:hidden flex items-center gap-1.5 sm:gap-2 text-text-secondary hover:text-text-primary text-sm sm:text-base"
-      @click="$emit('close')"
-    >
+    <button v-else class="toolbar-button md:hidden w-auto gap-1 px-1.5" @click="$emit('close')">
       <PhArrowLeft :size="18" class="sm:w-5 sm:h-5" />
       <span class="hidden xs:inline">{{ t('common.back') }}</span>
     </button>
-    <div class="ml-auto flex flex-wrap justify-end gap-x-0.5 gap-y-1 sm:gap-x-2">
+    <div class="ml-auto flex flex-wrap justify-end gap-x-0.5 gap-y-1 sm:gap-x-1">
       <template v-for="action in visibleActions" :key="action.id">
         <button
           v-if="action.id === 'readingMode'"
-          class="action-btn disabled:opacity-50 disabled:cursor-not-allowed"
+          class="toolbar-button disabled:opacity-50 disabled:cursor-not-allowed"
           :title="t('article.action.readingMode')"
           :aria-label="t('article.action.readingMode')"
           :disabled="isLoadingContent || isReadingModeLoading"
@@ -162,7 +158,7 @@ async function copyTitle(article: Article) {
         </button>
         <button
           v-if="action.id === 'view'"
-          class="action-btn"
+          class="toolbar-button"
           :title="
             withShortcut(
               showContent ? t('article.action.viewOriginal') : t('article.action.viewContent'),
@@ -178,7 +174,7 @@ async function copyTitle(article: Article) {
           <button
             v-if="settings.translation_trigger_mode === 'manual'"
             type="button"
-            class="action-btn disabled:opacity-50 disabled:cursor-not-allowed"
+            class="toolbar-button disabled:opacity-50 disabled:cursor-not-allowed"
             :disabled="!canTranslateEntireArticle"
             :title="t('article.translation.translateEntireArticle')"
             :aria-label="t('article.translation.translateEntireArticle')"
@@ -189,8 +185,7 @@ async function copyTitle(article: Article) {
           </button>
           <button
             type="button"
-            class="action-btn"
-            :class="{ 'text-accent': translationOnly }"
+            class="toolbar-button"
             :aria-pressed="translationOnly"
             :aria-label="t('setting.content.translationOnlyMode')"
             :title="t('setting.content.translationOnlyMode')"
@@ -200,7 +195,7 @@ async function copyTitle(article: Article) {
           </button>
           <button
             type="button"
-            class="action-btn"
+            class="toolbar-button"
             :aria-pressed="showTranslations"
             :aria-label="t('setting.reading.showTranslations')"
             :title="
@@ -214,7 +209,7 @@ async function copyTitle(article: Article) {
           </button>
         </template>
         <button
-          class="action-btn"
+          class="toolbar-button"
           :title="
             withShortcut(
               article.is_read ? t('article.action.markAsUnread') : t('article.action.markAsRead'),
@@ -233,7 +228,7 @@ async function copyTitle(article: Article) {
         </button>
         <button
           :class="[
-            'action-btn',
+            'toolbar-button',
             article.is_favorite ? 'text-yellow-500 hover:text-yellow-600' : 'hover:text-yellow-500',
           ]"
           :title="
@@ -255,7 +250,7 @@ async function copyTitle(article: Article) {
         </button>
         <button
           :class="[
-            'action-btn',
+            'toolbar-button',
             article.is_read_later ? 'text-blue-500 hover:text-blue-600' : 'hover:text-blue-500',
           ]"
           :title="
@@ -276,7 +271,7 @@ async function copyTitle(article: Article) {
           />
         </button>
         <button
-          class="action-btn"
+          class="toolbar-button"
           :title="withShortcut(t('article.action.openInBrowser'), 'openInBrowser')"
           @click="$emit('openOriginal')"
           v-if="action.id === 'browser'"
@@ -284,7 +279,7 @@ async function copyTitle(article: Article) {
           <PhArrowSquareOut :size="18" class="sm:w-5 sm:h-5" />
         </button>
         <button
-          class="action-btn"
+          class="toolbar-button"
           :title="t('common.contextMenu.copyTitle')"
           :disabled="!article.title"
           :aria-label="t('common.contextMenu.copyTitle')"
@@ -294,7 +289,7 @@ async function copyTitle(article: Article) {
           <PhTextT :size="18" class="sm:w-5 sm:h-5" />
         </button>
         <button
-          class="action-btn"
+          class="toolbar-button"
           :title="t('common.contextMenu.copyLink')"
           :disabled="!article.url"
           :aria-label="t('common.contextMenu.copyLink')"
@@ -304,7 +299,7 @@ async function copyTitle(article: Article) {
           <PhLinkSimple :size="18" class="sm:w-5 sm:h-5" />
         </button>
         <button
-          class="action-btn"
+          class="toolbar-button"
           :title="t('article.action.reloadContent')"
           @click="$emit('reloadContent')"
           v-if="action.id === 'reload'"
@@ -313,7 +308,7 @@ async function copyTitle(article: Article) {
         </button>
         <button
           v-if="action.id === 'obsidian'"
-          class="action-btn"
+          class="toolbar-button"
           :title="t('setting.plugins.obsidian.exportTo')"
           @click="$emit('exportToObsidian')"
         >
@@ -325,7 +320,7 @@ async function copyTitle(article: Article) {
         </button>
         <button
           v-if="action.id === 'notion'"
-          class="action-btn"
+          class="toolbar-button"
           :title="t('setting.plugins.notion.exportTo')"
           @click="$emit('exportToNotion')"
         >
@@ -337,7 +332,7 @@ async function copyTitle(article: Article) {
         </button>
         <button
           v-if="action.id === 'zotero'"
-          class="action-btn"
+          class="toolbar-button"
           :title="t('setting.plugins.zotero.exportTo')"
           @click="$emit('exportToZotero')"
         >
@@ -349,7 +344,7 @@ async function copyTitle(article: Article) {
         </button>
         <button
           v-if="action.id === 'siyuan'"
-          class="action-btn disabled:opacity-50 disabled:cursor-wait"
+          class="toolbar-button disabled:opacity-50 disabled:cursor-wait"
           :title="t('setting.plugins.siyuan.exportTo')"
           :disabled="isExportingToSiYuan"
           :aria-busy="isExportingToSiYuan"
@@ -360,7 +355,7 @@ async function copyTitle(article: Article) {
       </template>
       <button
         ref="toolbarSettingsButton"
-        class="action-btn"
+        class="toolbar-button"
         aria-haspopup="dialog"
         :title="t('article.toolbar.customize')"
         :aria-label="t('article.toolbar.customize')"
@@ -379,10 +374,3 @@ async function copyTitle(article: Article) {
     />
   </Teleport>
 </template>
-
-<style scoped>
-@reference "../../style.css";
-.action-btn {
-  @apply text-lg sm:text-xl cursor-pointer text-text-secondary p-1 sm:p-1.5 rounded-md transition-colors hover:bg-bg-tertiary hover:text-text-primary;
-}
-</style>

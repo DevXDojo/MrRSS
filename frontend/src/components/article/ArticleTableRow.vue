@@ -43,9 +43,9 @@ const hasTranslation = computed(
     :ref="(element) => emit('observeElement', element as Element | null)"
     :data-article-id="article.id"
     :class="[
-      'cursor-pointer border-b border-border hover:bg-bg-secondary',
-      isActive ? 'bg-accent/10' : '',
-      selected ? 'bg-accent/10 outline outline-1 -outline-offset-1 outline-accent/50' : '',
+      'cursor-pointer border-b border-[var(--ui-line)] transition-colors',
+      isActive || selected ? 'bg-[var(--ui-selected)]' : 'hover:bg-[var(--ui-hover)]',
+      selected ? 'outline outline-1 -outline-offset-1 outline-accent/50' : '',
       article.is_read ? 'text-text-secondary' : 'text-text-primary font-medium',
     ]"
     @click="emit('click', $event)"

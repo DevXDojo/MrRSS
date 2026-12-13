@@ -1,10 +1,10 @@
 <script setup lang="ts" generic="T extends string">
-import { nextTick, useTemplateRef } from 'vue';
+import { nextTick, useTemplateRef, type Component } from 'vue';
 
 const props = defineProps<{
   idPrefix: string;
   label: string;
-  items: readonly { id: T; label: string }[];
+  items: readonly { id: T; label: string; icon?: Component }[];
   disabled?: boolean;
 }>();
 
@@ -38,13 +38,14 @@ async function onKeydown(event: KeyboardEvent, index: number) {
 </script>
 
 <template>
-  <div ref="tabs" class="overlay-tabs" role="tablist" :aria-label="label">
+  <div ref="tabs" class="overlay-tabs ui-segments" role="tablist" :aria-label="label">
     <button
       v-for="(item, index) in items"
       :id="`${idPrefix}-tab-${item.id}`"
       :key="item.id"
       type="button"
       role="tab"
+      class="ui-segment"
       :aria-controls="`${idPrefix}-panel-${item.id}`"
       :aria-selected="item.id === active"
       :tabindex="item.id === active ? 0 : -1"
@@ -52,37 +53,8 @@ async function onKeydown(event: KeyboardEvent, index: number) {
       @click="active = item.id"
       @keydown="onKeydown($event, index)"
     >
+      <component :is="item.icon" v-if="item.icon" :size="17" aria-hidden="true" />
       {{ item.label }}
     </button>
   </div>
 </template>
-
-<style scoped>
-.overlay-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1rem;
-  border-bottom: 1px solid var(--overlay-line);
-}
-
-button {
-  min-height: var(--ui-control-height);
-  margin-bottom: -1px;
-  padding-block: 0.35rem;
-  border-bottom: 2px solid transparent;
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-  text-align: start;
-  cursor: pointer;
-}
-
-button[aria-selected='true'] {
-  border-color: var(--accent-color);
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-button:not(:disabled):hover {
-  color: var(--accent-color);
-}
-</style>

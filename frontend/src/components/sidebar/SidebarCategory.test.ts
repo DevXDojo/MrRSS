@@ -36,7 +36,7 @@ describe('folder header dragging', () => {
           return { names: ['Alpha', 'Beta'] };
         },
         template:
-          '<div><SidebarCategory v-for="name in names" :key="name" :name="name" :feeds="[]" :is-open="false" :is-active="false" :unread-count="0" :current-feed-id="null" :feed-unread-counts="{}" :is-edit-mode="true" /></div>',
+          '<div><SidebarCategory v-for="name in names" :key="name" :name="name" :feeds="[]" :is-open="false" :current-category="null" :unread-count="0" :current-feed-id="null" :feed-unread-counts="{}" :is-edit-mode="true" /></div>',
       },
       {
         global: { plugins: [pinia, createI18n({ legacy: false, locale: 'en', messages: { en } })] },

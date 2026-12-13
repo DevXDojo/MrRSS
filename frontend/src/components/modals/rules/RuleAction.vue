@@ -68,7 +68,8 @@ function handleUpdate(value: string | number): void {
   @apply grid min-w-0 items-center gap-2;
   grid-template-columns: auto minmax(0, 1fr) auto;
   padding: 0.625rem 0.75rem;
-  border-inline-start: 2px solid var(--overlay-line);
+  border: 1px solid var(--overlay-line);
+  border-radius: var(--ui-radius-surface);
   background: var(--overlay-inset);
 }
 </style>

@@ -344,7 +344,7 @@ onBeforeUnmount(() => {
         <aside class="space-y-4 text-sm min-w-0 lg:overflow-auto pr-1">
           <section
             v-if="guidedStart"
-            class="p-3 bg-bg-secondary rounded-lg border border-border space-y-3"
+            class="p-3 bg-[var(--overlay-inset)] rounded-xl border overlay-divider space-y-3"
           >
             <h3 class="font-semibold">{{ t('modal.feed.picker.startTitle') }}</h3>
             <p class="text-text-secondary">{{ t('modal.feed.picker.startHint') }}</p>
@@ -358,7 +358,7 @@ onBeforeUnmount(() => {
               <label v-if="suggestions.length > 1" class="block text-xs">
                 {{ t('modal.feed.picker.otherGroup') }}
                 <select
-                  class="w-full mt-1 p-2 rounded border border-border bg-bg-primary"
+                  class="input-field w-full mt-1"
                   :value="candidate?.path"
                   @change="
                     candidate =
@@ -417,11 +417,11 @@ onBeforeUnmount(() => {
                 v-for="field in fields.filter((field) => field !== 'item')"
                 :key="field"
                 type="button"
-                class="text-left px-3 py-2 rounded-lg border disabled:opacity-40"
+                class="cursor-pointer text-left px-3 py-2 rounded-[var(--ui-radius-control)] border transition-colors disabled:opacity-40"
                 :class="
                   active === field
-                    ? 'border-accent bg-bg-tertiary text-accent'
-                    : 'border-border bg-bg-secondary text-text-primary'
+                    ? 'border-accent bg-[var(--ui-selected)] text-[var(--ui-accent-text)]'
+                    : 'border-border bg-bg-primary text-text-primary hover:bg-[var(--ui-hover)]'
                 "
                 :aria-pressed="active === field"
                 :disabled="!item"
@@ -508,8 +508,12 @@ onBeforeUnmount(() => {
                 v-for="node in ancestors"
                 :key="node.path"
                 type="button"
-                class="px-2 py-1 rounded border border-border hover:text-accent break-all"
-                :class="node.path === candidate?.path ? 'bg-bg-tertiary text-accent' : ''"
+                class="px-2 py-1 rounded-lg border border-border hover:text-accent break-all cursor-pointer"
+                :class="
+                  node.path === candidate?.path
+                    ? 'bg-[var(--ui-selected)] text-[var(--ui-accent-text)]'
+                    : ''
+                "
                 @click="candidate = node"
               >
                 {{ node.tag }}{{ node.classes?.length ? '.' + node.classes.join('.') : '' }}
@@ -528,7 +532,7 @@ onBeforeUnmount(() => {
           <button
             v-if="generated"
             type="button"
-            class="w-full px-3 py-2.5 rounded-lg bg-accent text-white font-medium"
+            class="overlay-button overlay-primary w-full"
             @click="choose"
           >
             {{ t(guidedStart ? 'modal.feed.picker.confirmGroup' : 'modal.feed.picker.choose') }}
@@ -562,7 +566,7 @@ onBeforeUnmount(() => {
               <li
                 v-for="match in highlightedItems.slice(0, 5)"
                 :key="match.path"
-                class="p-3 bg-bg-secondary border border-border rounded-lg space-y-1"
+                class="p-3 bg-[var(--overlay-inset)] rounded-xl border overlay-divider space-y-1"
               >
                 <p class="font-medium line-clamp-2">
                   {{ previewField(match, displaySelection.title || '.', byPath).slice(0, 200) }}

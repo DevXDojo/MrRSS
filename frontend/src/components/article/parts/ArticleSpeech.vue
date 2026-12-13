@@ -135,7 +135,7 @@ defineExpose({ start, stop });
     v-if="article"
     role="group"
     :aria-label="t('article.speech.controls')"
-    class="flex shrink-0 flex-wrap items-center justify-center gap-2 border-b border-border bg-bg-secondary px-3 py-1.5 text-xs text-text-primary"
+    class="[--ui-control-height:2rem] flex shrink-0 flex-wrap items-center justify-center gap-2 border-b border-border bg-bg-secondary px-3 py-1.5 text-xs text-text-primary"
     @keydown.enter.stop
     @keydown.space.stop
   >
@@ -145,7 +145,7 @@ defineExpose({ start, stop });
     <template v-if="voices.length">
       <button
         type="button"
-        class="inline-flex min-h-7 items-center gap-1 rounded-md px-2 text-accent hover:bg-bg-tertiary"
+        class="toolbar-button w-auto gap-1 px-2 text-accent"
         @click="togglePause"
       >
         <PhPlay v-if="paused" :size="15" weight="fill" aria-hidden="true" />
@@ -154,7 +154,7 @@ defineExpose({ start, stop });
       </button>
       <select
         v-model="voiceURI"
-        class="h-7 min-w-0 max-w-44 rounded-md border border-border bg-bg-primary px-1"
+        class="input-field max-w-44 px-1.5 text-xs"
         :aria-label="t('article.speech.voice')"
         @change="playChunk"
       >
@@ -165,7 +165,7 @@ defineExpose({ start, stop });
       </select>
       <select
         v-model.number="rate"
-        class="h-7 rounded-md border border-border bg-bg-primary px-1 tabular-nums"
+        class="input-field px-1.5 text-xs tabular-nums"
         :aria-label="t('article.audioPlayer.playbackSpeed')"
         @change="playChunk"
       >
@@ -175,11 +175,7 @@ defineExpose({ start, stop });
       </select>
     </template>
     <PhSpinnerGap v-else :size="16" class="motion-safe:animate-spin" aria-hidden="true" />
-    <button
-      type="button"
-      class="inline-flex min-h-7 items-center gap-1 rounded-md px-2 text-text-secondary hover:bg-bg-tertiary hover:text-text-primary"
-      @click="stop"
-    >
+    <button type="button" class="toolbar-button w-auto gap-1 px-2" @click="stop">
       <PhStop :size="14" weight="fill" aria-hidden="true" />
       {{ t('article.speech.stop') }}
     </button>

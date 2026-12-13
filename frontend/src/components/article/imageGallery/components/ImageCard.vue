@@ -101,7 +101,7 @@ const { formatArticleDate: formatDate, formatArticleDateTime } = useArticleDateF
   >
     <!-- Image container -->
     <div
-      class="relative overflow-hidden rounded-lg bg-bg-secondary transition-transform duration-200 hover:scale-[1.02] group/image-container"
+      class="relative overflow-hidden rounded-[var(--ui-radius-surface)] bg-bg-secondary shadow-[var(--ui-shadow)] motion-safe:transition-transform motion-safe:duration-200 motion-safe:hover:scale-[1.02] group/image-container"
     >
       <!-- Hover overlay (gray mask on hover) -->
       <div
@@ -164,7 +164,7 @@ const { formatArticleDate: formatDate, formatArticleDateTime } = useArticleDateF
 
       <!-- Favorite button -->
       <button
-        class="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 bg-black/50 rounded-full p-1.5 hover:bg-black/70 z-10 pointer-events-auto"
+        class="absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 bg-black/50 rounded-full p-1.5 hover:bg-black/70 z-10 pointer-events-auto"
         @click="handleFavoriteClick($event)"
       >
         <PhStar

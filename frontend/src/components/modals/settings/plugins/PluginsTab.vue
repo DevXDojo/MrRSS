@@ -85,7 +85,7 @@ onBeforeUnmount(() => window.removeEventListener('settings-updated', handleSaved
 <style scoped>
 @reference "../../../../style.css";
 .plugin-settings :deep(.setting-group-children > * + :not(.nested-settings-container)) {
-  @apply border-t border-border;
+  border-top: 1px solid var(--ui-line);
 }
 
 </style>

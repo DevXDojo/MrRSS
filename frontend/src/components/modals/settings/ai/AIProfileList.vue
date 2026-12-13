@@ -234,14 +234,14 @@ function getTestError(profileId: number): string {
                 class="status-indicator status-success"
                 :title="t('setting.ai.connectionSuccess')"
               >
-                <PhCheck :size="14" class="text-green-500" />
+                <PhCheck :size="14" class="text-[var(--overlay-success)]" />
               </div>
               <div
                 v-else-if="getTestStatus(profile.id) === 'error'"
                 class="status-indicator status-error"
                 :title="getTestError(profile.id)"
               >
-                <PhX :size="14" class="text-red-500" />
+                <PhX :size="14" class="text-[var(--overlay-danger)]" />
               </div>
             </div>
 
@@ -285,7 +285,7 @@ function getTestError(profileId: number): string {
               testResults.get(profile.id)?.error_message && getTestStatus(profile.id) === 'error'
             "
             role="status"
-            class="mt-1.5 rounded bg-red-500/5 px-2 py-1 text-xs break-words text-red-500"
+            class="setting-error mt-1.5 break-words text-xs"
           >
             {{ getTestError(profile.id) }}
           </div>
@@ -310,7 +310,7 @@ function getTestError(profileId: number): string {
 }
 
 .profile-item:hover {
-  @apply bg-bg-secondary;
+  background-color: var(--ui-hover);
 }
 
 @container settings-pane (min-width: 36rem) {

@@ -61,18 +61,21 @@ const rows = computed(() =>
 <style scoped>
 .condition-group-row.grouped,
 .condition-groups .condition-join {
-  border-inline: 1px solid var(--border-color);
+  border-inline: 1px solid var(--overlay-line);
   padding-inline: 0.5rem;
 }
 
 .condition-group-row.grouped.group-start {
-  border-block-start: 1px solid var(--border-color);
+  border-block-start: 1px solid var(--overlay-line);
   padding-block-start: 0.5rem;
+  border-radius: var(--ui-radius-surface) var(--ui-radius-surface) 0 0;
 }
 
 .condition-group-row.grouped.group-end {
-  border-block-end: 1px solid var(--border-color);
+  border-block-end: 1px solid var(--overlay-line);
   padding-block-end: 0.5rem;
+  border-end-start-radius: var(--ui-radius-surface);
+  border-end-end-radius: var(--ui-radius-surface);
 }
 
 .group-label {

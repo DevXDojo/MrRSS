@@ -32,7 +32,7 @@ defineOptions({
 
 <template>
   <div
-    class="status-box-group flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-1"
+    class="status-box-group flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-[var(--settings-row-inline,0.75rem)] py-2"
   >
     <dl class="m-0 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
       <StatusBox v-for="(status, index) in statuses" :key="index" :status="status" />

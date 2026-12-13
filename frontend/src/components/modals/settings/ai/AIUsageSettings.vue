@@ -208,13 +208,3 @@ onUnmounted(() => {
     </SettingItem>
   </SettingGroup>
 </template>
-
-<style scoped>
-@reference "../../../../style.css";
-.input-field {
-  @apply border border-border bg-bg-secondary px-2 text-text-primary transition-colors focus:border-accent focus:outline-none;
-  min-height: var(--ui-control-height);
-  border-radius: var(--ui-radius-control);
-}
-
-</style>

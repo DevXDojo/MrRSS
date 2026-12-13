@@ -120,7 +120,7 @@ function handleNavClick(item: NavItem) {
 
 <template>
   <div
-    class="smart-activity-bar flex flex-col items-center py-3 bg-bg-tertiary border-r border-border h-full select-none shrink-0 relative z-30"
+    class="smart-activity-bar flex flex-col items-center py-3 border-r border-border h-full select-none shrink-0 relative z-30"
   >
     <!-- Navigation Items -->
     <div
@@ -131,11 +131,8 @@ function handleNavClick(item: NavItem) {
           v-for="item in navItems"
           v-show="item.id !== 'imageGallery' || imageGalleryEnabled"
           :key="item.id"
-          :class="[
-            'relative flex items-center justify-center text-text-secondary flex-shrink-0 transition-all hover:text-accent',
-            store.currentFilter === item.filterType ? 'text-accent' : '',
-          ]"
-          style="width: 44px; height: 44px"
+          class="activity-button"
+          :aria-current="store.currentFilter === item.filterType ? 'page' : undefined"
           :title="item.shortcut ? withShortcut(item.label, item.shortcut) : item.label"
           @click="handleNavClick(item)"
         >
@@ -144,10 +141,7 @@ function handleNavClick(item: NavItem) {
             :is="store.currentFilter === item.filterType ? item.activeIcon || item.icon : item.icon"
             :size="24"
             :weight="store.currentFilter === item.filterType ? 'fill' : 'regular'"
-            :class="[
-              store.currentFilter === item.filterType ? 'text-accent' : '',
-              'transition-colors',
-            ]"
+            class="transition-colors"
           />
 
           <!-- Unread Badge (only for 'all' button) -->
@@ -164,8 +158,7 @@ function handleNavClick(item: NavItem) {
     <!-- Bottom Actions -->
     <div class="flex flex-col items-center gap-1 mt-auto w-full">
       <button
-        class="relative flex items-center justify-center text-text-secondary flex-shrink-0 transition-all hover:text-accent"
-        style="width: 44px; height: 44px"
+        class="activity-button activity-add"
         :title="withShortcut(t('sidebar.activity.addFeed'), 'addFeed')"
         @click="emit('add-feed')"
       >
@@ -174,8 +167,7 @@ function handleNavClick(item: NavItem) {
 
       <!-- Feed List Button -->
       <button
-        class="relative flex items-center justify-center text-text-secondary flex-shrink-0 transition-all hover:text-accent"
-        style="width: 44px; height: 44px"
+        class="activity-button"
         :title="
           withShortcut(
             isFeedListExpanded
@@ -191,8 +183,7 @@ function handleNavClick(item: NavItem) {
       </button>
 
       <button
-        class="relative flex items-center justify-center text-text-secondary flex-shrink-0 transition-all hover:text-accent"
-        style="width: 44px; height: 44px"
+        class="activity-button"
         :title="withShortcut(t('setting.tab.settings'), 'openSettings')"
         @click="emit('settings')"
       >
@@ -204,6 +195,7 @@ function handleNavClick(item: NavItem) {
 
 <style scoped>
 .smart-activity-bar {
+  background: var(--ui-rail);
   width: 56px;
   min-width: 56px;
   position: absolute;
@@ -259,12 +251,36 @@ function handleNavClick(item: NavItem) {
   transition: color 0.2s ease;
 }
 
-/* Improve button hover transition */
-.smart-activity-bar button {
+.activity-button {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--ui-radius-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
   transition:
-    color 0.2s ease,
-    background-color 0.2s ease;
-  will-change: color, background-color;
+    color var(--ui-transition-fast),
+    background-color var(--ui-transition-fast);
+}
+
+.activity-button:hover,
+.activity-button[aria-expanded='true'] {
+  color: var(--ui-accent-text);
+  background: var(--ui-hover);
+}
+
+.activity-button[aria-current],
+.activity-add {
+  color: var(--accent-color);
+  background: var(--bg-primary);
+  box-shadow: var(--ui-shadow);
+}
+
+.activity-add:hover {
+  background: var(--ui-selected);
 }
 
 /* Smaller screens (laptops, tablets) */
@@ -274,9 +290,9 @@ function handleNavClick(item: NavItem) {
     min-width: 48px;
   }
 
-  button[style*='width: 44px'] {
-    width: 40px !important;
-    height: 40px !important;
+  .activity-button {
+    width: 40px;
+    height: 40px;
   }
 }
 
@@ -287,9 +303,9 @@ function handleNavClick(item: NavItem) {
     min-width: 44px;
   }
 
-  button[style*='width: 44px'] {
-    width: 36px !important;
-    height: 36px !important;
+  .activity-button {
+    width: 36px;
+    height: 36px;
   }
 }
 </style>

@@ -1608,7 +1608,7 @@ onBeforeUnmount(() => {
         >
           <button
             v-if="showBackToTop"
-            class="absolute bottom-6 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-bg-secondary/95 text-text-secondary shadow-lg backdrop-blur-sm transition-colors hover:bg-bg-tertiary hover:text-text-primary"
+            class="absolute bottom-6 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-bg-primary text-text-secondary shadow-md transition-colors hover:bg-accent/10 hover:text-accent cursor-pointer"
             :class="showChatButton && !isChatPanelOpen ? 'right-24' : 'right-6'"
             :title="t('article.action.backToTop')"
             :aria-label="t('article.action.backToTop')"

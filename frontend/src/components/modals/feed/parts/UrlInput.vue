@@ -64,21 +64,10 @@ function handleInput(event: Event) {
         :spellcheck="false"
         required
         :placeholder="inputPlaceholder"
-        class="input-field"
+        class="input-field w-full ps-10 pe-3"
         :aria-invalid="(Boolean(localValue) && props.isInvalid) || undefined"
         @input="handleInput"
       />
     </div>
   </div>
 </template>
-
-<style scoped>
-@reference "../../../../style.css";
-.input-field {
-  @apply min-h-11 w-full ps-10 pe-3 py-2 border border-border bg-bg-primary text-text-primary text-sm focus:border-accent transition-colors;
-  border-radius: var(--ui-radius-control);
-}
-.input-field[aria-invalid='true'] {
-  border-color: var(--overlay-danger);
-}
-</style>

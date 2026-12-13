@@ -339,7 +339,7 @@ const downloadFilename = computed(() => {
 
 <template>
   <div
-    class="audio-player grid items-center gap-2.5 rounded-lg border border-border bg-bg-secondary p-2.5 @lg:gap-3.5"
+    class="audio-player grid items-center gap-2.5 reader-panel p-2.5 @lg:gap-3.5"
     @keydown.enter.stop
     @keydown.space.stop
   >
@@ -389,7 +389,7 @@ const downloadFilename = computed(() => {
           :download="downloadFilename"
           :aria-label="t('common.contextMenu.downloadAudio')"
           :title="t('common.contextMenu.downloadAudio')"
-          class="grid size-7 shrink-0 place-items-center rounded text-text-secondary transition-colors hover:bg-bg-tertiary hover:text-accent"
+          class="toolbar-button size-7"
           target="_blank"
         >
           <PhDownloadSimple :size="15" aria-hidden="true" />
@@ -432,7 +432,7 @@ const downloadFilename = computed(() => {
         <div class="audio-transport flex items-center gap-0.5">
           <button
             type="button"
-            class="relative grid h-8 w-6 shrink-0 place-items-center rounded-md text-text-secondary transition-colors hover:bg-bg-tertiary hover:text-text-primary @sm:w-8"
+            class="toolbar-button relative w-6 @sm:w-8"
             :title="t('article.audioPlayer.skipBackward')"
             :aria-label="t('article.audioPlayer.skipBackward')"
             @click="skipBackward"
@@ -481,7 +481,7 @@ const downloadFilename = computed(() => {
           </div>
           <button
             type="button"
-            class="min-h-7 min-w-10 rounded border border-border bg-bg-primary px-1.5 text-xs font-medium text-text-primary transition-colors hover:bg-bg-tertiary"
+            class="toolbar-button w-auto min-w-10 border border-border bg-bg-primary px-1.5 text-xs font-medium text-text-primary"
             :title="t('article.audioPlayer.playbackSpeed')"
             @click="cycleSpeed"
           >

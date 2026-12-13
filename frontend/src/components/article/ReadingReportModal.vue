@@ -244,7 +244,7 @@ async function copyReport() {
                 maxlength="500"
                 rows="3"
                 :placeholder="t('article.report.focusPlaceholder')"
-                class="block w-full rounded-lg border border-border bg-bg-secondary px-3 py-2"
+                class="input-field block w-full"
                 data-testid="report-focus"
               />
             </label>

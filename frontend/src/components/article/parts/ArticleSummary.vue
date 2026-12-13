@@ -168,7 +168,7 @@ async function handleSummaryLinkClick(event: MouseEvent) {
   <!-- Summary Section -->
   <div
     v-if="shouldShowSummaryContainer"
-    class="summary-container mb-4 rounded-lg border border-border bg-bg-secondary px-3 py-1.5 sm:px-3.5"
+    class="summary-container mb-4 reader-panel px-3 py-1.5 sm:px-3.5"
     @keydown.enter.stop
     @keydown.space.stop
   >
@@ -199,7 +199,7 @@ async function handleSummaryLinkClick(event: MouseEvent) {
       <button
         v-if="shouldShowManualTrigger"
         type="button"
-        class="inline-flex min-h-8 items-center gap-1.5 rounded px-2 text-xs font-medium text-accent transition-colors hover:bg-bg-tertiary focus-visible:outline-2 focus-visible:outline-accent"
+        class="toolbar-button w-auto gap-1.5 px-2 text-xs font-medium text-accent"
         @click="handleGenerateSummary"
       >
         <PhPlay :size="14" class="shrink-0" aria-hidden="true" />
@@ -209,7 +209,7 @@ async function handleSummaryLinkClick(event: MouseEvent) {
         <!-- Copy Button (show when summary exists and expanded) -->
         <button
           v-if="summaryResult?.summary && showSummary"
-          class="p-1.5 rounded hover:bg-bg-tertiary text-text-secondary hover:text-text-primary transition-colors"
+          class="toolbar-button"
           :title="t('common.copy')"
           @click.stop="copySummary"
         >
@@ -217,7 +217,7 @@ async function handleSummaryLinkClick(event: MouseEvent) {
         </button>
         <!-- Regenerate Button -->
         <button
-          class="p-1.5 rounded hover:bg-bg-tertiary text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          class="toolbar-button disabled:opacity-50 disabled:cursor-not-allowed"
           :title="t('setting.content.regenerateSummary')"
           :disabled="isLoadingSummary"
           @click.stop="handleGenerateSummary"

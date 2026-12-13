@@ -271,13 +271,14 @@ function handleMultiSelectUpdate(values: (string | number)[]): void {
 
 .condition-row {
   container-type: inline-size;
-  border-inline-start: 2px solid var(--overlay-line);
+  border: 1px solid var(--overlay-line);
+  border-radius: var(--ui-radius-surface);
   padding: 0.75rem;
   background: var(--overlay-inset);
 }
 
 .condition-incomplete {
-  border-inline-start-color: var(--overlay-danger);
+  border-color: var(--overlay-danger);
 }
 
 .condition-label {
@@ -313,18 +314,6 @@ function handleMultiSelectUpdate(values: (string | number)[]): void {
 
 .condition-remove:hover {
   color: var(--overlay-danger);
-}
-
-.input-field {
-  @apply px-2 py-1.5 text-text-primary;
-  border-radius: var(--ui-radius-control);
-  min-height: var(--ui-control-height);
-  border: 1px solid var(--overlay-line);
-  background-color: var(--overlay-paper);
-}
-
-.input-field[aria-invalid='true'] {
-  border-color: var(--overlay-danger);
 }
 
 @container (max-width: 32rem) {

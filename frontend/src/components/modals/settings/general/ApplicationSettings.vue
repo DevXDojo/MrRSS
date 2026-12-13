@@ -111,7 +111,10 @@ function updateUiFontSize(value: number) {
       :icon="PhSwatches"
       :title="t('setting.general.themeColor')"
     >
-      <fieldset class="flex min-w-0 flex-wrap justify-end gap-1" :aria-label="t('setting.general.themeColor')">
+      <fieldset
+        class="flex min-w-0 flex-wrap justify-end gap-1.5"
+        :aria-label="t('setting.general.themeColor')"
+      >
         <label v-for="color in themeColors" :key="color" class="relative cursor-pointer">
           <input
             type="radio"
@@ -122,11 +125,11 @@ function updateUiFontSize(value: number) {
             @change="updateSetting('theme_color', color)"
           />
           <span
-            class="flex min-h-7 items-center gap-1 rounded-md border border-border bg-bg-primary px-1.5 text-xs transition-colors hover:bg-bg-tertiary peer-checked:border-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
+            class="flex min-h-8 items-center gap-1.5 rounded-lg border border-border bg-bg-primary px-2 text-xs transition-colors hover:bg-bg-secondary peer-checked:border-accent peer-checked:bg-accent/10 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
           >
             <span
               :data-theme-color="color"
-              class="grid size-3.5 shrink-0 place-items-center rounded-full bg-[var(--accent-color)] text-bg-primary"
+              class="grid size-4 shrink-0 place-items-center rounded-full bg-[var(--accent-color)] text-bg-primary"
               aria-hidden="true"
             >
               <PhCheck v-if="color === selectedThemeColor" :size="11" weight="bold" />

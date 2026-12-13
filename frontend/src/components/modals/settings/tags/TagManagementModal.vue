@@ -168,11 +168,7 @@ function close() {
         data-testid="tag-management-error"
       >
         <p>{{ t('modal.tag.loadFailed') }}</p>
-        <button
-          type="button"
-          class="mt-4 rounded-md bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-accent/90"
-          @click="fetchTags"
-        >
+        <button type="button" class="overlay-button overlay-primary mt-4" @click="fetchTags">
           {{ t('modal.tag.retry') }}
         </button>
       </div>
@@ -183,7 +179,7 @@ function close() {
           v-model="search"
           :aria-label="t('modal.tag.searchTags')"
           :placeholder="t('modal.tag.searchTags')"
-          class="tag-search mb-3 w-full rounded-md border px-3 py-2 text-sm"
+          class="tag-search mb-3 input-field w-full"
           type="search"
         />
         <ul class="divide-y divide-[var(--overlay-line)]">
@@ -257,10 +253,6 @@ function close() {
 </template>
 
 <style scoped>
-.tag-search {
-  border-color: var(--overlay-line);
-  background-color: var(--overlay-inset);
-}
 .tag-delete:hover {
   color: var(--overlay-danger);
 }

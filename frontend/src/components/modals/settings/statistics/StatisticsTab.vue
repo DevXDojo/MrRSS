@@ -209,7 +209,7 @@ onBeforeUnmount(() => statisticsRequest?.abort());
     </header>
 
     <div class="statistics-toolbar">
-      <div class="statistics-periods">
+      <div class="statistics-periods ui-segments">
         <div class="statistics-interval" :class="{ 'period-active': isIntervalPeriod }">
           <button
             type="button"
@@ -353,7 +353,9 @@ onBeforeUnmount(() => statisticsRequest?.abort());
 
 .statistics-heading h2 {
   color: var(--text-primary);
-  font: 700 calc(1.875rem * var(--ui-font-scale)) / 1.2 var(--ui-font-family);
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 600;
 }
 
 .statistics-reset {
@@ -376,17 +378,18 @@ onBeforeUnmount(() => statisticsRequest?.abort());
 
 .statistics-toolbar {
   justify-content: space-between;
-  gap: 0.125rem 1rem;
-  border-bottom: 1px solid var(--border-color);
+  gap: 0.625rem 1rem;
 }
 
 .statistics-periods {
-  gap: 0 1rem;
+  background: var(--ui-rail);
 }
 
 .statistics-periods > button,
 .statistics-interval {
-  border-bottom: 2px solid transparent;
+  flex: auto;
+  padding-inline: 0.5rem;
+  border-radius: var(--ui-radius-control);
   color: var(--text-secondary);
 }
 
@@ -394,11 +397,12 @@ onBeforeUnmount(() => statisticsRequest?.abort());
   min-height: var(--ui-control-height);
   font-size: 0.8125rem;
   font-weight: 550;
-  text-align: start;
+  cursor: pointer;
 }
 
 .statistics-periods .period-active {
-  border-color: var(--accent-color);
+  background: var(--bg-primary);
+  box-shadow: var(--ui-shadow);
   color: var(--text-primary);
 }
 
@@ -453,8 +457,12 @@ onBeforeUnmount(() => statisticsRequest?.abort());
 .statistics-totals {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 1px solid var(--border-color);
-  padding-block-end: 0.25rem;
+  border-radius: var(--ui-radius-surface);
+  border: 1px solid var(--overlay-line);
+  box-shadow: var(--ui-shadow);
+  background: var(--ui-line);
+  gap: 1px;
+  overflow: hidden;
 }
 
 .statistics-body :deep(.reading-trend) {
@@ -468,8 +476,7 @@ onBeforeUnmount(() => statisticsRequest?.abort());
   min-width: 0;
   gap: 0.125rem;
   padding: 0.75rem;
-  border-block-end: 1px solid var(--border-color);
-  background: var(--bg-secondary);
+  background: var(--bg-primary);
   overflow-wrap: anywhere;
 }
 

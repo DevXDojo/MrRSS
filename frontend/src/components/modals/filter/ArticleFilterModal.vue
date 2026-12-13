@@ -92,7 +92,10 @@ function close() {
       </div>
 
       <!-- Empty state -->
-      <p v-if="conditions.length === 0" class="border border-dashed border-border p-4 text-sm text-text-secondary">
+      <p
+        v-if="conditions.length === 0"
+        class="rounded-xl border border-dashed border-border bg-bg-secondary p-4 text-center text-sm text-text-secondary"
+      >
         {{ t('modal.filter.emptyDraft') }}
       </p>
 

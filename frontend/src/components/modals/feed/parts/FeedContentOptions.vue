@@ -102,7 +102,7 @@ defineExpose({ canSave, save, saving });
         v-model="contentSelector"
         data-testid="content-selector"
         maxlength="4096"
-        class="w-full mt-1 px-3 py-2 bg-bg-secondary border border-border rounded-lg"
+        class="input-field mt-1 w-full"
         placeholder="article .content"
       />
     </label>
@@ -112,7 +112,7 @@ defineExpose({ canSave, save, saving });
         v-model="removeSelector"
         data-testid="remove-selector"
         maxlength="4096"
-        class="w-full mt-1 px-3 py-2 bg-bg-secondary border border-border rounded-lg"
+        class="input-field mt-1 w-full"
         placeholder=".advertisement, .related"
       />
     </label>
@@ -123,7 +123,7 @@ defineExpose({ canSave, save, saving });
         <input
           v-model="cookieOrigin"
           data-testid="cookie-origin"
-          class="w-full mt-1 px-3 py-2 bg-bg-secondary border border-border rounded-lg"
+          class="input-field mt-1 w-full"
           placeholder="https://example.com"
         />
       </label>
@@ -135,7 +135,7 @@ defineExpose({ canSave, save, saving });
           type="password"
           autocomplete="new-password"
           maxlength="8192"
-          class="w-full mt-1 px-3 py-2 bg-bg-secondary border border-border rounded-lg"
+          class="input-field mt-1 w-full"
           :placeholder="hasCookie ? t('modal.feed.cookieSaved') : 'name=value; name2=value2'"
           :disabled="clearCookie"
         />

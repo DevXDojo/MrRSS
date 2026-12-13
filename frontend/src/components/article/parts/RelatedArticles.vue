@@ -182,7 +182,7 @@ watch(
   <div ref="anchor" class="h-px" aria-hidden="true"></div>
   <section
     v-if="loading || failed || articles.length"
-    class="mt-8 rounded-lg border border-border bg-bg-secondary px-2.5 pt-3 pb-1.5 @sm:px-3"
+    class="mt-8 reader-panel px-2.5 pt-3 pb-1.5 @sm:px-3"
     :aria-labelledby="headingId"
   >
     <div class="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-2">
@@ -221,7 +221,7 @@ watch(
     <button
       v-else-if="failed"
       type="button"
-      class="mb-2 ms-2 min-h-8 cursor-pointer rounded-md border border-border px-2.5 text-sm text-accent hover:bg-bg-tertiary"
+      class="overlay-button overlay-secondary mb-2 ms-2"
       @click="retry?.()"
     >
       {{ t('localSearch.retryRelated') }}
@@ -230,7 +230,7 @@ watch(
       <li v-for="{ article, feed, translatedTitle } in rows" :key="article.id">
         <button
           type="button"
-          class="related-item group relative grid min-h-12 w-full cursor-pointer items-center gap-x-4 gap-y-1.5 rounded-md py-2.5 ps-2 pe-8 text-start text-sm motion-safe:transition-colors hover:bg-bg-tertiary/60 focus-visible:bg-bg-tertiary/60"
+          class="related-item group relative grid min-h-12 w-full cursor-pointer items-center gap-x-4 gap-y-1.5 rounded-md py-2.5 ps-2 pe-8 text-start text-sm motion-safe:transition-colors hover:bg-[var(--ui-selected)] focus-visible:bg-[var(--ui-selected)]"
           @click="emit('open', article)"
         >
           <span class="min-w-0 wrap-anywhere">

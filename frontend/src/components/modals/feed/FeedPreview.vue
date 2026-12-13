@@ -36,7 +36,7 @@ function handleContentClick(event: MouseEvent) {
     </div>
     <div v-else-if="failed" role="alert" class="text-sm text-text-secondary space-y-2">
       <p>{{ t('modal.feed.previewFailed') }}</p>
-      <button type="button" class="text-accent hover:underline" @click="$emit('retry')">
+      <button type="button" class="overlay-button overlay-secondary" @click="$emit('retry')">
         {{ t('modal.feed.previewRetry') }}
       </button>
     </div>
@@ -102,7 +102,7 @@ function handleContentClick(event: MouseEvent) {
   display: grid;
   gap: 0.625rem;
   padding-block-end: 1.125rem;
-  border-block-end: 1px solid var(--border-color);
+  border-block-end: 1px solid var(--overlay-line);
 }
 
 .preview-heading h2 {
@@ -111,12 +111,12 @@ function handleContentClick(event: MouseEvent) {
 }
 
 .preview-article {
-  border-block-end: 1px solid var(--border-color);
+  border-block-end: 1px solid var(--overlay-line);
 }
 
 .preview-article[open] {
-  border-inline-start: 2px solid var(--accent-color);
-  background-color: var(--bg-secondary);
+  border-radius: var(--ui-radius-control);
+  background-color: var(--overlay-inset);
 }
 
 .preview-article summary:hover {

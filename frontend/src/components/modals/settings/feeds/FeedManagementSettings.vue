@@ -341,7 +341,7 @@ onUnmounted(() =>
               v-model="searchQuery"
               type="search"
               :placeholder="t('common.search.searchFeeds')"
-              class="h-[var(--ui-control-height)] w-full rounded-md border border-border bg-bg-primary pl-8 pr-8 text-sm text-text-primary outline-none transition-colors placeholder:text-text-tertiary focus:border-accent focus:ring-1 focus:ring-accent"
+              class="input-field w-full px-8"
               data-testid="feed-search"
             />
             <button
@@ -457,7 +457,7 @@ onUnmounted(() =>
                 'feed-table-row feed-entry group border-b border-border/70 transition-colors last:border-0',
                 feed.is_freshrss_source
                   ? 'cursor-default bg-info/5'
-                  : 'cursor-pointer bg-bg-primary hover:bg-bg-secondary',
+                  : 'cursor-pointer bg-bg-primary hover:bg-[var(--ui-hover)]',
               ]"
               data-testid="feed-row"
               @click="handleFeedClick(feed)"
@@ -650,7 +650,8 @@ onUnmounted(() =>
 
 <style scoped>
 .feed-management {
-  border: 1px solid var(--border-color);
+  border-radius: inherit;
+  overflow: clip;
 }
 
 .feed-management-scroll {
@@ -674,7 +675,7 @@ onUnmounted(() =>
 }
 
 .feed-table-header {
-  background: var(--bg-tertiary);
+  background: var(--overlay-inset);
 }
 
 .feed-entry {
@@ -683,7 +684,7 @@ onUnmounted(() =>
 }
 
 .feed-entry[data-selected] {
-  background-color: var(--overlay-hover);
+  background-color: var(--ui-selected);
 }
 
 .feed-field-label {

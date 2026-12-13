@@ -206,7 +206,7 @@ function formatActions(rule: Rule): string {
 
 /* The actual rule item */
 .rule-item {
-  @apply px-3 py-1 transition-colors hover:bg-bg-secondary;
+  @apply px-3 py-1 transition-colors hover:bg-[var(--ui-hover)];
   min-height: var(--setting-list-row-height);
   position: relative;
   cursor: default;

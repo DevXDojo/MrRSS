@@ -65,7 +65,7 @@ function handleAddCategory(categoryName: string) {
 
 <template>
   <div class="mb-3 sm:mb-4">
-    <label class="block mb-1 sm:mb-1.5 font-semibold text-xs sm:text-sm text-text-secondary">{{
+    <label class="block mb-1 sm:mb-1.5 font-medium text-sm text-text-primary">{{
       t('common.form.category')
     }}</label>
 
@@ -93,7 +93,7 @@ function handleAddCategory(categoryName: string) {
       />
       <button
         type="button"
-        class="px-3 py-2 text-xs sm:text-sm text-text-secondary hover:text-text-primary border border-border rounded-md hover:bg-bg-tertiary transition-colors"
+        class="overlay-button overlay-secondary"
         @click="
           emit('update:showCustomCategory', false);
           emit('update:categorySelection', '');
@@ -104,11 +104,3 @@ function handleAddCategory(categoryName: string) {
     </div>
   </div>
 </template>
-
-<style scoped>
-@reference "../../../../style.css";
-.input-field {
-  @apply w-full p-2 sm:p-2.5 border border-border rounded-md bg-bg-tertiary text-text-primary text-xs sm:text-sm focus:border-accent focus:outline-none transition-colors;
-  box-sizing: border-box;
-}
-</style>

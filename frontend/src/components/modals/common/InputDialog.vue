@@ -98,11 +98,3 @@ function handleKeyDown(e: KeyboardEvent) {
     </template>
   </BaseModal>
 </template>
-
-<style scoped>
-@reference "../../../style.css";
-.input-field {
-  @apply px-3 py-2 rounded-lg border border-border bg-bg-secondary text-text-primary;
-  @apply focus:border-accent;
-}
-</style>

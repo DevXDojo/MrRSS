@@ -68,10 +68,8 @@ function handleChange(event: Event) {
 <style scoped>
 @reference "../../../../style.css";
 .number-control {
-  @apply flex shrink-0 items-center gap-1 border border-border bg-bg-secondary px-2 text-sm text-text-primary transition-colors focus-within:border-accent;
+  @apply flex shrink-0 items-center gap-1;
   width: var(--setting-number-width, 7.25rem);
-  min-height: var(--ui-control-height);
-  border-radius: var(--ui-radius-control);
 }
 
 .number-input:disabled {

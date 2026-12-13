@@ -334,13 +334,3 @@ function handleSave(): void {
     </template>
   </SettingsEditorDialog>
 </template>
-
-<style scoped>
-@reference "../../../style.css";
-.input-field {
-  @apply p-2 border rounded-md text-text-primary text-sm transition-colors;
-  min-height: var(--ui-control-height);
-  border-color: var(--overlay-line);
-  background-color: var(--overlay-inset);
-}
-</style>

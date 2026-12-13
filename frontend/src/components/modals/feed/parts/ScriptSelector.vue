@@ -50,7 +50,7 @@ function openDocumentation() {
 
 <template>
   <div class="mb-3 sm:mb-4">
-    <label class="block mb-1 sm:mb-1.5 font-semibold text-xs sm:text-sm text-text-secondary"
+    <label class="block mb-1 sm:mb-1.5 font-medium text-sm text-text-primary"
       >{{ t('setting.customization.selectScript') }}
       <span v-if="props.mode === 'add'" class="text-red-500">*</span></label
     >

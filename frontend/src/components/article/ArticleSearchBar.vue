@@ -95,7 +95,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="shrink-0 border-b border-border bg-bg-primary" :aria-busy="isSearching">
+  <div class="shrink-0 border-b border-border" :aria-busy="isSearching">
     <div class="list-search-row relative">
       <input
         v-model="searchQuery"
@@ -105,13 +105,13 @@ onBeforeUnmount(() => {
         type="search"
         maxlength="300"
         :placeholder="t('localSearch.placeholder')"
-        class="list-search-input list-search-input--with-icon"
+        class="input-field list-search-input"
         @keydown="handleKeyDown"
       />
       <button
         v-if="searchQuery"
         type="button"
-        class="list-search-clear list-search-clear--with-icon"
+        class="list-search-clear"
         :title="t('common.clear')"
         :aria-label="t('common.clear')"
         @click="clearSearch"

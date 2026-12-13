@@ -385,7 +385,7 @@ onBeforeUnmount(removeListeners);
   <div ref="rootRef" class="date-picker" @keydown="onKeydown">
     <input
       ref="inputRef"
-      class="date-picker-input"
+      class="date-picker-input input-field w-full pr-9 text-xs"
       type="text"
       autocomplete="off"
       spellcheck="false"
@@ -477,20 +477,6 @@ onBeforeUnmount(removeListeners);
 @reference "../../style.css";
 .date-picker {
   @apply relative w-full;
-}
-
-.date-picker-input {
-  @apply w-full px-3 py-2 pr-9 border border-border rounded-md bg-bg-primary text-text-primary text-xs transition-colors;
-  @apply focus:outline-none focus:border-accent;
-  height: var(--ui-control-height);
-}
-
-.date-picker-input::placeholder {
-  @apply text-text-tertiary;
-}
-
-.date-picker-input:disabled {
-  @apply opacity-50 cursor-not-allowed;
 }
 
 .date-picker-trigger {

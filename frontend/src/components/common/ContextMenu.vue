@@ -299,8 +299,14 @@ const menuStyle = computed(() => ({
 }
 
 .context-subject {
-  border-bottom: 1px solid var(--overlay-line);
-  margin-bottom: 0.25rem;
+  padding-block: 0.5rem;
+  margin-bottom: 0.375rem;
+  border-radius: var(--ui-radius-control);
+  background: var(--overlay-inset);
+}
+
+.overlay-menu-item:not(.is-danger):is(:hover, :focus-visible) > .text-text-secondary {
+  color: var(--ui-accent-text);
 }
 
 .animate-fade-in {

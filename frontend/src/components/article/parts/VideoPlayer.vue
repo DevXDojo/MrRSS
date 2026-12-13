@@ -73,7 +73,7 @@ function openInNewTab() {
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-lg border border-border bg-bg-secondary" @keydown.enter.stop @keydown.space.stop>
+  <div class="overflow-hidden reader-panel" @keydown.enter.stop @keydown.space.stop>
     <div class="relative aspect-video w-full bg-bg-tertiary">
       <button
         v-if="videoSource && isBilibili && !videoRequested"
@@ -140,7 +140,7 @@ function openInNewTab() {
       </div>
       <button
         type="button"
-        class="inline-flex min-h-7 items-center gap-1.5 rounded-sm text-xs text-accent hover:underline"
+        class="toolbar-button h-7 w-auto gap-1.5 px-2 text-xs text-accent"
         @click="openInNewTab"
       >
         {{

@@ -496,14 +496,14 @@ function handleDiscoverAll() {
 <template>
   <div
     ref="modalRoot"
-    class="fixed inset-0 flex items-center justify-center bg-black/50 backdrop-blur-sm"
+    class="overlay-scrim fixed inset-0 flex items-center justify-center"
     :style="{ zIndex: modalZIndex }"
     data-modal-open="true"
     data-settings-modal="true"
     @keydown="onSettingsKeydown"
   >
     <div
-      class="settings-window bg-bg-primary w-full min-w-0 max-w-5xl h-full sm:h-[800px] sm:max-h-[90vh] flex flex-col rounded-none sm:rounded-2xl shadow-2xl border border-border overflow-hidden animate-fade-in m-0 sm:mx-4 sm:my-4"
+      class="settings-window overlay-surface overlay-dialog w-full min-w-0 max-w-5xl h-full sm:h-[800px] sm:max-h-[90vh] flex flex-col overflow-hidden animate-fade-in m-0 sm:mx-4 sm:my-4"
       role="dialog"
       tabindex="-1"
       aria-modal="true"
@@ -511,16 +511,16 @@ function handleDiscoverAll() {
       :inert="editorOpen"
     >
       <div
-        class="settings-header grid min-h-[3.25rem] grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_minmax(12rem,20rem)_minmax(0,1fr)] items-center gap-2 border-b border-border px-4 py-2 shrink-0"
+        class="settings-header overlay-heading overlay-heading--soft overlay-divider grid min-h-14 grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_minmax(12rem,20rem)_minmax(0,1fr)] items-center gap-2 border-b px-4 py-2 shrink-0"
       >
         <h3 :id="settingsTitleId" class="m-0 flex items-center gap-2 justify-self-start text-base font-semibold">
-          <PhGear :size="18" weight="fill" class="text-text-secondary" aria-hidden="true" />
+          <PhGear :size="22" weight="duotone" class="text-accent" aria-hidden="true" />
           {{ t('setting.tab.settingsTitle') }}
         </h3>
         <button
           v-if="activeTab !== 'search'"
           type="button"
-          class="settings-search flex min-h-8 w-full min-w-0 items-center gap-2 justify-self-center rounded-md border border-border bg-bg-secondary px-2.5 text-left text-sm text-text-secondary transition-colors hover:border-accent focus-visible:border-accent"
+          class="settings-search input-field flex w-full cursor-pointer items-center gap-2 text-left text-sm text-text-secondary"
           aria-keyshortcuts="Control+F Meta+F"
           @click="selectSettingsTab('search', true)"
         >
@@ -529,7 +529,7 @@ function handleDiscoverAll() {
         </button>
         <button
           type="button"
-          class="flex size-8 cursor-pointer items-center justify-center justify-self-end col-start-2 row-start-1 sm:col-start-3 rounded-md text-text-secondary transition-colors hover:bg-bg-tertiary hover:text-text-primary"
+          class="overlay-icon-button justify-self-end col-start-2 row-start-1 sm:col-start-3"
           :aria-label="t('common.close')"
           :title="t('common.close')"
           @click="requestClose"
@@ -545,7 +545,7 @@ function handleDiscoverAll() {
         >
           <nav
             ref="settingsNavigationRef"
-            class="flex w-max gap-1 p-2 sm:block sm:w-full sm:space-y-0.5 sm:p-3"
+            class="flex w-max gap-1 p-2 sm:block sm:w-full sm:space-y-1 sm:p-3"
             :aria-label="t('setting.tab.settingsTitle')"
           >
             <button
@@ -554,7 +554,7 @@ function handleDiscoverAll() {
               :aria-current="activeTab === 'search' ? 'page' : undefined"
               @click="selectSettingsTab('search', true)"
             >
-              <PhMagnifyingGlass :size="16" />
+              <PhMagnifyingGlass :size="18" />
               <span>{{ t('setting.search.tab') }}</span>
             </button>
             <div
@@ -569,7 +569,11 @@ function handleDiscoverAll() {
               :aria-current="activeTab === tab ? 'page' : undefined"
               @click="selectSettingsTab(tab)"
             >
-              <component :is="tabIcons[tab]" :size="16" />
+              <component
+                :is="tabIcons[tab]"
+                :size="18"
+                :weight="activeTab === tab ? 'duotone' : 'regular'"
+              />
               <span>{{ t(settingsTabLabels[tab]) }}</span>
             </button>
           </nav>
@@ -578,7 +582,7 @@ function handleDiscoverAll() {
         <!-- Content Area -->
         <div
           ref="settingsContentRef"
-          class="overlay-focus-anchor settings-content min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 sm:px-6 sm:py-5 scroll-smooth overscroll-contain"
+          class="overlay-focus-anchor settings-content min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 sm:px-6 sm:py-5 lg:px-8 lg:py-6 scroll-smooth overscroll-contain"
           :class="{ 'settings-content-glow': activeTab === 'search' || activeTab === 'about' }"
           tabindex="-1"
           data-settings-content
@@ -703,19 +707,17 @@ function handleDiscoverAll() {
 <style scoped>
 @reference "../../style.css";
 .settings-window {
-  --settings-canvas: color-mix(in srgb, var(--bg-secondary) 98%, var(--accent-color));
-  --settings-rail: color-mix(in srgb, var(--settings-canvas) 66%, var(--bg-tertiary));
-  --settings-inset: color-mix(in srgb, var(--settings-canvas) 74%, var(--bg-primary));
-  --settings-divider: color-mix(in srgb, var(--border-color) 68%, var(--bg-primary));
-  --settings-row-inline: 0.875rem;
-  --ui-control-height: 2rem;
-  --ui-radius-control: 0.5rem;
-  --ui-radius-surface: 0.75rem;
+  --settings-canvas: var(--ui-canvas);
+  --settings-rail: var(--ui-rail);
+  --settings-inset: color-mix(in srgb, var(--ui-canvas) 74%, var(--bg-primary));
+  --settings-divider: var(--ui-line);
+  --settings-row-inline: 1rem;
+  --ui-control-height: 2.125rem;
   --setting-field-width: min(10.5rem, 43vw);
   --setting-number-width: min(7.25rem, 43vw);
   --setting-editor-width: 62%;
   --setting-list-row-height: 2.875rem;
-  --setting-row-height: 2.75rem;
+  --setting-row-height: 3rem;
   --setting-sub-row-height: 2.5rem;
   --setting-row-padding: 0.375rem;
 }
@@ -728,12 +730,9 @@ function handleDiscoverAll() {
   @apply mb-4 text-xl font-semibold tracking-tight text-text-primary sm:text-2xl;
 }
 
-.settings-window :deep(.select-trigger),
-.settings-window :deep(.btn-secondary),
-.settings-window :deep(.btn-primary),
-.settings-window :deep(.btn-danger),
-.settings-window :deep(.input-field:not(textarea)) {
+.settings-window :deep(:is(.btn-secondary, .overlay-button)) {
   padding-block: 0.25rem;
+  font-size: 0.8125rem;
 }
 
 .settings-window :deep(:is(.setting-item-action:not(.setting-item-action-column), .sub-setting-item-action:not(.setting-item-action-editor)) > :is(.select-container, input.input-field, .ai-profile-selector):not(.setting-numeric-field)) {
@@ -748,36 +747,23 @@ function handleDiscoverAll() {
   width: 100%;
 }
 
-.settings-window :deep(.btn-secondary > svg),
-.settings-window :deep(.btn-primary > svg),
-.settings-window :deep(.btn-danger > svg) {
-  width: 1rem;
-  height: 1rem;
-  flex-shrink: 0;
-}
-
 .sidebar-tab-btn {
-  @apply relative flex min-h-9 w-auto cursor-pointer items-center gap-2 rounded-lg bg-transparent px-3 py-1.5 text-sm font-medium whitespace-nowrap text-text-secondary transition-colors sm:w-full;
+  @apply relative flex min-h-9 w-auto cursor-pointer items-center gap-2.5 bg-transparent px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors sm:w-full;
+  border-radius: var(--ui-radius-control);
+  color: color-mix(in srgb, var(--text-secondary) 64%, var(--text-primary));
 }
 
 .sidebar-tab-btn:hover {
-  background-color: rgba(128, 128, 128, 0.1);
   color: var(--text-primary);
+  background: var(--ui-hover);
 }
 
 .sidebar-tab-btn.active {
   @apply text-accent font-semibold;
-  background-color: color-mix(in srgb, var(--accent-color) 11%, var(--settings-rail));
-}
-
-.sidebar-tab-btn.active::before {
-  content: '';
-  position: absolute;
-  inset-inline-start: 0;
-  inset-block: 0.5rem;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--accent-color);
+  background: var(--bg-primary);
+  box-shadow:
+    var(--ui-shadow),
+    0 0 0 1px var(--ui-line);
 }
 
 .settings-content {
@@ -791,9 +777,9 @@ function handleDiscoverAll() {
   position: relative;
   isolation: isolate;
   background-image: radial-gradient(
-    ellipse at 100% 0%,
-    color-mix(in srgb, var(--accent-color) 13%, transparent),
-    transparent 62%
+    ellipse 80% 24rem at 100% 0,
+    color-mix(in srgb, var(--accent-color) 9%, transparent),
+    transparent
   );
 }
 
@@ -804,15 +790,17 @@ function handleDiscoverAll() {
   inset: 0;
   pointer-events: none;
   background: repeating-radial-gradient(
-    ellipse at 103% -27%,
-    transparent 0 27px,
-    color-mix(in srgb, var(--accent-color) 13%, transparent) 28px 29px
+    circle at 102% -4rem,
+    transparent 0 2.25rem,
+    color-mix(in srgb, var(--accent-color) 11%, transparent) 2.3rem 2.34rem
   );
-  mask-image: radial-gradient(ellipse at 100% 0%, black 5%, transparent 70%);
+  mask-image: radial-gradient(ellipse 22rem 16rem at 100% 0, black, transparent);
 }
 
 @media (max-width: 639px) {
   .settings-window {
+    border-radius: 0;
+    border: 0;
     --setting-field-width: min(10.5rem, 38vw);
     --settings-row-inline: 0.625rem;
   }
@@ -841,17 +829,13 @@ function handleDiscoverAll() {
   transition: outline-color 0.2s ease;
 }
 
-.btn-primary {
-  @apply bg-accent text-white border-none px-5 py-2.5 rounded-lg cursor-pointer font-semibold hover:bg-accent-hover transition-colors;
-}
-
 .animate-fade-in {
   animation: modalFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes modalFadeIn {
   from {
-    transform: translateY(-20px);
+    transform: translateY(5px);
     opacity: 0;
   }
   to {
