@@ -127,11 +127,15 @@ describe('compact desktop ticker', () => {
     await flushPromises();
     await wrapper.trigger('mouseenter');
     const viewport = wrapper.get('.ticker-viewport');
+    // Synthetic pointer events do not register an active pointer in jsdom.
+    const capture = vi.fn();
+    Object.defineProperty(viewport.element, 'setPointerCapture', { value: capture });
     expect(marquee.paused?.()).toBe(true);
-    await viewport.trigger('pointerdown', { button: 2 });
+    await viewport.trigger('pointerdown', { button: 2, pointerId: 1 });
+    expect(capture).toHaveBeenCalledWith(1);
     expect(marquee.paused?.()).toBe(false);
     expect(marquee.speedMultiplier?.()).toBe(3);
-    await viewport.trigger('pointerup', { button: 2 });
+    await viewport.trigger('pointerup', { button: 2, pointerId: 1 });
     expect(marquee.paused?.()).toBe(true);
     expect(marquee.speedMultiplier?.()).toBe(1);
   });
