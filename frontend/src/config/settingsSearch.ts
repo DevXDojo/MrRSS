@@ -174,6 +174,13 @@ export const settingsSearchCatalog: Record<TabName, readonly SettingsSearchEntry
       desktop: true,
     },
     {
+      label: 'setting.database.backup',
+      parent: 'setting.database.dataManagement',
+      description: 'setting.database.backupDesc',
+      desktop: true,
+      waitForTarget: true,
+    },
+    {
       label: 'setting.database.dataDirectory',
       parent: 'setting.database.dataManagement',
       description: 'setting.database.directoryDescription',

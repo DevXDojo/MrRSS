@@ -109,6 +109,7 @@ describe('settings search catalog', () => {
 
   it('hides desktop-only settings and nested desktop controls in server mode', () => {
     const serverIndex = buildSettingsSearchIndex(settingsTabLabels, translate, false);
+    expect(serverIndex.some(({ id }) => id === 'general:setting.database.backup')).toBe(false);
     expect(serverIndex.some(({ id }) => id === 'general:setting.ticker.fontSize')).toBe(false);
     expect(serverIndex.some(({ id }) => id === 'shortcuts:shortcut.toggleTicker')).toBe(false);
     expect(serverIndex.some(({ id }) => id === 'general:setting.database.dataDirectory')).toBe(
