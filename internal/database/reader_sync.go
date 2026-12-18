@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"fmt"
 	"time"
+
+	"MrRSS/internal/models"
 )
 
 // Reader providers share the Google Reader protocol, but never credentials or data ownership.
@@ -29,6 +31,36 @@ func (db *DB) UpdateReaderFeedStreamIDs(ctx context.Context, provider string, up
 		}
 	}
 	return tx.Commit()
+}
+
+// ReaderItem looks up the feed-scoped identity assigned at insertion. Older
+// clients could overwrite freshrss_item_id without changing this key.
+func (db *DB) ReaderItem(ctx context.Context, feedID int64, itemID string) (*Article, error) {
+	if itemID == "" {
+		return nil, fmt.Errorf("missing remote item ID")
+	}
+	key := articleUniqueID(&models.Article{FeedID: feedID, FreshRSSItemID: itemID})
+	var a Article
+	err := db.QueryRowContext(ctx, `SELECT id, is_read, is_favorite, COALESCE(freshrss_item_id, '')
+		FROM articles WHERE feed_id = ? AND unique_id = ?`, feedID, key).
+		Scan(&a.ID, &a.IsRead, &a.IsFavorite, &a.FreshRSSItemID)
+	if err != nil {
+		return nil, err
+	}
+	return &a, nil
+}
+
+func (db *DB) ReaderItemByStream(ctx context.Context, provider, streamID, itemID string) (*Article, error) {
+	if streamID == "" || itemID == "" {
+		return nil, sql.ErrNoRows
+	}
+	var feedID int64
+	err := db.QueryRowContext(ctx, `SELECT id FROM feeds WHERE is_freshrss_source = 1
+		AND sync_provider = ? AND freshrss_stream_id = ?`, provider, streamID).Scan(&feedID)
+	if err != nil {
+		return nil, err
+	}
+	return db.ReaderItem(ctx, feedID, itemID)
 }
 
 // ApplyReaderArticleStatus preserves pending local edits until they are pushed.
