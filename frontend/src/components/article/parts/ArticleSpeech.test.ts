@@ -152,7 +152,7 @@ describe('article speech', () => {
     expect(root.textContent).toBe('One. Linked sentence. Three.');
   });
 
-  it('follows an offscreen sentence within the reading pane and cleans up on speech failure', () => {
+  it('keeps the current sentence and voice picker available after a voice fails', async () => {
     const { view, engine } = setup();
     const viewport = document.createElement('div');
     viewport.dataset.articleContent = '';
@@ -165,8 +165,16 @@ describe('article speech', () => {
     next.getBoundingClientRect = () => new DOMRect(0, 400, 100, 20);
     engine.speak.mock.calls[0][0].onend?.();
     expect(viewport.scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 280 }));
+    await view.vm.$nextTick();
+    await view.get('select').setValue('local-en');
     engine.speak.mock.lastCall?.[0].onerror?.();
     expect(window.showToast).toHaveBeenCalledWith(en.article.speech.failed, 'error');
+    await view.vm.$nextTick();
+    expect(highlighted(root)).toBe('Second.');
+    expect(view.get<HTMLSelectElement>('select').element.value).toBe('');
+    await view.get('select').setValue('local-zh');
+    expect(engine.speak.mock.lastCall?.[0]).toMatchObject({ text: 'Second.', voice: chinese });
+    engine.speak.mock.lastCall?.[0].onend?.();
     expect(root.querySelector('[data-speech-sentence]')).toBeNull();
   });
 

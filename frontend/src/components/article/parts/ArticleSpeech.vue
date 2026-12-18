@@ -20,6 +20,7 @@ const voices = shallowRef<SpeechSynthesisVoice[]>([]);
 const voiceURI = ref('');
 const rate = ref(1);
 const paused = ref(false);
+const playbackFailed = ref(false);
 const preview = ref<number>();
 const index = computed(() => preview.value ?? sentence.value);
 const pauseLabel = computed(() =>
@@ -50,6 +51,7 @@ function stop() {
   article.value?.dispose();
   article.value = undefined;
   paused.value = false;
+  playbackFailed.value = false;
   preview.value = undefined;
   voices.value = [];
   chunks = [];
@@ -58,6 +60,20 @@ function stop() {
 function fail(message: string) {
   stop();
   window.showToast(message, 'error');
+}
+
+function playbackError() {
+  cancelCurrent();
+  // Keep the sentence and controls available for a different voice or a retry.
+  paused.value = true;
+  playbackFailed.value = true;
+  voiceURI.value = '';
+  window.showToast(t('article.speech.failed'), 'error');
+}
+
+function changeVoice() {
+  if (playbackFailed.value) paused.value = false;
+  playChunk();
 }
 
 function seek(index: number) {
@@ -79,6 +95,7 @@ function finishSeek(event: Event) {
 function playChunk() {
   cancelCurrent();
   if (!article.value || paused.value) return;
+  playbackFailed.value = false;
 
   const text = chunks[position];
   const language = /\p{Script=Han}/u.test(text) ? 'zh' : 'en';
@@ -102,11 +119,11 @@ function playChunk() {
       else seek(sentence.value + 1);
     };
     utterance.onerror = () => {
-      if (current === utterance) fail(t('article.speech.failed'));
+      if (current === utterance) playbackError();
     };
     window.speechSynthesis.speak(utterance);
   } catch {
-    fail(t('article.speech.failed'));
+    playbackError();
   }
 }
 
@@ -120,7 +137,7 @@ function loadVoices() {
     if (!available.length) return fail(t('article.speech.noVoices'));
     if (voiceURI.value && !available.some((v) => v.voiceURI === voiceURI.value)) {
       voiceURI.value = '';
-      if (!starting) return fail(t('article.speech.noVoices'));
+      if (!starting) playbackError();
     }
     voices.value = available;
     if (starting) playChunk();
@@ -228,7 +245,7 @@ defineExpose({ start, stop, active: computed(() => !!article.value) });
           <PhUserSound :size="17" class="shrink-0 text-[var(--ui-ink)]" aria-hidden="true" />
           <span class="truncate" aria-hidden="true">{{ voiceName }}</span>
           <PhCaretDown :size="12" class="shrink-0" aria-hidden="true" />
-          <select v-model="voiceURI" :aria-label="t('article.speech.voice')" @change="playChunk">
+          <select v-model="voiceURI" :aria-label="t('article.speech.voice')" @change="changeVoice">
             <option value="">{{ t('article.speech.auto') }}</option>
             <option v-for="voice in voices" :key="voice.voiceURI" :value="voice.voiceURI">
               {{ voice.name }} ({{ voice.lang }})
