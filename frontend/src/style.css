@@ -248,6 +248,7 @@ textarea,
 }
 
 /* Allow text selection in article content area */
+[data-article-content] header .select-text,
 .prose-content,
 .prose-content * {
   -webkit-user-select: text;

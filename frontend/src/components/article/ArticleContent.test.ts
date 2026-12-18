@@ -36,7 +36,7 @@ describe('reader translation recovery', () => {
     vi.unstubAllGlobals();
   });
 
-  function reader(content: string, summary = '', withRelated = false) {
+  function reader(content: string, summary = '', withRelated = false, withTitle = false) {
     const mounted = shallowMount(ArticleContent, {
       props: {
         article: {
@@ -52,7 +52,7 @@ describe('reader translation recovery', () => {
       },
       global: {
         plugins: [createPinia(), createI18n({ legacy: false, locale: 'en', messages: { en } })],
-        stubs: { ArticleBody: false, ArticleSpeech: false, TranslationQueueStatus: false, RelatedArticles: !withRelated },
+        stubs: { ArticleTitle: !withTitle, ArticleBody: false, ArticleSpeech: false, TranslationQueueStatus: false, RelatedArticles: !withRelated },
       },
     });
     wrapper = mounted;
@@ -138,6 +138,16 @@ describe('reader translation recovery', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(requests()[0][1]?.signal?.aborted).toBe(true);
     expect(view.findComponent(RelatedArticles).exists()).toBe(false);
+  });
+
+  it('opts both reader headlines into text selection without including the toolbar', async () => {
+    mockTranslations(false);
+    const view = reader('<p>First paragraph</p>', '', false, true);
+    await vi.advanceTimersByTimeAsync(0);
+    const header = view.get('[data-article-content] header');
+    expect(header.get('h1').classes()).toContain('select-text');
+    expect(header.get('p.select-text').text()).toContain('译文');
+    expect(header.find('button.select-text').exists()).toBe(false);
   });
 
   it('reads only the rendered body and cancels playback when the full text replaces it', async () => {
