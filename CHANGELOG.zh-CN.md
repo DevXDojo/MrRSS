@@ -22,6 +22,7 @@
 ### 安全
 
 - 更新 `go-openapi/swag/yamlutils`，修复展开 YAML 别名时可能消耗过多资源的问题。([GHSA-hwp8-w8pv-xq8f](https://github.com/advisories/GHSA-hwp8-w8pv-xq8f))
+- 更新前端开发工具中的 `semver`，修复解析版本范围时可能导致拒绝服务的问题。([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6))
 
 ## [1.4.4] - 2026-12-13
 

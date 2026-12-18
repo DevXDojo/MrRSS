@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - Update `go-openapi/swag/yamlutils` to address excessive resource use when expanding YAML aliases. ([GHSA-hwp8-w8pv-xq8f](https://github.com/advisories/GHSA-hwp8-w8pv-xq8f))
+- Update `semver` in the frontend development tools to fix a denial of service when parsing version ranges. ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6))
 
 ## [1.4.4] - 2026-12-13
 
