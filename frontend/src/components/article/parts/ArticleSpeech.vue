@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { Call, System } from '@wailsio/runtime';
 import {
   PhPause,
   PhPlay,
@@ -17,6 +18,12 @@ const { t } = useI18n();
 const article = shallowRef<ReturnType<typeof prepareArticleSpeech>>();
 const sentence = ref(0);
 const voices = shallowRef<SpeechSynthesisVoice[]>([]);
+const online = shallowRef<SpeechSynthesisVoice[]>([]);
+const native = shallowRef<{ id: string; name: string }[]>([]);
+const hasVoices = computed(() => voices.value.length || online.value.length || native.value.length);
+const desktopAPI = 'MrRSS/internal/desktopapi.DesktopCapabilities.';
+let nativeSpeech: ReturnType<typeof Call.ByName> | undefined;
+let voiceRequest: ReturnType<typeof Call.ByName> | undefined;
 const voiceURI = ref('');
 const rate = ref(1);
 const paused = ref(false);
@@ -29,7 +36,9 @@ const pauseLabel = computed(() =>
 const voiceName = computed(
   () =>
     voices.value.find((voice) => voice.voiceURI === voiceURI.value)?.name ??
-    t('article.speech.auto')
+    online.value.find((voice) => 'online:' + voice.voiceURI === voiceURI.value)?.name ??
+    native.value.find((voice) => 'sapi:' + voice.id === voiceURI.value)?.name ??
+    t(voices.value.length ? 'article.speech.auto' : 'article.speech.choose')
 );
 let chunks: string[] = [];
 let position = 0;
@@ -37,6 +46,9 @@ let current: SpeechSynthesisUtterance | undefined;
 let voiceTimer: number | undefined;
 
 function cancelCurrent() {
+  const pending = nativeSpeech;
+  nativeSpeech = undefined;
+  void pending?.cancel();
   if (!current) return;
   // Some engines dispatch error or end synchronously on cancellation.
   current = undefined;
@@ -46,6 +58,8 @@ function cancelCurrent() {
 
 function stop() {
   window.clearTimeout(voiceTimer);
+  void voiceRequest?.cancel();
+  voiceRequest = undefined;
   window.speechSynthesis?.removeEventListener?.('voiceschanged', loadVoices);
   cancelCurrent();
   article.value?.dispose();
@@ -54,6 +68,9 @@ function stop() {
   playbackFailed.value = false;
   preview.value = undefined;
   voices.value = [];
+  online.value = [];
+  native.value = [];
+  voiceURI.value = '';
   chunks = [];
 }
 
@@ -71,8 +88,20 @@ function playbackError() {
   window.showToast(t('article.speech.failed'), 'error');
 }
 
-function changeVoice() {
-  if (playbackFailed.value) paused.value = false;
+async function changeVoice(event: Event) {
+  const select = event.target as HTMLSelectElement;
+  const requested = select.value;
+  const reading = article.value;
+  select.value = voiceURI.value;
+  if (requested.startsWith('sapi:') || requested.startsWith('online:')) {
+    const accepted = await window.showConfirm({
+      title: t('article.speech.externalVoice'),
+      message: t('article.speech.externalWarning'),
+    });
+    if (!accepted || article.value !== reading) return;
+  }
+  if (playbackFailed.value || (!voiceURI.value && !voices.value.length)) paused.value = false;
+  voiceURI.value = requested;
   playChunk();
 }
 
@@ -84,12 +113,17 @@ function seek(index: number) {
   position = 0;
   chunks = speechChunks(reading.sentences[index].text);
   reading.highlight(index);
-  if (voices.value.length) playChunk();
+  if (hasVoices.value) playChunk();
 }
 
 function finishSeek(event: Event) {
   preview.value = undefined;
   seek((event.target as HTMLInputElement).valueAsNumber);
+}
+
+function advance() {
+  if (++position < chunks.length) playChunk();
+  else seek(sentence.value + 1);
 }
 
 function playChunk() {
@@ -98,14 +132,33 @@ function playChunk() {
   playbackFailed.value = false;
 
   const text = chunks[position];
+  const selected = voiceURI.value;
+  if (selected.startsWith('sapi:')) {
+    const request = Call.ByName(desktopAPI + 'SpeakWindows', selected.slice(5), text, rate.value);
+    nativeSpeech = request;
+    void request.then(
+      () => {
+        if (nativeSpeech !== request) return;
+        nativeSpeech = undefined;
+        advance();
+      },
+      () => {
+        if (nativeSpeech !== request) return;
+        nativeSpeech = undefined;
+        playbackError();
+      }
+    );
+    return;
+  }
   const language = /\p{Script=Han}/u.test(text) ? 'zh' : 'en';
-  const voice =
-    voices.value.find((item) => item.voiceURI === voiceURI.value) ??
-    voices.value.find((item) => item.lang.toLowerCase().startsWith(language)) ??
-    voices.value.find((item) => item.default) ??
-    voices.value[0];
-  // Never let the engine choose a default voice, which may be remote.
-  if (!voice?.localService) return fail(t('article.speech.noVoices'));
+  // Automatic selection never sends article text to an external voice.
+  const voice = selected.startsWith('online:')
+    ? online.value.find((item) => 'online:' + item.voiceURI === selected)
+    : voices.value.find((item) => item.voiceURI === selected) ??
+      voices.value.find((item) => item.lang.toLowerCase().startsWith(language)) ??
+      voices.value.find((item) => item.default) ??
+      voices.value[0];
+  if (!voice) return playbackError();
   try {
     const utterance = new SpeechSynthesisUtterance(text);
     current = utterance;
@@ -115,8 +168,7 @@ function playChunk() {
     utterance.onend = () => {
       if (current !== utterance) return;
       current = undefined;
-      if (++position < chunks.length) playChunk();
-      else seek(sentence.value + 1);
+      advance();
     };
     utterance.onerror = () => {
       if (current === utterance) playbackError();
@@ -130,17 +182,20 @@ function playChunk() {
 function loadVoices() {
   if (!article.value) return;
   try {
-    const available = window.speechSynthesis.getVoices().filter((voice) => voice.localService);
-    const starting = !voices.value.length;
-    if (!available.length && starting) return;
+    const available = window.speechSynthesis?.getVoices?.() ?? [];
+    const starting = !hasVoices.value;
+    online.value = available.filter((v) => !v.localService);
+    voices.value = available.filter((v) => v.localService);
+    if (!hasVoices.value && starting) return;
     window.clearTimeout(voiceTimer);
-    if (!available.length) return fail(t('article.speech.noVoices'));
-    if (voiceURI.value && !available.some((v) => v.voiceURI === voiceURI.value)) {
-      voiceURI.value = '';
-      if (!starting) playbackError();
+    if (!hasVoices.value) return fail(t('article.speech.noVoices'));
+    if (starting) {
+      if (voices.value.length) playChunk();
+      else paused.value = true;
+    } else if (!voiceURI.value.startsWith('sapi:') && voiceURI.value &&
+      !available.some((v) => (v.localService ? '' : 'online:') + v.voiceURI === voiceURI.value)) {
+      playbackError();
     }
-    voices.value = available;
-    if (starting) playChunk();
   } catch {
     fail(t('article.speech.failed'));
   }
@@ -148,20 +203,41 @@ function loadVoices() {
 
 function start(root: HTMLElement, translationOnly = false) {
   stop();
-  if (!window.speechSynthesis?.getVoices || !window.SpeechSynthesisUtterance)
+  const windows = System.IsDesktop() && System.IsWindows();
+  if (!windows && (!window.speechSynthesis?.getVoices || !window.SpeechSynthesisUtterance))
     return fail(t('article.speech.unsupported'));
   article.value = prepareArticleSpeech(root, translationOnly, seek);
   if (!article.value.sentences.length) return fail(t('article.speech.empty'));
   seek(0);
   // Voice enumeration may finish asynchronously, especially on first use.
-  window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
+  window.speechSynthesis?.addEventListener?.('voiceschanged', loadVoices);
   voiceTimer = window.setTimeout(() => fail(t('article.speech.noVoices')), 2500);
   loadVoices();
+  if (windows && article.value) {
+    const request = Call.ByName(desktopAPI + 'WindowsVoices');
+    voiceRequest = request;
+    void request.then((result: unknown) => {
+      if (request !== voiceRequest || !Array.isArray(result)) return;
+      const starting = !hasVoices.value;
+      native.value = result.filter((v) => typeof v?.id === 'string' && typeof v?.name === 'string');
+      if (starting && native.value.length) {
+        window.clearTimeout(voiceTimer);
+        paused.value = true;
+      }
+    }).catch(() => {}).finally(() => {
+      if (request === voiceRequest) voiceRequest = undefined;
+    });
+  }
 }
 
 function togglePause() {
   paused.value = !paused.value;
-  if (paused.value) window.speechSynthesis.pause();
+  if (nativeSpeech) {
+    const request = nativeSpeech;
+    void Call.ByName(desktopAPI + 'PauseWindowsSpeech', paused.value).catch(() => {
+      if (nativeSpeech === request) playbackError();
+    });
+  } else if (paused.value) window.speechSynthesis.pause();
   else if (current) window.speechSynthesis.resume();
   else playChunk();
 }
@@ -182,7 +258,8 @@ defineExpose({ start, stop, active: computed(() => !!article.value) });
   >
     <div class="speech-controls mx-auto flex max-w-3xl items-center text-xs tabular-nums">
       <button
-        v-if="voices.length"
+        v-if="hasVoices"
+        :disabled="!voices.length && !voiceURI"
         type="button"
         class="reader-play size-8"
         :aria-label="pauseLabel"
@@ -240,16 +317,26 @@ defineExpose({ start, stop, active: computed(() => !!article.value) });
           @keydown.stop
         />
       </div>
-      <template v-if="voices.length">
+      <template v-if="hasVoices">
         <label class="speech-choice speech-voice" :title="voiceName">
           <PhUserSound :size="17" class="shrink-0 text-[var(--ui-ink)]" aria-hidden="true" />
           <span class="truncate" aria-hidden="true">{{ voiceName }}</span>
           <PhCaretDown :size="12" class="shrink-0" aria-hidden="true" />
-          <select v-model="voiceURI" :aria-label="t('article.speech.voice')" @change="changeVoice">
-            <option value="">{{ t('article.speech.auto') }}</option>
+          <select :value="voiceURI" :aria-label="t('article.speech.voice')" @change="changeVoice">
+            <option value="" :disabled="!voices.length">
+              {{ t(voices.length ? 'article.speech.auto' : 'article.speech.choose') }}
+            </option>
             <option v-for="voice in voices" :key="voice.voiceURI" :value="voice.voiceURI">
               {{ voice.name }} ({{ voice.lang }})
             </option>
+            <optgroup v-if="native.length" label="Windows SAPI">
+              <option v-for="v in native" :key="v.id" :value="'sapi:' + v.id">{{ v.name }}</option>
+            </optgroup>
+            <optgroup v-if="online.length" :label="t('article.speech.online')">
+              <option v-for="v in online" :key="v.voiceURI" :value="'online:' + v.voiceURI">
+                {{ v.name }} ({{ v.lang }})
+              </option>
+            </optgroup>
           </select>
         </label>
         <label class="speech-choice font-semibold" :title="t('article.audioPlayer.playbackSpeed')">
