@@ -9,6 +9,67 @@ import (
 	"MrRSS/internal/models"
 )
 
+func TestMinifluxSharedURLsKeepRemoteIDsContentAndState(t *testing.T) {
+	db, err := database.NewDB(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := db.Init(); err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	s := NewBidirectionalSyncServiceForProvider("https://example.invalid", "reader", "test", "miniflux", db)
+	subs := []Subscription{{ID: "feed/1", URL: "https://example.org/one", Title: "One"}, {ID: "feed/2", URL: "https://example.org/two", Title: "Two"}}
+	if _, err := s.createFeedsFromSubscriptions(ctx, subs); err != nil {
+		t.Fatal(err)
+	}
+	const url = "https://example.org/shared"
+	items := []Article{
+		{ID: "a", OriginStreamID: "feed/1", Title: "A", URL: url, Content: "First", Published: time.Now()},
+		{ID: "b", OriginStreamID: "feed/1", Title: "B", URL: url, Content: "Second", Published: time.Now()},
+		{ID: "c", OriginStreamID: "feed/2", Title: "C", URL: url, Content: "Third", Published: time.Now()},
+	}
+	if _, err := s.saveArticlesFromServer(ctx, items); err != nil {
+		t.Fatal(err)
+	}
+	lookup := func(item Article) *database.Article {
+		t.Helper()
+		a, err := db.ReaderItemByStream(ctx, "miniflux", item.OriginStreamID, item.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	first := lookup(items[0])
+	if err := db.UpdateFreshRSSItemID(first.ID, "b"); err != nil {
+		t.Fatal(err)
+	}
+	corrupted, err := db.GetArticleByID(first.ID)
+	if err != nil || s.checkMinifluxIdentity(ctx, corrupted) == nil {
+		t.Fatal("accepted an overwritten ID")
+	}
+	items[1].Categories = []string{"user/1/state/com.google/read"}
+	for _, item := range items {
+		if n, err := s.saveArticlesFromServer(ctx, []Article{item}); err != nil || n != 0 {
+			t.Fatalf("repeat sync: %d, %v", n, err)
+		}
+	}
+	if _, err := s.applyServerStatus(ctx, items[2], true, "is_favorite"); err != nil {
+		t.Fatal(err)
+	}
+	for i, item := range items {
+		a := lookup(item)
+		body, found, err := db.GetArticleContent(a.ID)
+		if err != nil || !found || body != item.Content || a.FreshRSSItemID != item.ID || a.IsRead != (i == 1) || a.IsFavorite != (i == 2) {
+			t.Fatalf("item %d mixed with another: %+v, body=%q, err=%v", i, a, body, err)
+		}
+	}
+	if n, err := s.pushToServer(ctx, true); n != 0 || err != nil {
+		t.Fatalf("unexpected reconciliation: %d %v", n, err)
+	}
+}
+
 func TestReaderProvidersKeepIdenticalFeedsAndArticlesIndependent(t *testing.T) {
 	db, err := database.NewDB(":memory:")
 	if err != nil {
@@ -94,7 +155,7 @@ func TestReaderProvidersKeepIdenticalFeedsAndArticlesIndependent(t *testing.T) {
 	if err := services["freshrss"].SyncArticleStatus(ctx, ids["miniflux"], "https://example.org/1", database.SyncActionStar); err == nil {
 		t.Fatal("foreign article accepted")
 	}
-	if _, err := services["miniflux"].applyServerStatus(ctx, "https://example.org/1", true, "is_favorite"); err != nil {
+	if _, err := services["miniflux"].applyServerStatus(ctx, Article{ID: "miniflux-item", OriginStreamID: "feed/1", URL: "https://example.org/1"}, true, "is_favorite"); err != nil {
 		t.Fatal(err)
 	}
 	other, err := db.GetArticleByID(ids["freshrss"])

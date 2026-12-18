@@ -9,8 +9,8 @@
 ; All paths in this script are relative to the script directory.
 
 !define APP_NAME "MrRSS"
-!define APP_VERSION "1.4.4"
-!define APP_VERSION_NUMERIC "1.4.4.0"  ; NSIS requires X.X.X.X format
+!define APP_VERSION "1.4.5"
+!define APP_VERSION_NUMERIC "1.4.5.0"  ; NSIS requires X.X.X.X format
 !define APP_PUBLISHER "Ch3nyang"
 !define APP_URL "https://github.com/DevXDojo/MrRSS"
 !define APP_DESCRIPTION "A Modern, Cross-Platform Desktop RSS Reader"
@@ -18,6 +18,7 @@
 
 ; Include Modern UI
 !include "MUI2.nsh"
+!include "FileFunc.nsh"
 
 ; General Settings
 Name "${APP_NAME} ${APP_VERSION}"
@@ -68,6 +69,23 @@ VIAddVersionKey "LegalCopyright" "Copyright (C) ${APP_PUBLISHER}"
 
 ; Installer Sections
 Section "MainSection" SEC01
+    ; During an in-app update, wait only for the launching instance. Never
+    ; terminate processes by name or interfere with another installation.
+    ${GetParameters} $0
+    ClearErrors
+    ${GetOptions} $0 "/MRRSS_PID=" $1
+    IfErrors ready
+    System::Call 'kernel32::OpenProcess(i 0x00100000, i 0, i r1) p.r2'
+    StrCmp $2 0 ready
+    waitForExit:
+    System::Call 'kernel32::WaitForSingleObject(p r2, i 15000) i.r3'
+    StrCmp $3 0 releaseHandle
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Please quit MrRSS before continuing the update." /SD IDCANCEL IDRETRY waitForExit
+    System::Call 'kernel32::CloseHandle(p r2)'
+    Abort
+    releaseHandle:
+    System::Call 'kernel32::CloseHandle(p r2)'
+    ready:
     SetOutPath "$INSTDIR"
 
     ; Copy the executable

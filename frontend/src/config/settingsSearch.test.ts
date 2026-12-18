@@ -109,6 +109,7 @@ describe('settings search catalog', () => {
 
   it('hides desktop-only settings and nested desktop controls in server mode', () => {
     const serverIndex = buildSettingsSearchIndex(settingsTabLabels, translate, false);
+    expect(serverIndex.some(({ id }) => id === 'general:setting.database.backup')).toBe(false);
     expect(serverIndex.some(({ id }) => id === 'general:setting.ticker.fontSize')).toBe(false);
     expect(serverIndex.some(({ id }) => id === 'shortcuts:shortcut.toggleTicker')).toBe(false);
     expect(serverIndex.some(({ id }) => id === 'general:setting.database.dataDirectory')).toBe(
@@ -219,7 +220,11 @@ describe('settings intent ranking', () => {
     expect(findSettings(desktopIndex, query).map((result) => result.id)).toEqual([id]);
   });
 
-  it.each(['文章 font rocket', '备份设置文件', 'Fresh RSS moon landing'])(
+  it('finds the database backup action when searching for settings backups', () => {
+    expect(findSettings(desktopIndex, '备份设置文件')[0]?.id).toBe('general:setting.database.backup');
+  });
+
+  it.each(['文章 font rocket', '打印设置文件', 'Fresh RSS moon landing'])(
     'does not infer a setting from an isolated familiar word in %s',
     (query) => expect(findSettings(desktopIndex, query)).toEqual([])
   );

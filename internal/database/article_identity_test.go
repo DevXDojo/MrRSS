@@ -234,6 +234,47 @@ func TestArticleIdentityKeepsRouteAndAdoptsMatchingLegacyRow(t *testing.T) {
 	}
 }
 
+func TestCNKIRotatingAbstractLink(t *testing.T) {
+	db := setupIdentityDB(t)
+	const prefix = "https://kns.cnki.net/kcms2/article/abstract?v="
+	a := models.Article{FeedID: 1, Title: "Paper", Author: "A", URL: prefix + "one", PublishedAt: time.Now().UTC().Truncate(time.Second), HasValidPublishedTime: true, IsFavorite: true}
+	if err := db.SaveArticle(&a); err != nil {
+		t.Fatal(err)
+	}
+	id, err := db.GetSavedArticleID(&a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Simulate the URL-only identity stored by older releases.
+	if _, err := db.Exec("UPDATE articles SET unique_id=? WHERE id=?", keysForArticle(&a).urlKey, id); err != nil {
+		t.Fatal(err)
+	}
+	a.IsFavorite = false
+	for _, token := range []string{"two", "three"} {
+		a.URL = prefix + token
+		if err := db.SaveArticles(t.Context(), []*models.Article{&a}); err != nil {
+			t.Fatal(err)
+		}
+		saved, err := db.GetArticleByID(id)
+		if err != nil || saved.URL != a.URL || !saved.IsFavorite {
+			t.Fatalf("lost original row: %+v, %v", saved, err)
+		}
+	}
+	for _, change := range []func(*models.Article){
+		func(b *models.Article) { b.Author = "B" },
+		func(b *models.Article) { b.Title = "Other" },
+		func(b *models.Article) { b.FeedItemGUID = "id" },
+		func(b *models.Article) { b.URL = "https://example.org/kcms2/article/abstract?v=three" },
+		func(b *models.Article) { b.PublishedAt = b.PublishedAt.Add(time.Hour) },
+	} {
+		b := a
+		change(&b)
+		if articleUniqueID(&a) == articleUniqueID(&b) {
+			t.Errorf("collapsed distinct identity: %+v", b)
+		}
+	}
+}
+
 func TestArticleIdentityIgnoresAnchorsAndScopesGUIDToFeed(t *testing.T) {
 	a := models.Article{FeedID: 1, URL: "https://EXAMPLE.org/post?id=1&utm_source=rss#intro"}
 	b := models.Article{FeedID: 1, URL: "https://example.org/post?gclid=abc&id=1#details"}

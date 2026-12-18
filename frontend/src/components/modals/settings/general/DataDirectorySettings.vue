@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { PhFolderOpen } from '@phosphor-icons/vue';
+import { PhDatabase, PhFolderOpen } from '@phosphor-icons/vue';
 import { SettingItem } from '@/components/settings';
 const { t } = useI18n();
 interface StorageStatus {
@@ -13,6 +13,7 @@ interface StorageStatus {
 const status = ref<StorageStatus | null>(null);
 const path = ref('');
 const busy = ref(false);
+const backingUp = ref(false);
 const editing = ref(false);
 const destination = useTemplateRef<HTMLInputElement>('destination');
 const changeButton = useTemplateRef<HTMLButtonElement>('changeButton');
@@ -47,6 +48,19 @@ onMounted(async () => {
     window.showToast(t('setting.database.directoryFailed'), 'error');
   }
 });
+
+async function backup() {
+  if (backingUp.value) return;
+  backingUp.value = true;
+  try {
+    const { name }: { name: string } = await request('/api/settings/backup', { method: 'POST' });
+    if (name) window.showToast(t('setting.database.backupSaved', { name }), 'success');
+  } catch {
+    window.showToast(t('setting.database.backupFailed'), 'error');
+  } finally {
+    backingUp.value = false;
+  }
+}
 
 async function browse() {
   busy.value = true;
@@ -176,6 +190,17 @@ async function cancel() {
         </div>
       </template>
     </div>
+  </SettingItem>
+  <SettingItem
+    v-if="status"
+    data-setting-id="setting.database.backup"
+    :icon="PhDatabase"
+    :title="t('setting.database.backup')"
+    :description="t('setting.database.backupDesc')"
+  >
+    <button type="button" class="btn-secondary text-xs" :disabled="backingUp || busy" @click="backup">
+      {{ t(backingUp ? 'setting.database.backingUp' : 'setting.database.chooseBackupFolder') }}
+    </button>
   </SettingItem>
 </template>
 

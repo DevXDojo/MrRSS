@@ -103,30 +103,9 @@ func HandleInstallUpdate(h *core.Handler, w http.ResponseWriter, r *http.Request
 		}
 		cleanupUpdateDownload(cleanPath)
 		response.JSON(w, map[string]interface{}{"success": true, "message": "Update installed. Application will restart shortly."})
-		go func() {
-			time.Sleep(2 * time.Second)
-			if h.QuitForUpdate != nil {
-				h.QuitForUpdate()
-			} else {
-				os.Exit(0)
-			}
-		}()
+		quitAfterUpdate(h)
 		return
 	}
-
-	// Helper function to schedule cleanup of installer file
-	scheduleCleanup := func(filePath string, delay time.Duration) {
-		go func() {
-			time.Sleep(delay)
-			if err := os.Remove(filePath); err != nil {
-				log.Printf("Failed to remove installer: %v", err)
-			} else {
-				log.Printf("Successfully removed installer: %s", filePath)
-			}
-		}()
-	}
-
-	var cmd *exec.Cmd
 
 	if isPortable {
 		// Portable mode: extract and replace executable
@@ -141,14 +120,11 @@ func HandleInstallUpdate(h *core.Handler, w http.ResponseWriter, r *http.Request
 		// Regular installer mode
 		switch platform {
 		case "windows":
-			// Launch the installer - validate file extension
-			if !strings.HasSuffix(strings.ToLower(cleanPath), ".exe") {
-				response.Error(w, fmt.Errorf("invalid file type for Windows"), http.StatusBadRequest)
+			if err := startWindowsInstaller(r.Context(), cleanPath, fmt.Sprint(digest)); err != nil {
+				log.Printf("Windows installer launch failed: %v", err)
+				response.Error(w, fmt.Errorf("could not start Windows installer"), http.StatusInternalServerError)
 				return
 			}
-			// Execute the verified installer directly; never interpret its path as shell code.
-			cmd = exec.Command(cleanPath)
-			scheduleCleanup(cleanPath, 10*time.Second)
 		case "linux":
 			response.Error(w, fmt.Errorf("installed AppImage path is unavailable; please install the update manually"), http.StatusBadRequest)
 			return
@@ -158,22 +134,18 @@ func HandleInstallUpdate(h *core.Handler, w http.ResponseWriter, r *http.Request
 				response.Error(w, fmt.Errorf("invalid file type for macOS"), http.StatusBadRequest)
 				return
 			}
-			cmd = exec.Command("open", cleanPath)
+			cmd := exec.Command("open", cleanPath)
+			if err := cmd.Start(); err != nil {
+				response.Error(w, fmt.Errorf("failed to open installer: %w", err), http.StatusInternalServerError)
+				return
+			}
+			go func() { _ = cmd.Wait() }()
 			// Keep the verified disk image available if the user reopens MrRSS
 			// without replacing the installed app.
 		default:
 			response.Error(w, fmt.Errorf("unsupported platform"), http.StatusBadRequest)
 			return
 		}
-
-		// Start the installer in the background
-		if err := cmd.Start(); err != nil {
-			log.Printf("Error starting installer: %v", err)
-			response.Error(w, fmt.Errorf("failed to start installer: %w", err), http.StatusInternalServerError)
-			return
-		}
-
-		log.Printf("Installer started successfully, PID: %d", cmd.Process.Pid)
 	}
 
 	response.JSON(w, map[string]interface{}{
@@ -181,15 +153,15 @@ func HandleInstallUpdate(h *core.Handler, w http.ResponseWriter, r *http.Request
 		"message": "Installation started. Application will exit shortly.",
 	})
 
-	// Schedule graceful shutdown to allow the response to be sent
-	// and give time for proper cleanup
-	go func() {
-		time.Sleep(2 * time.Second)
-		log.Println("Initiating graceful shutdown for update installation...")
-		// Note: In a production app, this should trigger the Wails shutdown handler
-		// which will properly clean up resources. For now, we use os.Exit.
-		os.Exit(0)
-	}()
+	quitAfterUpdate(h)
+}
+
+// Allow the HTTP response to return before closing the webview. The desktop
+// callback bypasses close-to-tray and lets Wails shut down the API and SQLite.
+func quitAfterUpdate(h *core.Handler) {
+	if h.QuitForUpdate != nil {
+		time.AfterFunc(250*time.Millisecond, h.QuitForUpdate)
+	}
 }
 
 // installPortableUpdate extracts the portable archive and replaces the current executable

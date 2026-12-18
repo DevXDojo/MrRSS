@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { createI18n } from 'vue-i18n';
+import { Call, System } from '@wailsio/runtime';
 import ArticleSpeech from './ArticleSpeech.vue';
 import en from '@/i18n/locales/en';
 import { prepareArticleSpeech, speechChunks } from '@/utils/articleSpeech';
@@ -8,6 +9,11 @@ import { prepareArticleSpeech, speechChunks } from '@/utils/articleSpeech';
 const english = { voiceURI: 'local-en', name: 'English', lang: 'en-US', localService: true };
 const chinese = { voiceURI: 'local-zh', name: '中文', lang: 'zh-CN', localService: true };
 const remote = { ...english, voiceURI: 'cloud', name: 'Cloud', localService: false, default: true };
+
+vi.mock('@wailsio/runtime', () => ({
+  System: { IsDesktop: vi.fn(() => false), IsWindows: () => true },
+  Call: { ByName: vi.fn() },
+}));
 
 class Utterance {
   text: string;
@@ -51,6 +57,7 @@ function highlighted(root: HTMLElement) {
   ).join('');
 }
 const originalToast = window.showToast;
+const originalConfirm = window.showConfirm;
 beforeEach(() => {
   vi.useFakeTimers();
   window.showToast = vi.fn();
@@ -61,6 +68,8 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   window.showToast = originalToast;
+  window.showConfirm = originalConfirm;
+  vi.mocked(Call.ByName).mockReset();
 });
 
 describe('article speech', () => {
@@ -152,7 +161,7 @@ describe('article speech', () => {
     expect(root.textContent).toBe('One. Linked sentence. Three.');
   });
 
-  it('follows an offscreen sentence within the reading pane and cleans up on speech failure', () => {
+  it('keeps the current sentence and voice picker available after a voice fails', async () => {
     const { view, engine } = setup();
     const viewport = document.createElement('div');
     viewport.dataset.articleContent = '';
@@ -165,12 +174,20 @@ describe('article speech', () => {
     next.getBoundingClientRect = () => new DOMRect(0, 400, 100, 20);
     engine.speak.mock.calls[0][0].onend?.();
     expect(viewport.scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 280 }));
+    await view.vm.$nextTick();
+    await view.get('select').setValue('local-en');
     engine.speak.mock.lastCall?.[0].onerror?.();
     expect(window.showToast).toHaveBeenCalledWith(en.article.speech.failed, 'error');
+    await view.vm.$nextTick();
+    expect(highlighted(root)).toBe('Second.');
+    expect(view.get<HTMLSelectElement>('select').element.value).toBe('');
+    await view.get('select').setValue('local-zh');
+    expect(engine.speak.mock.lastCall?.[0]).toMatchObject({ text: 'Second.', voice: chinese });
+    engine.speak.mock.lastCall?.[0].onend?.();
     expect(root.querySelector('[data-speech-sentence]')).toBeNull();
   });
 
-  it('matches only local voices and ignores late events from replaced playback', async () => {
+  it('automatically matches only local voices and ignores late events from replaced playback', async () => {
     const { view, engine } = setup();
     expect(engine.speak).not.toHaveBeenCalled();
     const root = body('Hello. 你好。');
@@ -184,7 +201,7 @@ describe('article speech', () => {
     second.onend?.();
     second.onerror?.();
     await view.vm.$nextTick();
-    expect(view.text()).not.toContain('Cloud');
+    expect(view.text()).toContain('Cloud');
     expect(engine.speak).toHaveBeenCalledTimes(3);
     expect(window.showToast).not.toHaveBeenCalled();
     await view.setProps({ articleId: 2 });
@@ -256,8 +273,43 @@ describe('article speech', () => {
     expect(window.showToast).not.toHaveBeenCalled();
   });
 
-  it('reports a missing local voice or unavailable API without using a remote fallback', async () => {
+  it('only sends text to an online voice after confirmation for this session', async () => {
     const { view, engine } = setup([remote]);
+    window.showConfirm = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    view.vm.start(body('Hello.'));
+    await vi.runAllTimersAsync();
+    expect(engine.speak).not.toHaveBeenCalled();
+    await view.get('select').setValue('online:cloud');
+    expect(engine.speak).not.toHaveBeenCalled();
+    await view.get('select').setValue('online:cloud');
+    expect(engine.speak.mock.lastCall?.[0].voice).toBe(remote);
+    view.vm.start(body('Next.'));
+    expect(engine.speak).toHaveBeenCalledOnce();
+  });
+
+  it('lists SAPI adapters, pauses them and cancels native playback on article change', async () => {
+    vi.mocked(System.IsDesktop).mockReturnValueOnce(true);
+    const cancel = vi.fn();
+    vi.mocked(Call.ByName)
+      .mockResolvedValueOnce([{ id: 'one', name: 'Windows voice' }])
+      .mockReturnValueOnce(Object.assign(new Promise<void>(() => {}), { cancel }) as ReturnType<typeof Call.ByName>)
+      .mockResolvedValueOnce(undefined);
+    window.showConfirm = vi.fn().mockResolvedValue(true);
+    const { view, engine } = setup();
+    view.vm.start(body('Hello.'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(view.text()).toContain('Windows voice');
+    await view.get('select').setValue('sapi:one');
+    expect(engine.cancel).toHaveBeenCalledOnce();
+    expect(Call.ByName).toHaveBeenLastCalledWith(expect.stringMatching(/SpeakWindows$/), 'one', 'Hello.', 1);
+    await view.get('button').trigger('click');
+    expect(Call.ByName).toHaveBeenLastCalledWith(expect.stringMatching(/PauseWindowsSpeech$/), true);
+    await view.setProps({ articleId: 2 });
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it('reports missing voices or an unavailable API', async () => {
+    const { view, engine } = setup([]);
     const root = body('Hello.');
     view.vm.start(root);
     await vi.runAllTimersAsync();

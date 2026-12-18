@@ -7,6 +7,26 @@ All notable changes to MrRSS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.5] - 2026-12-18
+
+### Added
+
+- Back up the desktop database to a folder, including a synced drive or mounted WebDAV share. The snapshot includes subscriptions, articles and settings. You may need to re-enter credentials on another device. (#1344)
+- Choose Windows SAPI voices or online voices offered by the browser when reading aloud. Automatic selection stays local, and MrRSS asks before using an additional engine. (#1347)
+
+### Fixed
+
+- Prevent repeated refreshes of CNKI journal feeds from adding the same paper when its abstract link changes. Existing copies are kept. (#1337)
+- Keep Miniflux entries with the same URL independent, including their content, read status and stars. Sync only sends explicit local changes back to Miniflux. (#1345)
+- Keep the voice picker and reading position available when a voice fails. (#1346)
+- Select and copy text from original and translated article titles in the reading pane. (#1349)
+- Request administrator approval for Windows installer updates and wait for the running app to exit before replacing it, including when close-to-tray is enabled.
+
+### Security
+
+- Update `go-openapi/swag/yamlutils` to address excessive resource use when expanding YAML aliases. ([GHSA-hwp8-w8pv-xq8f](https://github.com/advisories/GHSA-hwp8-w8pv-xq8f))
+- Update `semver` in the frontend development tools to fix a denial of service when parsing version ranges. ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6))
+
 ## [1.4.4] - 2026-12-13
 
 ### Changed

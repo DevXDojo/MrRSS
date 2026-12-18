@@ -16,6 +16,7 @@ func registerSettingsRoutes(mux *http.ServeMux, h *core.Handler) {
 
 	mux.HandleFunc("/api/settings/data-directory", func(w http.ResponseWriter, r *http.Request) { settings.HandleDataDirectory(h, w, r) })
 	mux.HandleFunc("/api/settings/data-directory/select", func(w http.ResponseWriter, r *http.Request) { settings.HandleSelectDataDirectory(h, w, r) })
+	mux.HandleFunc("/api/settings/backup", func(w http.ResponseWriter, r *http.Request) { settings.HandleBackupDatabase(h, w, r) })
 
 	// Statistics
 	mux.HandleFunc("/api/statistics", func(w http.ResponseWriter, r *http.Request) {
