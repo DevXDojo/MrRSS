@@ -16,6 +16,7 @@ type articleKeys struct {
 	urlKey  string
 	oldKey  string
 	link    string
+	cnki    bool
 }
 
 func articleUniqueID(article *models.Article) string {
@@ -43,8 +44,22 @@ func keysForArticle(article *models.Article) articleKeys {
 	}
 	if guid := strings.TrimSpace(article.FeedItemGUID); guid != "" {
 		keys.current = keyFor("guid:" + guid)
+	} else if article.HasValidPublishedTime && strings.TrimSpace(article.Title) != "" && rotatingCNKILink(link) {
+		// CNKI regenerates the opaque v parameter on each fetch. Keep the
+		// latest usable URL, but identify the paper within its journal feed.
+		keys.cnki = true
+		keys.current = keyFor(fmt.Sprintf("cnki:%q:%q:%d", article.Title, article.Author, article.PublishedAt.Unix()))
 	}
 	return keys
+}
+
+func rotatingCNKILink(link string) bool {
+	if !strings.Contains(link, "kns.cnki.net/") {
+		return false
+	}
+	u, err := url.Parse(link)
+	return err == nil && u.Host == "kns.cnki.net" && u.Path == "/kcms2/article/abstract" &&
+		len(u.Query()) == 1 && u.Query().Get("v") != ""
 }
 
 func articleIdentityURLs(raw string) (link, oldLink string) {
@@ -78,6 +93,30 @@ func articleIdentityURLs(raw string) (link, oldLink string) {
 // the surviving article's link before moving its key: an old key may have
 // collapsed several different routes onto the same row.
 func rekeyLegacyArticle(ctx context.Context, tx *sql.Tx, article *models.Article, keys articleKeys, matchTitle bool) (bool, error) {
+	if keys.cnki {
+		// Adopt only a previous URL-keyed row. Do not remove duplicates or
+		// repurpose records identified by an explicit GUID or reader item ID.
+		var id int64
+		var link, oldKey string
+		err := tx.QueryRowContext(ctx, `SELECT id, url, unique_id FROM articles
+			WHERE feed_id = ? AND title = ? AND COALESCE(author, '') = ? AND published_at = ?
+			AND url LIKE 'https://kns.cnki.net/kcms2/article/abstract?%'
+			ORDER BY id DESC LIMIT 1`, article.FeedID, article.Title, article.Author, article.PublishedAt).Scan(&id, &link, &oldKey)
+		if err == sql.ErrNoRows {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		previous := *article
+		previous.URL = link
+		prevKeys := keysForArticle(&previous)
+		if !prevKeys.cnki || prevKeys.urlKey != oldKey {
+			return false, nil
+		}
+		_, err = tx.ExecContext(ctx, "UPDATE articles SET unique_id = ? WHERE id = ?", keys.current, id)
+		return err == nil, err
+	}
 	for i, oldKey := range [...]string{keys.urlKey, keys.oldKey} {
 		if oldKey == keys.current || (i == 1 && oldKey == keys.urlKey) {
 			continue
@@ -135,7 +174,7 @@ func migrateArticleIdentity(db *sql.DB) error {
 	if done == "1" {
 		return tx.Commit()
 	}
-	rows, err := tx.Query(`SELECT id, feed_id, COALESCE(title, ''), COALESCE(url, ''), COALESCE(freshrss_item_id, ''), COALESCE(unique_id, ''), published_at FROM articles ORDER BY id`)
+	rows, err := tx.Query(`SELECT id, feed_id, COALESCE(title, ''), COALESCE(url, ''), COALESCE(freshrss_item_id, ''), COALESCE(unique_id, ''), COALESCE(author, ''), published_at FROM articles ORDER BY id`)
 	if err != nil {
 		return err
 	}
@@ -145,7 +184,7 @@ func migrateArticleIdentity(db *sql.DB) error {
 		var article models.Article
 		var oldKey string
 		var published sql.NullTime
-		if err := rows.Scan(&article.ID, &article.FeedID, &article.Title, &article.URL, &article.FreshRSSItemID, &oldKey, &published); err != nil {
+		if err := rows.Scan(&article.ID, &article.FeedID, &article.Title, &article.URL, &article.FreshRSSItemID, &oldKey, &article.Author, &published); err != nil {
 			rows.Close()
 			return err
 		}
