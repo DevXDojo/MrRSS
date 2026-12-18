@@ -197,7 +197,6 @@ async function cancel() {
     :icon="PhDatabase"
     :title="t('setting.database.backup')"
     :description="t('setting.database.backupDesc')"
-    description-display="inline"
   >
     <button type="button" class="btn-secondary text-xs" :disabled="backingUp || busy" @click="backup">
       {{ t(backingUp ? 'setting.database.backingUp' : 'setting.database.chooseBackupFolder') }}
