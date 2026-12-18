@@ -1274,6 +1274,12 @@ const zh: TranslationMessages = {
     },
     database: {
       dataDirectory: '数据目录',
+      backup: '备份数据库',
+      backupDesc: '将订阅、文章和设置保存为一个 .db 文件。请选择私密文件夹、同步盘或已挂载的 WebDAV。换机后可能需要重新填写密码和密钥。',
+      chooseBackupFolder: '选择文件夹并备份',
+      backingUp: '正在备份…',
+      backupSaved: '备份已保存为 {name}',
+      backupFailed: '备份失败，请检查文件夹写入权限和可用空间后重试。',
       directoryDescription: "选择空文件夹。完全退出并重开后复制数据，原目录保留。",
       directoryCurrent: '当前目录：',
       directoryDestination: '新的空文件夹路径',

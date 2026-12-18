@@ -1310,6 +1310,12 @@ const en: TranslationMessages = {
     },
     database: {
       dataDirectory: 'Data directory',
+      backup: 'Back up database',
+      backupDesc: 'Save subscriptions, articles and settings in one .db file. Choose a private folder, synced drive or mounted WebDAV share. You may need to re-enter passwords and keys on another device.',
+      chooseBackupFolder: 'Choose folder and back up',
+      backingUp: 'Backing up…',
+      backupSaved: 'Backup saved as {name}',
+      backupFailed: 'Backup failed. Check folder permissions and available space, then try again.',
       directoryDescription: "Choose an empty folder. Data is copied after a full restart, and the original folder is kept.",
       directoryCurrent: 'Current location:',
       directoryDestination: 'New empty folder',
