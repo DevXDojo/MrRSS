@@ -1,4 +1,4 @@
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { Feed } from '@/types/models';
 import { useAppStore } from '@/stores/app';
@@ -352,20 +352,18 @@ export function useFeedForm(feed?: Feed) {
     }
   }
 
-  onMounted(async () => {
-    await loadScripts();
-    await loadImageGallerySetting();
+  // The initial draft must be ready before the first keystroke, even offline.
+  if (feed) initializeFromFeed(feed);
 
-    // Listen for settings changes
-    window.addEventListener('image-gallery-setting-changed', (e: Event) => {
-      const customEvent = e as CustomEvent;
-      imageGalleryEnabled.value = customEvent.detail.enabled;
-    });
-
-    if (feed) {
-      initializeFromFeed(feed);
-    }
+  function onGalleryChange(event: Event) {
+    imageGalleryEnabled.value = (event as CustomEvent<{ enabled: boolean }>).detail.enabled;
+  }
+  onMounted(() => {
+    void loadScripts();
+    void loadImageGallerySetting();
+    window.addEventListener('image-gallery-setting-changed', onGalleryChange);
   });
+  onBeforeUnmount(() => window.removeEventListener('image-gallery-setting-changed', onGalleryChange));
 
   return {
     // State

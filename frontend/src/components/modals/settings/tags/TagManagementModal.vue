@@ -153,7 +153,7 @@ function close() {
 
 <template>
   <!-- Tag Management Modal -->
-  <BaseModal :title="t('modal.tag.manageTags')" size="md" :z-index="100" @close="close">
+  <BaseModal :title="t('modal.tag.manageTags')" size="md" mobile="page" :z-index="100" @close="close">
     <!-- Content -->
     <div class="px-4 py-3 sm:px-5 sm:py-4">
       <!-- Loading state -->

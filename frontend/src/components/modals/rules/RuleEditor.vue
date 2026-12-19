@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n';
 import { PhPlus } from '@phosphor-icons/vue';
 import ConditionGroups from './ConditionGroups.vue';
 import RuleAction from './RuleAction.vue';
+import RuleActionChoices from './RuleActionChoices.vue';
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import RuleConditionItem from './RuleConditionItem.vue';
 import { useRuleOptions, type Condition } from '@/composables/rules/useRuleOptions';
 import { useRuleConditions } from '@/composables/rules/useRuleConditions';
@@ -178,7 +180,10 @@ function handleSave(): void {
     return;
   if (!actions.value.length) {
     activePane.value = 'actions';
-    void nextTick(() => addActionButton.value?.focus());
+    void nextTick(() => {
+      const firstChoice = document.getElementById(paneId + '-panel-actions')?.querySelector<HTMLButtonElement>('.rule-choices button');
+      (firstChoice ?? addActionButton.value)?.focus();
+    });
     return;
   }
 
@@ -281,36 +286,38 @@ function handleSave(): void {
         role="tabpanel"
         class="space-y-2"
       >
-        <!-- Empty state -->
-        <div v-if="actions.length === 0" class="py-1 text-text-secondary">
-          <p class="text-sm">{{ t('setting.rule.noActionsSelected') }}</p>
-        </div>
+        <RuleActionChoices v-if="mobileControls" v-model="actions" :options="actionOptions" />
+        <template v-else>
+          <div v-if="actions.length === 0" class="py-1 text-text-secondary">
+            <p class="text-sm">{{ t('setting.rule.noActionsSelected') }}</p>
+          </div>
 
-        <!-- Action list -->
-        <div v-else class="space-y-1">
-          <RuleAction
-            v-for="(action, index) in actions"
-            :key="index"
-            :action="action"
-            :index="index"
-            :selected-actions="actions"
-            :all-action-options="actionOptions"
-            @update="(value) => updateAction(index, value)"
-            @remove="removeAction(index)"
-          />
-        </div>
+          <!-- Action list -->
+          <div v-else class="space-y-1">
+            <RuleAction
+              v-for="(action, index) in actions"
+              :key="index"
+              :action="action"
+              :index="index"
+              :selected-actions="actions"
+              :all-action-options="actionOptions"
+              @update="(value) => updateAction(index, value)"
+              @remove="removeAction(index)"
+            />
+          </div>
 
-        <!-- Add action button -->
-        <button
-          ref="addActionButton"
-          type="button"
-          class="overlay-button overlay-ghost hover:bg-[var(--ui-hover)]"
-          :disabled="actions.length >= actionOptions.length"
-          @click="addAction"
-        >
-          <PhPlus :size="16" />
-          {{ t('modal.rule.addAction') }}
-        </button>
+          <!-- Add action button -->
+          <button
+            ref="addActionButton"
+            type="button"
+            class="overlay-button overlay-ghost hover:bg-[var(--ui-hover)]"
+            :disabled="actions.length >= actionOptions.length"
+            @click="addAction"
+          >
+            <PhPlus :size="16" />
+            {{ t('modal.rule.addAction') }}
+          </button>
+        </template>
       </div>
     </fieldset>
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { useI18n } from 'vue-i18n';
 import { PhArrowsClockwise, PhBell } from '@phosphor-icons/vue';
 import {
@@ -36,6 +37,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
 <template>
   <SettingGroup data-setting-id="setting.update.updates" :title="t('setting.update.updates')">
     <SettingWithToggle
+      v-if="!mobileControls"
       data-setting-id="setting.update.updateCheckEnabled"
       :icon="PhBell"
       :title="t('setting.update.updateCheckEnabled')"

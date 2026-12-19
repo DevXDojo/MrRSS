@@ -242,6 +242,12 @@ input:focus-visible + .ui-segment {
   outline-offset: -2px;
 }
 
+@media (width < 768px), (pointer: coarse) {
+  :is(.overlay-dialog, .overlay-popover) :is(input:not([type='radio'], [type='checkbox']), textarea, select) {
+    font-size: max(16px, 1rem);
+  }
+}
+
 @media (pointer: coarse) {
   .ui-segment {
     min-height: 2.75rem;

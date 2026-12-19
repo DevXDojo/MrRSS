@@ -20,6 +20,7 @@ const items = computed(() => [
   { label: t('common.action.addTags'), action: 'add-tags', icon: 'PhTag' },
   { separator: true },
   { label: t('common.action.setImageMode'), action: 'set-image-mode', icon: 'PhImage' },
+  { label: t('common.action.unsetImageMode'), action: 'unset-image-mode', icon: 'PhList' },
 ]);
 
 function toggleMenu() {
@@ -35,6 +36,7 @@ function handleAction(action: string) {
   if (action === 'move') emit('move');
   if (action === 'add-tags') emit('add-tags');
   if (action === 'set-image-mode') emit('set-image-mode');
+  if (action === 'unset-image-mode') emit('unset-image-mode');
 }
 </script>
 
@@ -59,6 +61,7 @@ function handleAction(action: string) {
       :y="position.y"
       :label="t('setting.feed.batchActions')"
       :anchor="trigger"
+      :cancel-label="t('common.cancel')"
       @action="handleAction"
       @close="position = null"
     />

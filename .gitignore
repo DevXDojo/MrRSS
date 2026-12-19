@@ -46,6 +46,11 @@ go.work.sum
 
 # Wails
 build/bin/
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+build/ios/xcode/
 build/dmg/
 build/appimage/
 build/skills/

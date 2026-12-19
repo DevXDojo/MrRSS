@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ContextMenuTrigger from '@/components/common/ContextMenuTrigger.vue';
 import { useI18n } from 'vue-i18n';
 import { PhFunnel, PhPencil, PhTrash } from '@phosphor-icons/vue';
 import type { SavedFilter } from '@/types/filter';
@@ -96,6 +97,7 @@ function handleDelete(event: Event) {
     </div>
 
     <!-- Edit mode actions -->
+    <ContextMenuTrigger v-if="!isEditMode" :subject="filter.name" @open="handleContextMenu" />
     <div v-if="isEditMode" class="flex shrink-0 gap-1">
       <button class="toolbar-button size-7" :title="t('common.edit')" @click="handleEdit">
         <PhPencil :size="14" />

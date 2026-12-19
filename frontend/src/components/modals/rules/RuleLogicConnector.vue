@@ -56,4 +56,9 @@ const logicOptions: Array<{ value: 'and' | 'or'; labelKey: string }> = [
   background-color: var(--ui-strong-fill);
   font-weight: 650;
 }
+
+@media (max-width: 767px), (pointer: coarse) {
+  .logic-connector { --ui-control-height: 2.75rem; }
+  .logic-btn { min-width: 4rem; min-height: 40px; }
+}
 </style>

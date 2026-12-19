@@ -317,6 +317,14 @@ async function onDrop(targetRuleId: number, event: DragEvent) {
 
   onDragEnd();
 }
+
+async function moveRule(index: number, direction: number) {
+  const next = index + direction;
+  if (next < 0 || next >= rules.value.length) return;
+  const reordered = [...rules.value];
+  reordered.splice(next, 0, ...reordered.splice(index, 1));
+  await saveRules(reordered.map((rule, position) => ({ ...rule, position })));
+}
 </script>
 
 <template>
@@ -372,9 +380,12 @@ async function onDrop(targetRuleId: number, event: DragEvent) {
       <!-- Rules List -->
       <div v-else-if="rules.length" class="rules-list">
         <transition-group name="rule-reorder">
-          <div v-for="rule in rules" :key="rule.id" class="rule-record">
+          <div v-for="(rule, index) in rules" :key="rule.id" class="rule-record">
             <RuleItem
               :rule="rule"
+              :can-move-up="index > 0"
+              :can-move-down="index < rules.length - 1"
+              @move="moveRule(index, $event)"
               :disabled="savingRules || importing"
               :is-applying="applyingRuleId === rule.id"
               :is-dragging="draggingRuleId === rule.id"
@@ -447,5 +458,15 @@ async function onDrop(targetRuleId: number, event: DragEvent) {
   .rule-reorder-leave-active {
     transition: none;
   }
+}
+
+@media (width < 768px) {
+  .setting-group :deep(.setting-group-actions) {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .setting-group :deep(.setting-group-actions > button:first-child) { grid-column: 1 / -1; }
+  .setting-group :deep(.setting-group-label) { display: none; }
 }
 </style>

@@ -3,13 +3,10 @@ package database
 import (
 	"database/sql"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
-
-	_ "modernc.org/sqlite"
 )
 
 // SQLite connection and page-cache limits.
@@ -53,26 +50,17 @@ func NewDB(dataSourceName string) (*DB, error) {
 	if dataSourceName != ":memory:" && !strings.HasPrefix(dataSourceName, "file:") {
 		dataSourceName = "file:" + strings.NewReplacer("%", "%25", "?", "%3F", "#", "%23").Replace(filepath.ToSlash(dataSourceName))
 	}
-	// Add busy_timeout to prevent "database is locked" errors
-	// Also enable WAL mode for better concurrency
-	// Set a bounded per-connection page cache and synchronous=NORMAL
-	// Enable foreign_keys to make ON DELETE CASCADE work (disabled by default in SQLite)
-	pragmas := "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)" +
-		"&_pragma=cache_size(-" + strconv.Itoa(sqliteCacheSizeKiB) + ")" +
-		"&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(1)"
+	pragmas := sqlitePragmas()
 	if !strings.Contains(dataSourceName, "?") {
 		dataSourceName += "?" + pragmas
 	} else {
 		dataSourceName += "&" + pragmas
 	}
-	// Suppress stale SQLite error messages (for example "out of memory" for
-	// SQLITE_CANTOPEN), while preserving the actual code and useful SQL details.
-	dataSourceName += "&_error_rc=1"
 	// Acquire the writer lock before transaction reads. This lets busy_timeout
 	// wait for other writers instead of failing a stale WAL snapshot upgrade.
 	dataSourceName += "&_txlock=immediate"
 
-	db, err := sql.Open("sqlite", dataSourceName)
+	db, err := sql.Open(sqliteDriver, dataSourceName)
 	if err != nil {
 		return nil, err
 	}

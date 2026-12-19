@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { useI18n } from 'vue-i18n';
 import { computed } from 'vue';
 import { formatExactDateTime } from '@/utils/date';
@@ -99,7 +100,7 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
       data-setting-id="setting.reading.relativeTime"
       :icon="PhTimer"
       :title="t('setting.reading.relativeTime')"
-      :description="t('setting.reading.relativeTimeDesc')"
+      :description="t(mobileControls ? 'setting.reading.relativeTimeMobile' : 'setting.reading.relativeTimeDesc')"
       :model-value="settings.relative_time"
       @update:model-value="updateSetting('relative_time', $event)"
     />
@@ -126,6 +127,7 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
     />
 
     <SettingWithToggle
+      v-if="!mobileControls"
       data-setting-id="setting.reading.showFloatingToc"
       :icon="PhListNumbers"
       :title="t('setting.reading.showFloatingToc')"
@@ -145,17 +147,17 @@ function updateSetting(key: keyof SettingsData, value: string | number | boolean
       data-setting-id="setting.typography.layoutMode"
       :icon="PhSquaresFour"
       :title="t('setting.typography.layoutMode')"
-      :model-value="settings.layout_mode"
+      :model-value="mobileControls && settings.layout_mode === 'table' ? 'normal' : settings.layout_mode"
       :options="[
         { value: 'normal', label: t('setting.typography.layoutModeNormal') },
         { value: 'compact', label: t('setting.typography.layoutModeCompact') },
         { value: 'card', label: t('setting.typography.layoutModeCard') },
-        { value: 'table', label: t('setting.typography.layoutModeTable') },
+        ...(mobileControls ? [] : [{ value: 'table', label: t('setting.typography.layoutModeTable') }]),
       ]"
       width="md"
       @update:model-value="updateSetting('layout_mode', $event)"
     />
-    <NestedSettingsContainer v-if="settings.layout_mode === 'table'">
+    <NestedSettingsContainer v-if="!mobileControls && settings.layout_mode === 'table'">
       <SubSettingItem
         :data-setting-id="'tableColumn.' + column"
         v-for="column in articleTableColumns.filter((item) => item !== 'title')"

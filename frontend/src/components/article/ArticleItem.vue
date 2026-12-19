@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ContextMenuTrigger from '@/components/common/ContextMenuTrigger.vue';
 import { withShortcut } from '@/composables/ui/shortcutBindings';
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -192,8 +193,8 @@ function handleImageError(event: Event) {
     ]"
     @click="emit('click', $event)"
     @contextmenu="emit('contextmenu', $event)"
-    @mouseenter="handleMouseEnter"
-    @mouseleave="handleMouseLeave"
+    @pointerenter="handleMouseEnter"
+    @pointerleave="handleMouseLeave"
   >
     <span
       v-if="selectionMode"
@@ -227,7 +228,7 @@ function handleImageError(event: Event) {
       />
     </div>
 
-    <div class="flex-1 min-w-0">
+    <div class="article-copy flex-1 min-w-0">
       <div class="flex items-start gap-1.5 sm:gap-2">
         <!-- Normal mode or no translation: single line title -->
         <h4
@@ -355,6 +356,11 @@ function handleImageError(event: Event) {
         </div>
       </div>
     </div>
+    <ContextMenuTrigger
+      v-if="!selectionMode && !disabled"
+      :subject="article.translated_title || article.title"
+      @open="emit('contextmenu', $event)"
+    />
   </div>
 </template>
 
@@ -404,12 +410,14 @@ function handleImageError(event: Event) {
   --article-mark: var(--accent-color);
 }
 
-.article-card:is(.favorite, .read-later):not(.selected, .active, :hover, .hidden) {
-  background-image: linear-gradient(
-    100deg,
-    color-mix(in srgb, var(--article-mark) 3%, transparent),
-    color-mix(in srgb, var(--article-mark) 10%, transparent)
-  );
+@media (width >= 768px) {
+  .article-card:is(.favorite, .read-later):not(.selected, .active, :hover, .hidden) {
+    background-image: linear-gradient(
+      100deg,
+      color-mix(in srgb, var(--article-mark) 3%, transparent),
+      color-mix(in srgb, var(--article-mark) 10%, transparent)
+    );
+  }
 }
 
 .article-card.hidden {
@@ -420,8 +428,10 @@ function handleImageError(event: Event) {
   @apply opacity-80;
 }
 
-.article-card:hover {
-  background-color: var(--ui-hover);
+@media (hover: hover) {
+  .article-card:hover {
+    background-color: var(--ui-hover);
+  }
 }
 
 .article-card:is(.active, .selected) {
@@ -508,6 +518,14 @@ function handleImageError(event: Event) {
     height: 42px !important;
   }
 
+  .article-card:not(.compact)::after {
+    content: '';
+    position: absolute;
+    inset: auto 1rem 0;
+    height: 1px;
+    background: var(--ui-line);
+  }
+  .article-card:not(.compact) .article-meta { color: var(--text-secondary); }
   .article-card:not(.compact) .article-title {
     font-size: calc(0.9375rem * var(--ui-font-scale));
   }
@@ -517,5 +535,57 @@ function handleImageError(event: Event) {
     padding-inline: 0.75rem;
     gap: 0.5rem;
   }
+}
+@media (width < 768px) {
+  .article-card:is(.selected, .active) {
+    background-image: none;
+  }
+
+  .article-card:not(.compact) :deep(.context-trigger) {
+    position: absolute;
+    inset: 0.125rem 0.25rem auto auto;
+    margin: 0;
+    color: var(--ui-muted);
+  }
+  .article-card:not(.compact):has(.context-trigger) .article-meta {
+    padding-inline-end: 2rem;
+  }
+  .article-card:not(.compact) .article-copy {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 0.375rem;
+  }
+
+  .article-card:not(.compact) .article-source {
+    color: inherit;
+  }
+
+  .article-card:not(.compact, .read) .article-source {
+    font-weight: 500;
+  }
+
+  .article-card:not(.compact, .read) .article-meta::before {
+    content: '';
+    flex: none;
+    width: 0.375rem;
+    height: 0.375rem;
+    margin-inline-end: 0.375rem;
+    border-radius: 50%;
+    background: var(--accent-fill);
+  }
+  .article-card:not(.compact) {
+    border-color: transparent;
+    padding: 1rem;
+    align-items: center;
+  }
+
+  .article-card:not(.compact) .article-title {
+    font-size: calc(1rem * var(--ui-font-scale));
+    line-height: 1.5;
+    margin-bottom: 0;
+  }
+}
+@media (width < 360px) {
+  .article-meta .article-author { display: none; }
 }
 </style>

@@ -56,36 +56,39 @@ onBeforeUnmount(() => window.removeEventListener('settings-updated', handleSaved
 </script>
 
 <template>
-  <SettingGroup class="plugin-settings" :title="t('setting.tab.plugins')">
-    <ObsidianSettings :settings="settings" @update:settings="handleUpdateSettings" />
+  <div class="space-y-3 plugin-settings">
+    <SettingGroup :title="t('setting.plugins.notes')">
+      <ObsidianSettings :settings="settings" @update:settings="handleUpdateSettings" />
 
-    <NotionSettings :settings="settings" @update:settings="handleUpdateSettings" />
+      <NotionSettings :settings="settings" @update:settings="handleUpdateSettings" />
 
-    <SiYuanSettings :settings="settings" @update:settings="handleUpdateSettings" />
+      <SiYuanSettings :settings="settings" @update:settings="handleUpdateSettings" />
 
-    <ZoteroSettings :settings="settings" @update:settings="handleUpdateSettings" />
+      <ZoteroSettings :settings="settings" @update:settings="handleUpdateSettings" />
+    </SettingGroup>
 
-    <ReaderIntegrationSettings
-      provider="freshrss"
-      :settings="settings"
-      @update:settings="handleUpdateSettings"
-    />
+    <SettingGroup primary :title="t('setting.plugins.sync')">
+      <ReaderIntegrationSettings
+        provider="freshrss"
+        :settings="settings"
+        @update:settings="handleUpdateSettings"
+      />
 
-    <ReaderIntegrationSettings
-      provider="miniflux"
-      :settings="settings"
-      @update:settings="handleUpdateSettings"
-    />
+      <ReaderIntegrationSettings
+        provider="miniflux"
+        :settings="settings"
+        @update:settings="handleUpdateSettings"
+      />
+    </SettingGroup>
 
-    <RSSHubSettings :settings="settings" @update:settings="handleUpdateSettings" />
-  </SettingGroup>
+    <SettingGroup title="RSSHub">
+      <RSSHubSettings :settings="settings" @update:settings="handleUpdateSettings" />
+    </SettingGroup>
+  </div>
 </template>
 
 <style scoped>
 @reference "../../../../style.css";
-.plugin-settings :deep(.setting-group-header) {
-  @apply sr-only;
-}
 
 .plugin-settings :deep(.setting-group-children > * + :not(.nested-settings-container)) {
   border-top: 1px solid var(--ui-line);

@@ -21,7 +21,7 @@ withDefaults(defineProps<Props>(), {
 </script>
 
 <template>
-  <div class="setting-item" :class="{ 'setting-item-column': layout === 'column' }">
+  <div class="setting-item" :data-setting-label="title" :class="{ 'setting-item-column': layout === 'column' }">
     <div class="setting-item-copy flex flex-1 items-start gap-2" :class="{ 'w-full': layout === 'column' }">
       <slot name="icon">
         <component

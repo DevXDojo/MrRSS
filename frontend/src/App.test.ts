@@ -286,11 +286,16 @@ describe('AI chat panel size', () => {
       vi.stubGlobal('innerWidth', 500);
       vi.stubGlobal('innerHeight', 400);
       window.dispatchEvent(new Event('resize'));
-      expect(panel.style.width).toBe('468px');
-      expect(panel.style.height).toBe('344px');
+      await nextTick();
+      expect(panel.getAttribute('role')).toBe('dialog');
+      expect(panel.style.width).toBe('');
+      expect(panel.style.height).toBe('');
+      expect(wrapper.find('.cursor-nw-resize').exists()).toBe(false);
       vi.stubGlobal('innerWidth', 1000);
       vi.stubGlobal('innerHeight', 800);
       window.dispatchEvent(new Event('resize'));
+      await nextTick();
+      expect(panel.getAttribute('role')).toBe('region');
       expect(panel.style.width).toBe('650px');
       expect(JSON.parse(localStorage.getItem('mrrssChatPanelSize')!).width).toBe(650);
       vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue({ width: 650, height: 680 } as DOMRect);

@@ -54,6 +54,44 @@ button[title] > img {
   @apply absolute end-9 top-1/2 -translate-y-1/2 p-1.5 cursor-pointer rounded-md text-text-secondary hover:text-text-primary;
 }
 
+@media (width < 768px), (pointer: coarse) {
+  .list-search-row {
+    height: 44px;
+  }
+
+  .list-search-input {
+    font-size: max(16px, 1rem);
+  }
+
+  .list-search-clear,
+  .list-search-action {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+  }
+
+  .feed-drawer-width .toolbar-button,
+  .reader-toolbar .toolbar-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .reader-navigation {
+    padding-block: 0.25rem calc(0.25rem + env(safe-area-inset-bottom));
+  }
+
+  .reader-nav-button {
+    min-height: 44px;
+    justify-content: center;
+    flex: 1;
+  }
+
+  .reader-nav-button span {
+    font-size: 0.875rem;
+  }
+}
+
 @layer base {
   :root {
     --bg-primary: #ffffff;
@@ -339,6 +377,41 @@ input[type='number']::-moz-number-spin-box {
 .dark-mode input[type='number']::-webkit-outer-spin-button,
 .dark-mode input[type='number']::-webkit-inner-spin-button {
   opacity: 1;
+}
+
+/* Touch feedback lasts for the press, independent of focus and selection.
+   Keep the original surface visible underneath, including themed buttons. */
+html[data-touch-input] :is(
+  .toolbar-button, .overlay-button, .overlay-icon-button, .setting-icon-action,
+  .activity-button, .row-actions button, .selection-actions button,
+  .drawer-actions button, .search-cancel, .reader-options button
+):enabled:is(:active, [data-pressing]) {
+  opacity: 0.62;
+}
+
+html[data-touch-input] :is(
+  .article-card, .article-card-item, .feed-item, .category-header, .feed-entry,
+  .select-option, .overlay-menu-item, .search-row, .category-group button,
+  .setting-item:has(.toggle, .select-trigger)
+):not(.disabled, :disabled, [aria-disabled='true']):is(:active, [data-pressing]) {
+  background-color: var(--ui-selected);
+  transition-duration: 0s;
+}
+
+[data-reorder] {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse), (width < 768px) {
+  .categories-list [data-reorder] {
+    display: grid;
+    place-items: center;
+    min-width: 2.5rem;
+    min-height: 2.75rem;
+    margin-inline-start: -0.5rem;
+    flex-shrink: 0;
+  }
 }
 
 /* Native checkbox styling (not .toggle) */

@@ -1,6 +1,7 @@
 import { DOMWrapper, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ArticleListMoreMenu from './ArticleListMoreMenu.vue';
+import { closeTopModal, openModalCount } from '@/composables/ui/useModalClose';
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 
 function createMenu() {
@@ -19,6 +20,20 @@ afterEach(() => {
 });
 
 describe('article list more menu', () => {
+  it('participates in Back navigation only while open', async () => {
+    const wrapper = createMenu();
+    try {
+      expect(openModalCount.value).toBe(0);
+      await wrapper.get('button').trigger('click');
+      expect(openModalCount.value).toBe(1);
+      expect(closeTopModal()).toBe(true);
+      await wrapper.vm.$nextTick();
+      expect(openModalCount.value).toBe(0);
+      expect(wrapper.get('button').element).toBe(document.activeElement);
+    } finally {
+      wrapper.unmount();
+    }
+  });
   it('highlights active filters without treating sort or group choices as filters', async () => {
     const wrapper = createMenu();
     try {

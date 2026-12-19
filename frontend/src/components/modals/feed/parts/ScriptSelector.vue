@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { PhCode, PhBookOpen } from '@phosphor-icons/vue';
@@ -76,6 +77,7 @@ function openDocumentation() {
         {{ t('setting.customization.scriptDoc') }}
       </button>
       <button
+        v-if="!mobileControls"
         type="button"
         class="text-xs sm:text-sm text-accent hover:underline flex items-center gap-1"
         @click="openScriptsFolder"

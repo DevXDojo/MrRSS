@@ -153,7 +153,8 @@ describe('Sidebar and subscription management', () => {
   it('keeps feed source tabs and advanced options usable at phone width', () => {
     cy.viewport(390, 800);
     setup({ FeedListExpanded: 'false' });
-    cy.get('.smart-activity-bar button[title^="Add Feed"]').click();
+    cy.get('button[title="Toggle Sidebar"]').click();
+    cy.contains('.drawer-actions button', 'Add Feed').click();
     const tabs = '.feed-form [role="tab"]';
     cy.get(tabs).first().focus().type('{rightarrow}');
     cy.get(tabs).eq(1).should('be.focused').and('have.attr', 'aria-selected', 'true');
@@ -243,7 +244,7 @@ describe('Sidebar and subscription management', () => {
     cy.get('[data-feed-id="1"]').find('.unread-badge').should('have.text', '2');
     cy.get('[data-article-id="1"]').should('contain', 'Read favorite');
     cy.get('button[title="Show only unread"]').should('not.exist');
-    cy.get('@articles.all').then((requests) => {
+    cy.get('@articles.all').should((requests) => {
       const favorites = requests.filter((request: any) =>
         request.request.url.includes('filter=favorites')
       );
@@ -316,10 +317,11 @@ describe('Sidebar and subscription management', () => {
       .should('equal', 'Imported favorites');
   });
 
-  it('overlaps the lower right corner of the icon with the capped unread count when changing views on a narrow screen', () => {
+  it('keeps the capped unread count above the labels in the mobile bottom bar', () => {
     cy.viewport(360, 740);
     setup({ FeedListExpanded: 'false' }, 123);
     const all = '.smart-activity-bar button[title^="All Articles"]';
+    cy.get('.smart-activity-bar button:visible').should('have.length', 5);
     cy.get(all).should('have.attr', 'aria-current', 'page');
     function checkCount() {
       cy.get(all).should(($button) => {
@@ -328,15 +330,15 @@ describe('Sidebar and subscription management', () => {
         const box = count.getBoundingClientRect();
         const bounds = $button[0].getBoundingClientRect();
         expect(count.textContent?.trim()).to.equal('99+');
-        expect(box.top).to.be.within(icon.top + icon.height / 2, icon.bottom - 1);
-        expect(box.bottom).to.be.greaterThan(icon.bottom);
+        expect(box.top).to.be.at.least(bounds.top);
+        expect(box.bottom).to.be.within(icon.top, icon.bottom);
+        expect(box.bottom).to.be.lessThan($button.find('.tab-label')[0].getBoundingClientRect().top);
         expect(box.left).to.be.lessThan(icon.right);
         expect(box.right).to.be.greaterThan(icon.right);
         expect(box.bottom).to.be.at.most(bounds.bottom);
         expect(box.left).to.be.at.least(bounds.left);
         expect(box.right).to.be.at.most(bounds.right);
-        expect(bounds.right - box.right).to.be.at.most(3);
-        expect(getComputedStyle($button[0]).backgroundColor).to.eq('rgba(0, 0, 0, 0)');
+        expect(bounds.bottom).to.be.closeTo(740, 5);
       });
     }
     checkCount();
@@ -400,7 +402,7 @@ describe('Sidebar and subscription management', () => {
     setup({ ActivityBarCollapsed: 'true', FeedListExpanded: 'false', FeedListPinned: 'false' });
     cy.get('button[title="Toggle Sidebar"]').should('have.attr', 'aria-expanded', 'false').click();
     cy.get('.feed-drawer-wrapper').should('be.visible');
-    cy.get('button[title^="Collapse Feed List"]').click();
+    cy.get('.feed-drawer-wrapper button[title="Close"]').click();
     cy.get('.feed-drawer-wrapper').should('not.exist');
     cy.get('button[title="Toggle Sidebar"]').should('have.attr', 'aria-expanded', 'false');
     cy.get('.smart-activity-bar button[title="Multimedia Gallery"]').click();
@@ -408,13 +410,15 @@ describe('Sidebar and subscription management', () => {
     cy.get('.feed-drawer-wrapper').should('be.visible');
     cy.get('.feed-drawer-wrapper button[title="Close"]').click();
     cy.get('.feed-drawer-wrapper').should('not.exist');
-    cy.get('button[title^="Expand Feed List"]')
+    cy.get('button[title="Toggle Sidebar"]')
       .should('have.attr', 'aria-expanded', 'false')
       .click();
     cy.get('.feed-drawer-wrapper').should('be.visible');
     cy.get('.compact-sidebar-wrapper > .fixed').click('topRight');
     cy.get('.feed-drawer-wrapper').should('not.exist');
-    cy.get('.smart-activity-bar button[title^="Settings"]').click();
+    cy.get('button[title="Toggle Sidebar"]').click();
+    cy.contains('.drawer-actions button', 'Settings').click();
     cy.get('[data-settings-modal="true"]').should('be.visible');
+    cy.get('.settings-categories').should('be.visible');
   });
 });

@@ -14,6 +14,8 @@ export function useArticleSelectionMenu(container: Ref<HTMLElement | null>) {
   const { t } = useI18n();
 
   function onContextMenu(event: MouseEvent) {
+    // Preserve the platform selection handles, share menu and dictionary on touch.
+    if (document.documentElement.hasAttribute('data-touch-input')) return;
     const target = event.target;
     if (
       !(target instanceof Element) ||

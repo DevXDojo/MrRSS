@@ -2,7 +2,9 @@
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAppStore } from '@/stores/app';
-import { PhX } from '@phosphor-icons/vue';
+import { PhCaretDown, PhX } from '@phosphor-icons/vue';
+import { mobileControls } from '@/composables/ui/useReaderLayout';
+import TagPicker from '../../settings/tags/TagPicker.vue';
 import BaseSelect from '@/components/common/BaseSelect.vue';
 import type { SelectOption } from '@/types/select';
 import TagFormModal from '../../settings/tags/TagFormModal.vue';
@@ -19,6 +21,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const store = useAppStore();
+const picking = ref(false);
 
 const availableTags = computed(() => store.tags || []);
 
@@ -107,7 +110,29 @@ const pendingTagName = ref('');
 </script>
 
 <template>
-  <div class="mb-3 sm:mb-4">
+  <div v-if="mobileControls" class="mb-3 sm:mb-4">
+    <button
+      class="input-field flex w-full items-center justify-between gap-2 text-start"
+      type="button"
+      aria-haspopup="dialog"
+      @click="picking = true"
+    >
+      <span class="shrink-0">{{ t('modal.tag.selectTags') }}</span>
+      <span class="ms-auto truncate text-text-secondary">
+        {{ selectedTags.map(id => store.tagMap.get(id)?.name).join(' · ') }}
+      </span>
+      <PhCaretDown class="shrink-0" />
+    </button>
+    <Teleport to="body">
+      <TagPicker
+        v-if="picking"
+        :initial="selectedTags"
+        @close="picking = false"
+        @confirm="emit('update:selectedTags', $event); picking = false"
+      />
+    </Teleport>
+  </div>
+  <div v-else class="mb-3 sm:mb-4">
     <label class="block mb-1.5 font-medium text-sm text-text-primary">{{
       t('modal.tag.selectTags')
     }}</label>

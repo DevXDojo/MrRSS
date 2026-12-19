@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
+import { PhMinus, PhPlus } from '@phosphor-icons/vue';
+import { useI18n } from 'vue-i18n';
 
 interface Props {
   modelValue: number;
   min?: number;
   max?: number;
   step?: number;
+  stepper?: boolean;
   suffix?: string;
   placeholder?: string;
   disabled?: boolean;
@@ -14,6 +17,7 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+const { t } = useI18n();
 
 const emit = defineEmits<{
   'update:modelValue': [value: number];
@@ -21,6 +25,12 @@ const emit = defineEmits<{
 
 // Local state for the input
 const inputValue = ref(props.modelValue);
+
+function adjust(direction: number) {
+  const next = Number((inputValue.value + direction * (props.step ?? 1)).toFixed(6));
+  inputValue.value = Math.min(props.max ?? Infinity, Math.max(props.min ?? -Infinity, next));
+  emit('update:modelValue', inputValue.value);
+}
 
 // Watch for prop changes
 watch(
@@ -46,10 +56,15 @@ function handleChange(event: Event) {
 </script>
 
 <template>
-  <div class="input-field number-control" :class="{ 'border-red-500': error, 'opacity-50': disabled }">
+  <div class="input-field number-control" :class="{ 'border-red-500': error, 'opacity-50': disabled, stepper }">
+    <button v-if="stepper" type="button" :aria-label="t('common.decrease')"
+      :disabled="disabled || (min !== undefined && inputValue <= min)" @click="adjust(-1)">
+      <PhMinus :size="17" />
+    </button>
     <input
       class="number-input"
       type="number"
+      :inputmode="step && step < 1 ? 'decimal' : 'numeric'"
       :value="inputValue"
       :min="min"
       :max="max"
@@ -62,6 +77,10 @@ function handleChange(event: Event) {
     <span v-if="suffix" class="number-unit">
       {{ suffix }}
     </span>
+    <button v-if="stepper" type="button" :aria-label="t('common.increase')"
+      :disabled="disabled || (max !== undefined && inputValue >= max)" @click="adjust(1)">
+      <PhPlus :size="17" />
+    </button>
   </div>
 </template>
 
@@ -70,6 +89,26 @@ function handleChange(event: Event) {
 .number-control {
   @apply flex shrink-0 items-center gap-1;
   width: var(--setting-number-width, 7.25rem);
+}
+
+.stepper button { display: none; }
+
+@media (width < 768px), (pointer: coarse) {
+  .stepper {
+    padding: 0;
+    gap: 0;
+    width: 9.75rem;
+    max-width: 100%;
+  }
+  .stepper button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    color: var(--ui-accent-text);
+  }
+  .stepper button:disabled { opacity: 0.35; }
+  .stepper input:only-of-type { text-align: center; }
 }
 
 .number-input:disabled {

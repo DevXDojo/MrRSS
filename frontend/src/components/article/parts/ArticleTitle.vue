@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { computed } from 'vue';
 import { PhSpinnerGap, PhTranslate, PhArrowsClockwise, PhRss, PhSpeakerHigh } from '@phosphor-icons/vue';
 import FeedIcon from '@/components/common/FeedIcon.vue';
@@ -66,9 +67,9 @@ function selectArticleFeed() {
 </script>
 
 <template>
-  <header class="mb-4 sm:mb-5" @keydown.enter.stop @keydown.space.stop>
+  <header class="story-header mb-4 sm:mb-5" @keydown.enter.stop @keydown.space.stop>
     <div
-      class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-[var(--ui-line)] pb-2.5 text-xs text-text-secondary"
+      class="story-byline flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-[var(--ui-line)] pb-2.5 text-xs text-text-secondary"
     >
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <button
@@ -93,7 +94,7 @@ function selectArticleFeed() {
           :datetime="article.published_at"
           :title="formatArticleDateTime(article.published_at)"
         >
-          {{ formatDateWithI18n(article.published_at) }}
+          {{ mobileControls ? formatArticleDateTime(article.published_at) : formatDateWithI18n(article.published_at) }}
         </time>
         <button
           v-if="canReadAloud"
@@ -164,5 +165,27 @@ function selectArticleFeed() {
   color: var(--ui-heading);
   font-size: clamp(1.5rem, 1rem + 2.5cqi, 2.125rem);
   line-height: 1.24;
+}
+
+@media (width < 768px) {
+  .story-header { display: flex; flex-direction: column; }
+  .story-header .article-headline {
+    margin-top: 0;
+    font-size: clamp(1.375rem, 6.25cqi, 1.875rem);
+    line-height: 1.4;
+    letter-spacing: normal;
+  }
+  .story-header > div:last-child:not(.story-byline) { order: 2; }
+  .story-header > div:last-child:not(.story-byline) button { min-height: 44px; }
+  .story-byline {
+    order: 1;
+    margin-top: 0.625rem;
+    column-gap: 0.75rem;
+    row-gap: 0;
+    padding-bottom: 0.625rem;
+  }
+  .story-byline > div:last-child { flex: 1 0 auto; max-width: 100%; justify-content: space-between; }
+  .story-byline button { min-height: 40px; }
+  .story-byline .toolbar-button { border: none; padding: 0 0.25rem; }
 }
 </style>

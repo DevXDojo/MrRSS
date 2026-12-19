@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.6] - 2026-12-19
+
+### Added
+
+- Android release APKs and iOS packages for compatible jailbroken devices.
+
+### Changed
+
+- Redesigned mobile navigation, reading, settings and dialogs for touch.
+
 ## [1.4.5] - 2026-12-18
 
 ### Added

@@ -473,6 +473,15 @@ onBeforeUnmount(() => statisticsRequest?.abort());
   margin-block-start: 1rem;
 }
 
+@container settings-pane (max-width: 30rem) {
+  .statistics-dates > div {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .statistics-periods { flex-wrap: wrap; }
+  .statistics-periods .ui-segment { flex: 1 1 auto; min-height: 44px; }
+}
+
 @container settings-pane (max-width: 40rem) {
   .statistics-periods {
     flex: 1 1 100%;

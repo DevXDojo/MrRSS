@@ -145,6 +145,8 @@ defineExpose({
       <input
         v-model="emailAddress"
         type="email"
+        autocapitalize="none"
+        spellcheck="false"
         placeholder="newsletter@example.com"
         class="input-field w-full"
       />
@@ -175,12 +177,17 @@ defineExpose({
         <input
           v-model="imapServer"
           type="text"
+          autocapitalize="none"
+          spellcheck="false"
+          :aria-label="t('modal.feed.emailServer')"
           placeholder="imap.gmail.com"
           class="input-field flex-1 min-w-[120px] font-mono"
         />
         <input
           v-model="imapPort"
           type="number"
+          inputmode="numeric"
+          :aria-label="t('modal.feed.emailPort')"
           placeholder="993"
           class="input-field w-20 text-end tabular-nums sm:w-24"
         />
@@ -195,6 +202,10 @@ defineExpose({
       <input
         v-model="username"
         type="text"
+        inputmode="email"
+        autocomplete="username"
+        autocapitalize="none"
+        spellcheck="false"
         placeholder="your-email@example.com"
         class="input-field w-full"
       />
@@ -208,6 +219,7 @@ defineExpose({
       <input
         v-model="password"
         type="password"
+        autocomplete="current-password"
         :placeholder="t('modal.feed.emailPasswordPlaceholder')"
         class="input-field w-full"
       />

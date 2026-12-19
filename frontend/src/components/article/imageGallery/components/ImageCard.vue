@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ContextMenuTrigger from '@/components/common/ContextMenuTrigger.vue';
 import { useArticleDateFormat } from '@/composables/article/useArticleDateFormat';
 import { PhImage, PhStar, PhPlay } from '@phosphor-icons/vue';
 import { computed } from 'vue';
@@ -137,8 +138,13 @@ const { formatArticleDate: formatDate, formatArticleDateTime } = useArticleDateF
       </div>
 
       <!-- Favorite button -->
+      <ContextMenuTrigger
+        class="gallery-menu"
+        :subject="article.title"
+        @open="emit('contextMenu', $event)"
+      />
       <button
-        class="absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 bg-black/50 rounded-full p-1.5 hover:bg-black/70 z-10 pointer-events-auto"
+        class="gallery-star absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 bg-black/50 rounded-full p-1.5 hover:bg-black/70 z-10 pointer-events-auto"
         :aria-label="t('article.action.toggleFavoriteStatus')"
         :aria-pressed="article.is_favorite"
         @click.stop="handleFavoriteClick($event)"
@@ -203,6 +209,21 @@ const { formatArticleDate: formatDate, formatArticleDateTime } = useArticleDateF
 </template>
 
 <style scoped>
+@media (width < 768px), (pointer: coarse), (hover: none) {
+  .gallery-star {
+    display: none;
+  }
+
+  .gallery-menu.context-trigger {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    z-index: 10;
+    margin: 0;
+    color: white;
+    background: rgb(0 0 0 / 55%);
+  }
+}
 .gallery-unread {
   width: 0.4375rem;
   height: 0.4375rem;

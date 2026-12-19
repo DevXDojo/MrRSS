@@ -61,8 +61,20 @@ describe('BaseDatePicker i18n formatting', () => {
   });
 
   afterEach(() => {
-    document.body.innerHTML = '';
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('opens a mobile calendar in its own dialog and cancels without editing', async () => {
+    vi.stubGlobal('innerWidth', 360);
+    const wrapper = mountPicker();
+    await wrapper.get('input').trigger('click');
+    const dialog = document.querySelector('.picker-sheet [role="dialog"]');
+    expect(dialog?.querySelectorAll('.date-picker-day')).toHaveLength(42);
+    dialog?.querySelector<HTMLButtonElement>('.overlay-icon-button')?.click();
+    await nextTick();
+    expect(document.querySelector('.date-picker-panel')).toBeNull();
+    expect(wrapper.emitted('change')).toBeUndefined();
   });
 
   it('renders the date in the active language format', async () => {

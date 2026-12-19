@@ -18,7 +18,7 @@ interface FieldOption {
   booleanField?: boolean;
 }
 
-interface ActionOption {
+export interface ActionOption {
   value: string;
   labelKey: string;
 }

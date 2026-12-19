@@ -17,6 +17,7 @@ require (
 	github.com/go-ole/go-ole v1.3.0
 	github.com/gomarkdown/markdown v0.0.0-20250810172220-2e2c11897d1a
 	github.com/longbridgeapp/opencc v0.3.13
+	github.com/mattn/go-sqlite3 v1.14.55
 	github.com/mmcdole/gofeed v1.7.0
 	github.com/swaggo/http-swagger v1.3.4
 	github.com/wailsapp/wails/v3 v3.1.0

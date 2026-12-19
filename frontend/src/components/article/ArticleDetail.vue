@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { withShortcut } from '@/composables/ui/shortcutBindings';
 import { PhCaretLeft, PhCaretRight } from '@phosphor-icons/vue';
 import { useArticleDetail } from '@/composables/article/useArticleDetail';
@@ -8,7 +9,7 @@ import ArticleContent from './ArticleContent.vue';
 import ImageViewer from '../common/ImageViewer.vue';
 import FindInPage from '../common/FindInPage.vue';
 
-import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue';
+import { ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 
 const {
   article,
@@ -40,9 +41,12 @@ const {
   t,
 } = useArticleDetail();
 
+defineExpose({ article, close });
+
 const { showTranslations, translationOnlyOverride, toggleTranslations, setTranslationOnly } =
   useArticleTranslationView(() => article.value?.id);
 const showFindInPage = ref(false);
+watch(article, (value) => { if (!value) showFindInPage.value = false; });
 const contentView = ref<InstanceType<typeof ArticleContent> | null>(null);
 
 async function enterReadingMode() {
@@ -63,7 +67,7 @@ function closeFindInPage() {
 function handleKeydown(e: KeyboardEvent) {
   if (e.defaultPrevented || e.isComposing || document.querySelector('[data-modal-open="true"]')) return;
   // Open find in page with Ctrl+F or Cmd+F
-  if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+  if (!mobileControls.value && (e.ctrlKey || e.metaKey) && e.key === 'f') {
     // Only if we're showing an article in content mode (not webpage view)
     if (article.value && showContent.value) {
       e.preventDefault();
@@ -90,8 +94,9 @@ onBeforeUnmount(() => {
 
 <template>
   <main
+    :inert="!article"
     :class="[
-      'flex-1 min-w-0 bg-bg-primary flex flex-col h-full fixed inset-0 md:inset-auto w-full md:static md:w-auto z-30 transition-transform duration-300',
+      'flex-1 min-w-0 bg-bg-primary flex flex-col h-full fixed inset-0 md:inset-auto w-full md:static md:w-auto z-30 transition-transform duration-300 motion-reduce:transition-none',
       article ? 'translate-x-0' : 'translate-x-full md:translate-x-0',
     ]"
   >
@@ -128,6 +133,11 @@ onBeforeUnmount(() => {
 
     <div v-else class="flex flex-col h-full bg-bg-primary">
       <ArticleToolbar
+        :has-previous="hasPreviousArticle"
+        :has-next="hasNextArticle"
+        @find="openFindInPage"
+        @previous="goToPreviousArticle"
+        @next="goToNextArticle"
         :article="article"
         :show-content="showContent"
         :show-translations="showTranslations"
@@ -246,5 +256,8 @@ onBeforeUnmount(() => {
   color: color-mix(in srgb, var(--ui-ink) 56%, var(--bg-primary));
   opacity: 0.82;
   margin-bottom: 0.875rem;
+}
+@media (width < 768px) {
+  .reader-navigation { display: none; }
 }
 </style>

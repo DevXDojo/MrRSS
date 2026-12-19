@@ -1,5 +1,7 @@
 <script setup lang="ts">
 /* eslint-disable vue/no-v-html */
+import { useDialogFocus } from '@/composables/ui/useDialogFocus';
+import { useModalClose, LARGE_MODAL_Z_INDEX } from '@/composables/ui/useModalClose';
 import { ref, nextTick, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
@@ -62,6 +64,7 @@ const { t } = useI18n();
 const { profiles, defaultProfile, fetchProfiles } = useAIProfiles();
 
 const isOpen = ref(true);
+const compact = ref(window.innerWidth < 768);
 const isLoading = ref(false);
 const inputMessage = ref('');
 const messages = ref<ChatMessage[]>([]);
@@ -150,6 +153,11 @@ async function stopGeneration() {
     if (stillStopped()) await selectSession(run.sessionId, true, stillStopped);
   }
 }
+
+const { zIndex, isTop } = useModalClose(() => {
+  if (showSessions.value) showSessions.value = false;
+  else closePanel();
+}, LARGE_MODAL_Z_INDEX, () => compact.value);
 
 function closePanel() {
   disposed = true;
@@ -240,15 +248,21 @@ const startY = ref(0);
 const startWidth = ref(0);
 const startHeight = ref(0);
 const panelElement = ref<HTMLElement | null>(null);
+useDialogFocus(panelElement, isTop);
 const panelSizeStorageKey = 'mrrssChatPanelSize';
 let preferredPanelSize = { width: 500, height: 600 };
 
 function applyPanelSize() {
   const panel = panelElement.value;
   if (!panel) return;
-  const desktop = window.innerWidth >= 768;
-  const availableWidth = Math.max(1, window.innerWidth - (desktop ? 24 : 16) - 16);
-  const availableHeight = Math.max(1, window.innerHeight - (desktop ? 56 : 40) - 16);
+  compact.value = window.innerWidth < 768;
+  if (compact.value) {
+    panel.style.removeProperty('width');
+    panel.style.removeProperty('height');
+    return;
+  }
+  const availableWidth = Math.max(1, window.innerWidth - 40);
+  const availableHeight = Math.max(1, window.innerHeight - 72);
   panel.style.width = `${Math.min(preferredPanelSize.width, availableWidth)}px`;
   panel.style.height = `${Math.min(preferredPanelSize.height, availableHeight)}px`;
 }
@@ -652,7 +666,10 @@ const currentSessionTitle = computed(() => {
         ref="panelElement"
         class="chat-panel overlay-surface overlay-dialog fixed bottom-10 right-4 z-50 grid h-[600px] w-[500px] grid-cols-1 grid-rows-[auto_minmax(0,auto)_minmax(0,1fr)_auto] md:bottom-14 md:right-6"
         :class="{ 'select-none': isResizing }"
-        role="region"
+        :style="{ zIndex: compact ? zIndex : undefined }"
+        :tabindex="compact ? -1 : undefined"
+        :role="compact ? 'dialog' : 'region'"
+        :aria-modal="compact || undefined"
         :aria-label="t('article.chat.aiChat')"
       >
         <!-- Header -->
@@ -708,6 +725,7 @@ const currentSessionTitle = computed(() => {
           <div
             class="absolute -top-1 -left-1 w-3 h-3 cursor-nw-resize opacity-0 hover:opacity-100 transition-opacity"
             :class="isResizing ? 'opacity-100' : ''"
+            v-if="!compact"
             @mousedown="startResize"
           >
             <div class="w-full h-full bg-accent rounded-full border border-white shadow-sm"></div>
@@ -1054,6 +1072,31 @@ const currentSessionTitle = computed(() => {
   cursor: pointer;
 }
 
+@media (width < 768px), (pointer: coarse) {
+  .chat-panel-history .opacity-0, .chat-panel button.opacity-0 { opacity: 1; }
+  .chat-panel-history button, .chat-panel .overlay-icon-button, .chat-panel button.opacity-0 {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .chat-panel button { min-height: 44px; }
+}
+@media (width < 768px) {
+  .chat-panel {
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    min-width: 0;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top);
+    --ui-control-height: 2.75rem;
+  }
+  .chat-panel-composer { padding-bottom: calc(0.75rem + env(safe-area-inset-bottom)); }
+  .chat-panel-composer input { min-width: 0; }
+  .chat-panel-header { padding: 0.25rem 0.5rem; }
+}
 @media (min-width: 768px) {
   .chat-panel {
     min-width: min(420px, calc(100vw - 2.5rem));

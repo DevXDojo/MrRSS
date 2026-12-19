@@ -233,4 +233,8 @@ const saveButtonText = computed(() => {
   color: #fff;
   filter: drop-shadow(0 1px 2px #000);
 }
+@media (width < 768px), (pointer: coarse) {
+  .tag-palette { grid-template-columns: repeat(5, minmax(0, 44px)); max-width: 18rem; }
+  .tag-swatch { width: 100%; height: auto; aspect-ratio: 1; }
+}
 </style>

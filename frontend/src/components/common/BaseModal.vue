@@ -10,6 +10,7 @@ interface Props {
   title?: string;
   // Size presets
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | 'full';
+  mobile?: 'page' | 'sheet';
   // Custom width (overrides size)
   width?: string;
   // Custom max width
@@ -127,6 +128,7 @@ const containerStyles = computed(() => {
   // Handle custom maxHeight (only apply if explicitly provided)
   if (props.maxHeight) {
     styles.maxHeight = props.maxHeight;
+    if (props.maxHeight !== '90vh') styles['--sheet-limit'] = props.maxHeight;
   }
 
   return styles;
@@ -177,7 +179,8 @@ function handleBackdropClick() {
   <div
     ref="backdrop"
     :class="[
-      'overlay-scrim fixed inset-0 flex items-center justify-center p-2 sm:p-4',
+      'modal-frame overlay-scrim fixed inset-0 flex items-center justify-center p-2 sm:p-4',
+      mobile === 'page' || (!mobile && !['xs', 'sm', 'md'].includes(size)) ? 'modal-page' : 'modal-sheet',
     ]"
     :style="{ zIndex }"
     :data-modal-backdrop="closeOnClickOutside ? 'true' : undefined"
@@ -233,7 +236,7 @@ function handleBackdropClick() {
 
       <!-- Body -->
       <div
-        :class="['min-h-0 flex-1 overflow-y-auto overscroll-contain', title || $slots.header ? '' : 'p-4 sm:p-6', bodyClass]"
+        :class="['modal-body min-h-0 flex-1 overflow-y-auto overscroll-contain', title || $slots.header ? '' : 'p-4 sm:p-6', bodyClass]"
       >
         <slot></slot>
       </div>
@@ -253,6 +256,75 @@ function handleBackdropClick() {
 </template>
 
 <style scoped>
+@media (width < 768px) {
+  .modal-frame {
+    --ui-control-height: 2.75rem;
+    height: 100dvh;
+    padding: 0;
+  }
+
+  .modal-frame > .overlay-dialog {
+    margin: 0;
+    width: 100%;
+  }
+
+  .modal-page > .overlay-dialog {
+    /* Size presets also accept inline height constraints on desktop. */
+    height: 100% !important;
+    max-height: 100% !important;
+    max-width: 100% !important;
+    border: 0;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .modal-sheet {
+    align-items: end;
+  }
+
+  .modal-sheet > .overlay-dialog {
+    max-width: 32rem;
+    max-height: min(var(--sheet-limit, 92dvh), calc(100% - env(safe-area-inset-top))) !important;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .overlay-dialog-header {
+    padding: 0.375rem 0.75rem;
+    min-height: 3.25rem;
+  }
+
+  .overlay-dialog-header::before { display: none; }
+
+  .overlay-icon-button {
+    inline-size: 44px;
+    min-block-size: 44px;
+  }
+
+  .modal-body {
+    scroll-padding-block: 1rem;
+  }
+
+  .modal-body:last-child { padding-bottom: env(safe-area-inset-bottom); }
+
+  .overlay-dialog-footer {
+    padding: 0.625rem 0.75rem calc(0.625rem + env(safe-area-inset-bottom));
+    max-height: 40dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .overlay-dialog-footer :deep(.overlay-button) {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+}
+
+@media (width < 768px) and (height < 480px) {
+  .overlay-dialog-header, .overlay-dialog-footer { padding-block: 0.125rem; }
+  .overlay-dialog-header { min-height: 44px; }
+}
+
 .modal-danger-header h3 {
   color: var(--overlay-danger);
 }

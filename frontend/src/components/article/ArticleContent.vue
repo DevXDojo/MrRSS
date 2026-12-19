@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { ref, watch, onMounted, onBeforeUnmount, computed, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { PhSpinnerGap, PhArrowUp, PhArticle, PhArrowRight } from '@phosphor-icons/vue';
@@ -247,6 +248,8 @@ const { enhanceRendering, renderMathFormulas, highlightCodeBlocks } = useArticle
 const summaryEnabled = computed(() => summarySettings.value.enabled);
 const summaryProvider = computed(() => summarySettings.value.provider);
 const summaryTriggerMode = computed(() => summarySettings.value.triggerMode);
+const pickingParagraph = ref(false);
+watch([() => props.article.id, mobileControls], () => { pickingParagraph.value = false; });
 const manualTranslation = computed(() => translationSettings.value.triggerMode === 'manual');
 let titleTranslationRequestId = 0;
 const translationEnabled = computed(() => translationSettings.value.enabled);
@@ -1086,7 +1089,9 @@ function handleContainerClick(event: MouseEvent) {
   const clicked = event.target;
   if (
     translationEnabled.value &&
-    (event.ctrlKey || event.metaKey) &&
+    (mobileControls.value
+      ? manualTranslation.value && pickingParagraph.value && !window.getSelection()?.toString()
+      : event.ctrlKey || event.metaKey) &&
     clicked instanceof Element &&
     !clicked.closest(
       'a,button,input,textarea,select,code,pre,kbd,.katex,.translation-text,[contenteditable]'
@@ -1097,8 +1102,10 @@ function handleContainerClick(event: MouseEvent) {
     if (paragraph && prose?.contains(paragraph)) {
       event.preventDefault();
       event.stopPropagation();
-      if (!isTranslatingContent.value)
+      if (!isTranslatingContent.value) {
+        pickingParagraph.value = false;
         void translateContentParagraphs(displayContent.value, { force: true, paragraph });
+      }
       return;
     }
   }
@@ -1454,6 +1461,10 @@ onBeforeUnmount(() => {
             :style="{ width: `${readingProgress}%` }"
           ></div>
         </div>
+        <button v-if="mobileControls && manualTranslation && translationEnabled && pickingParagraph"
+          class="min-h-11 bg-bg-secondary text-sm text-accent" @click="pickingParagraph = false">
+          {{ t('article.translation.pickParagraphActive') }} · {{ t('common.cancel') }}
+        </button>
         <div
           ref="articleScrollContainer"
           data-article-content
@@ -1498,9 +1509,13 @@ onBeforeUnmount(() => {
               class="mb-4"
             />
 
-            <p v-if="translationEnabled && manualTranslation" class="text-xs text-text-secondary mb-4">
-              {{ t('article.translation.manualHint') }}
-            </p>
+            <div v-if="translationEnabled && manualTranslation" class="text-xs text-text-secondary mb-4">
+              <button v-if="mobileControls && !pickingParagraph" type="button" class="overlay-button overlay-secondary w-full min-h-11"
+                :disabled="isTranslatingContent" @click="pickingParagraph = true">
+                {{ t('article.translation.pickParagraph') }}
+              </button>
+              <span v-else-if="!mobileControls">{{ t('article.translation.manualHint') }}</span>
+            </div>
 
             <div v-if="article.audio_url || article.video_url" class="mb-4 space-y-3">
               <AudioPlayer
@@ -1682,6 +1697,12 @@ onBeforeUnmount(() => {
 
   .reader-stage:has(> .article-outline.auto-dock) .reader-column {
     grid-area: 1 / 1;
+  }
+}
+@media (width < 768px) {
+  [data-article-content] {
+    padding: calc(1.25rem + env(safe-area-inset-top)) clamp(1rem, 5vw, 2rem) 3rem;
+    overscroll-behavior-y: contain;
   }
 }
 </style>

@@ -1,0 +1,48 @@
+version: '3'
+
+tasks:
+  preview:
+    desc: Open MrRSS in an Android emulator (AVD=name, REBUILD=true)
+    env:
+      MRRSS_AVD: '{{.AVD | default ""}}'
+      MRRSS_REBUILD: '{{.REBUILD | default "false"}}'
+    cmds:
+      - node build/android/preview.mjs
+
+  prepare:
+    desc: Generate the Android host and Wails entry point
+    cmds:
+      - go mod download github.com/wailsapp/wails/v3
+      - node build/android/build.mjs prepare
+      - '{{.WAILS3}} android overlay:gen -out build/bin/android/overlay.json'
+
+  build:
+    desc: Build an installable Android debug APK (ARCH=arm64 or amd64)
+    cmds:
+      - task: assemble
+        vars:
+          MODE: debug
+
+  package:
+    desc: Build a signed Android release APK with ANDROID_KEYSTORE_FILE
+    cmds:
+      - task: assemble
+        vars:
+          MODE: release
+
+  package:unsigned:
+    desc: Compile the release APK for a separate signing step in CI
+    cmds:
+      - task: assemble
+        vars:
+          MODE: unsigned
+
+  assemble:
+    internal: true
+    env:
+      ANDROID_ARCH: '{{.ARCH | default "arm64"}}'
+    cmds:
+      - node build/android/build.mjs check {{.MODE}}
+      - task: prepare
+      - task: :common:mobile:frontend
+      - node build/android/build.mjs assemble {{.MODE}}

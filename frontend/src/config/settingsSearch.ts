@@ -34,6 +34,7 @@ export interface SettingsSearchEntry {
   paramLabels?: Record<string, string>;
   setting?: SettingKey | readonly SettingKey[];
   desktop?: boolean;
+  hideOnMobile?: boolean;
   indirect?: boolean;
   groupOnly?: boolean;
   waitForTarget?: boolean;
@@ -116,6 +117,7 @@ export const settingsSearchCatalog: Record<TabName, readonly SettingsSearchEntry
     { label: 'setting.general.application', groupOnly: true },
     {
       label: 'setting.general.startupOnBoot',
+      hideOnMobile: true,
       parent: 'setting.general.application',
       description: 'setting.general.startupOnBootDesc',
       setting: 'startup_on_boot',
@@ -128,6 +130,7 @@ export const settingsSearchCatalog: Record<TabName, readonly SettingsSearchEntry
     },
     {
       label: 'setting.general.closeToTray',
+      hideOnMobile: true,
       parent: 'setting.general.application',
       description: 'setting.general.closeToTrayDesc',
       setting: 'close_to_tray',
@@ -290,6 +293,7 @@ export const settingsSearchCatalog: Record<TabName, readonly SettingsSearchEntry
     { label: 'setting.update.updates', groupOnly: true },
     {
       label: 'setting.update.updateCheckEnabled',
+      hideOnMobile: true,
       parent: 'setting.update.updates',
       description: 'setting.update.updateCheckEnabledDesc',
       setting: 'update_check_enabled',
@@ -385,6 +389,7 @@ export const settingsSearchCatalog: Record<TabName, readonly SettingsSearchEntry
     },
     {
       label: 'setting.reading.showFloatingToc',
+      hideOnMobile: true,
       parent: 'setting.tab.articleDisplay',
       description: 'setting.reading.showFloatingTocDesc',
       setting: 'show_floating_toc',
@@ -432,7 +437,7 @@ export const settingsSearchCatalog: Record<TabName, readonly SettingsSearchEntry
       description: 'setting.reading.imageGalleryEnabledDesc',
       setting: 'image_gallery_enabled',
     },
-    { label: 'setting.tab.customization', groupOnly: true },
+    { label: 'setting.tab.customization', groupOnly: true, hideOnMobile: true },
     {
       label: 'setting.customization.css',
       parent: 'setting.tab.customization',
@@ -441,6 +446,7 @@ export const settingsSearchCatalog: Record<TabName, readonly SettingsSearchEntry
     { label: 'setting.tab.interactionSettings', groupOnly: true },
     {
       label: 'setting.reading.hoverMarkAsRead',
+      hideOnMobile: true,
       parent: 'setting.tab.interactionSettings',
       description: 'setting.reading.hoverMarkAsReadDesc',
       setting: 'hover_mark_as_read',
@@ -510,6 +516,7 @@ export const settingsSearchCatalog: Record<TabName, readonly SettingsSearchEntry
       .filter((column) => column !== 'title')
       .map((column) => ({
         id: 'tableColumn.' + column,
+        hideOnMobile: true,
         label: 'article.table.showColumn',
         paramLabels: { name: 'article.table.' + column },
         parent: 'setting.typography.layoutMode',
@@ -1133,6 +1140,6 @@ export const settingsSearchCatalog: Record<TabName, readonly SettingsSearchEntry
     { label: 'setting.about.version' },
     { label: 'setting.about.reportIssue' },
     { label: 'setting.about.sponsorProject', literals: ['Ko-fi'] },
-    { label: 'setting.update.checkForUpdates' },
+    { label: 'setting.update.checkForUpdates', hideOnMobile: true },
   ],
 };

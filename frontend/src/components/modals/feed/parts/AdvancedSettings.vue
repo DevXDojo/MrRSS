@@ -189,7 +189,7 @@ function handleRefreshModeChange(value: string | number) {
       </div>
 
       <!-- Custom Proxy Configuration -->
-      <div v-if="props.proxyMode === 'custom'" class="space-y-2.5 ps-4">
+      <div v-if="props.proxyMode === 'custom'" class="space-y-3 sm:ps-4">
         <!-- Proxy Type -->
         <div>
           <label class="block mb-1 text-xs font-medium text-text-secondary">
@@ -204,13 +204,15 @@ function handleRefreshModeChange(value: string | number) {
         </div>
 
         <!-- Proxy Host and Port -->
-        <div class="grid grid-cols-3 gap-2">
-          <div class="col-span-2">
+        <div class="grid grid-cols-[minmax(0,1fr)_5.5rem] gap-2">
+          <div>
             <label class="block mb-1 text-xs font-medium text-text-secondary">
               {{ t('modal.feed.proxyHost') }} <span class="text-red-500">*</span>
             </label>
             <input
               :value="props.proxyHost"
+              autocapitalize="none"
+              spellcheck="false"
               type="text"
               :placeholder="t('setting.network.proxyHostPlaceholder')"
               :class="[
@@ -226,6 +228,7 @@ function handleRefreshModeChange(value: string | number) {
             </label>
             <input
               :value="props.proxyPort"
+              inputmode="numeric"
               type="text"
               placeholder="8080"
               :class="[
@@ -238,7 +241,7 @@ function handleRefreshModeChange(value: string | number) {
         </div>
 
         <!-- Proxy Authentication (Optional) -->
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid gap-3 sm:grid-cols-2">
           <div>
             <label class="block mb-1 text-xs font-medium text-text-secondary">
               {{ t('modal.feed.proxyUsername') }}
@@ -285,7 +288,7 @@ function handleRefreshModeChange(value: string | number) {
       </div>
 
       <!-- Custom Refresh Interval -->
-      <div v-if="props.refreshMode === 'custom'" class="ps-4">
+      <div v-if="props.refreshMode === 'custom'" class="sm:ps-4">
         <label class="block mb-1 text-xs font-medium text-text-secondary">
           {{ t('modal.feed.refreshInterval') }}
         </label>

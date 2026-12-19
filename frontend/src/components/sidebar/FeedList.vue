@@ -8,6 +8,7 @@ import { useI18n } from 'vue-i18n';
 import { useSidebarSort, sidebarSortModes } from '@/composables/ui/useSidebarSort';
 import { useCategoryOrder } from '@/composables/ui/useCategoryOrder';
 import { useDragDrop } from '@/composables/ui/useDragDrop';
+import { useTouchReorder } from '@/composables/ui/useTouchReorder';
 import { useSidebar } from '@/composables/core/useSidebar';
 import { useSettings } from '@/composables/core/useSettings';
 import { useArticleFilter } from '@/composables/article/useArticleFilter';
@@ -17,6 +18,8 @@ import SavedFilterItem from './SavedFilterItem.vue';
 import SavedFilterModal from '@/components/modals/filter/SavedFilterModal.vue';
 import {
   PhX,
+  PhPlus,
+  PhGear,
   PhPencil,
   PhCheck,
   PhPushPin,
@@ -32,6 +35,8 @@ import type { FilterCondition, SavedFilter } from '@/types/filter';
 const props = defineProps<{
   isExpanded?: boolean;
   isPinned?: boolean;
+  canPin?: boolean;
+  singlePane?: boolean;
 }>();
 const extraction = useTemplateRef<InstanceType<typeof FeedContentOptions>>('extraction');
 
@@ -40,6 +45,8 @@ const emit = defineEmits<{
   collapse: [];
   pin: [];
   unpin: [];
+  addFeed: [];
+  settings: [];
 }>();
 
 const store = useAppStore();
@@ -218,6 +225,7 @@ function selectSidebarSortMode(mode: string) {
 
 // Edit mode for drag reordering
 const isEditMode = ref(false);
+const touchReorder = useTouchReorder();
 
 // Local state to track if user is actively dragging
 const isDragging = ref(false);
@@ -240,60 +248,15 @@ const {
   openCategories,
 } = useSidebar();
 
-// Track if we should collapse after selection
-let shouldCollapseAfterSelection = false;
-
-// Watch for feed/category selection to auto-collapse
-watch(
-  () => store.currentFeedId,
-  (newVal, oldVal) => {
-    // Only collapse if:
-    // 1. Not pinned
-    // 2. Is currently expanded
-    // 3. The change was triggered by user action (not initial load or programmatic change)
-    // 4. We haven't just collapsed (prevent double-collapse)
-    if (!props.isPinned && props.isExpanded && shouldCollapseAfterSelection && newVal !== oldVal) {
-      shouldCollapseAfterSelection = false;
-      setTimeout(() => {
-        emit('collapse');
-      }, 200);
-    }
-  }
-);
-
-watch(
-  () => store.currentCategory,
-  (newVal, oldVal) => {
-    // Only collapse if:
-    // 1. Not pinned
-    // 2. Is currently expanded
-    // 3. The change was triggered by user action
-    // 4. We haven't just collapsed
-    if (!props.isPinned && props.isExpanded && shouldCollapseAfterSelection && newVal !== oldVal) {
-      shouldCollapseAfterSelection = false;
-      setTimeout(() => {
-        emit('collapse');
-      }, 200);
-    }
-  }
-);
-
-// Mark that we should collapse after a feed/category is selected
-function handleFeedOrCategorySelect() {
-  if (!props.isPinned) {
-    shouldCollapseAfterSelection = true;
-  }
-}
-
-// Wrapper functions for feed/category selection
+// A repeated selection should dismiss a floating drawer too.
 function handleSelectFeed(feedId: number) {
-  handleFeedOrCategorySelect();
   store.setFeed(feedId);
+  if (!props.isPinned) emit('collapse');
 }
 
 function handleSelectCategory(category: string) {
-  handleFeedOrCategorySelect();
   store.setCategory(category);
+  if (!props.isPinned) emit('collapse');
 }
 
 // Drag and drop functionality
@@ -510,6 +473,7 @@ function handleTogglePin() {
 
 // Saved filters functions
 async function applySavedFilter(filter: SavedFilter) {
+  if (!props.isPinned) emit('collapse');
   // Check if this filter is currently applied
   const isCurrentlyActive = isFilterActive(filter);
 
@@ -671,6 +635,7 @@ function handleFilterDragEnd() {
           <!-- Pin/Unpin Button -->
           <button
             class="toolbar-button"
+            v-if="canPin !== false"
             :aria-pressed="isPinned"
             :title="isPinned ? t('sidebar.feedList.unpin') : t('sidebar.feedList.pin')"
             @click="handleTogglePin"
@@ -781,6 +746,7 @@ function handleFilterDragEnd() {
           <!-- Categories List -->
           <div
             class="categories-list sidebar-hover-scrollbar flex-1 overflow-y-auto overflow-x-hidden"
+            v-on="touchReorder"
           >
             <SidebarCategory
               v-for="[name, data] in categoryEntries(filteredTree.tree)"
@@ -921,6 +887,14 @@ function handleFilterDragEnd() {
           </div>
         </template>
       </div>
+      <div v-if="singlePane" class="drawer-actions">
+        <button @click="emit('addFeed')">
+          <PhPlus :size="20" />{{ t('sidebar.activity.addFeed') }}
+        </button>
+        <button @click="emit('settings')">
+          <PhGear :size="20" />{{ t('setting.tab.settings') }}
+        </button>
+      </div>
     </div>
   </Transition>
 
@@ -1046,10 +1020,28 @@ function handleFilterDragEnd() {
   }
 }
 
-@media (max-width: 767px) {
+@media (width < 1120px) {
   .feed-drawer-width {
-    width: min(17rem, calc(100vw - 3.25rem)) !important;
-    min-width: min(17rem, calc(100vw - 3.25rem)) !important;
+    width: min(22rem, calc(100vw - 3rem)) !important;
+    min-width: 0 !important;
+    max-width: none;
   }
+}
+
+.drawer-actions {
+  display: flex;
+  border-top: 1px solid var(--ui-line);
+  padding: 0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
+}
+
+.drawer-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  flex: 1;
+  color: var(--ui-accent-text);
+  font-weight: 500;
 }
 </style>

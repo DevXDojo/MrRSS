@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { mobileControls } from '@/composables/ui/useReaderLayout';
+import { useModalClose } from '@/composables/ui/useModalClose';
 import { ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { PhMagnifyingGlass, PhCaretUp, PhCaretDown, PhX } from '@phosphor-icons/vue';
@@ -16,6 +18,8 @@ const emit = defineEmits<{
   close: [];
 }>();
 
+useModalClose(close, undefined, () => mobileControls.value);
+
 // Persistent search query that survives article switches
 const searchQuery = ref('');
 const currentIndex = ref(0);
@@ -32,20 +36,13 @@ onMounted(() => {
   });
 });
 
-// Watch for content changes (article switches) and re-execute search if query exists
-watch(
-  () => props.articleId,
-  () => {
-    // Small delay to ensure new content is rendered
-    nextTick(() => {
-      setTimeout(() => {
-        if (searchQuery.value.trim()) {
-          performSearch(searchQuery.value);
-        }
-      }, 100);
-    });
-  }
-);
+// Cancel deferred highlighting when the user switches articles again or leaves.
+watch(() => props.articleId, (_, __, onCleanup) => {
+  const timer = setTimeout(() => {
+    if (searchQuery.value.trim()) performSearch(searchQuery.value);
+  }, 100);
+  onCleanup(() => clearTimeout(timer));
+});
 
 // Clean up highlights when closing or changing query
 function clearHighlights() {
@@ -116,7 +113,7 @@ function performSearch(query: string) {
 
   textNodes.forEach((textNode) => {
     const text = textNode.textContent || '';
-    if (!regex.test(text)) return;
+    // The captured delimiters occupy odd positions, including adjacent matches.
 
     // Split text and wrap matches
     const fragments = text.split(regex);
@@ -124,8 +121,8 @@ function performSearch(query: string) {
     if (!parent) return;
 
     const newNodes: Node[] = [];
-    fragments.forEach((fragment) => {
-      if (regex.test(fragment)) {
+    fragments.forEach((fragment, index) => {
+      if (index % 2) {
         const mark = document.createElement('mark');
         mark.className = 'search-highlight';
         mark.textContent = fragment;
@@ -246,6 +243,7 @@ onBeforeUnmount(() => {
       <PhMagnifyingGlass :size="16" class="search-icon" />
       <input
         ref="searchInput"
+        enterkeyhint="search"
         v-model="searchQuery"
         type="text"
         class="find-input input-field w-full px-8"
@@ -343,5 +341,11 @@ onBeforeUnmount(() => {
 .find-empty .find-input {
   border-color: var(--overlay-danger);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--overlay-danger) 14%, transparent);
+}
+@media (width < 768px) {
+  .find-in-page-bar { padding-top: calc(0.375rem + env(safe-area-inset-top)); gap: 0; }
+  .find-navigation { gap: 0; }
+  .nav-button, .clear-icon { width: 44px; height: 44px; }
+  .find-input { --ui-control-height: 44px; font-size: 16px; }
 }
 </style>

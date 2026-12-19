@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, type Ref, type CSSProperties } from 'vue';
+import { useModalClose } from '@/composables/ui/useModalClose';
+import { useImageGestures } from '@/composables/ui/useImageGestures';
 import { useI18n } from 'vue-i18n';
 import {
   PhX,
@@ -29,6 +31,7 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<{
   close: [];
 }>();
+useModalClose(() => emit('close'));
 
 interface Position {
   x: number;
@@ -41,6 +44,7 @@ const isDragging = ref(false);
 const dragStart = ref<Position>({ x: 0, y: 0 });
 const imageRef: Ref<HTMLImageElement | null> = ref(null);
 const currentImageIndex = ref(0);
+const gestures = useImageGestures({ scale, position, isDragging }, previousImage, nextImage);
 
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 5;
@@ -310,7 +314,11 @@ const imageStyle = computed<CSSProperties>(() => ({
 
     <div class="flex-1 flex items-center justify-center min-h-0 relative" @click="close">
       <div
-        class="relative w-full h-full flex items-center justify-center overflow-hidden image-container"
+        class="relative w-full h-full flex items-center justify-center overflow-hidden image-container touch-none"
+        @touchstart.passive="gestures.start"
+        @touchmove.passive="gestures.move"
+        @touchend="gestures.end"
+        @touchcancel="gestures.cancel"
         :class="{ 'cursor-grab': !isDragging, 'cursor-grabbing': isDragging }"
         @click.stop
         @wheel="handleWheel"

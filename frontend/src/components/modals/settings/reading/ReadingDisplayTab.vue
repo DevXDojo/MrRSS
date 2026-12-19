@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { computed } from 'vue';
 import type { SettingsData } from '@/types/settings';
 import { useSettingsAutoSave } from '@/composables/core/useSettingsAutoSave';
@@ -41,6 +42,6 @@ function handleUpdateSettings(updatedSettings: SettingsData) {
 
     <InteractionSettings :settings="settings" @update:settings="handleUpdateSettings" />
 
-    <CustomizationSettings :settings="settings" @update:settings="handleUpdateSettings" />
+    <CustomizationSettings v-if="!mobileControls" :settings="settings" @update:settings="handleUpdateSettings" />
   </div>
 </template>

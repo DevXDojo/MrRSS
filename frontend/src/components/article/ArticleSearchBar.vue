@@ -12,6 +12,8 @@ const emit = defineEmits<{
 }>();
 
 const searchQuery = ref('');
+const input = ref<HTMLInputElement>();
+defineExpose({ focus: () => input.value?.focus(), clearSearch });
 const query = computed(() => searchQuery.value.trim());
 const isSearching = ref(false);
 const hasResults = ref(false);
@@ -98,6 +100,8 @@ onBeforeUnmount(() => {
   <div class="shrink-0 border-b border-border" :aria-busy="isSearching">
     <div class="list-search-row relative">
       <input
+        ref="input"
+        enterkeyhint="search"
         v-model="searchQuery"
         data-search-input
         :title="withShortcut(t('localSearch.label'), 'focusSearch')"

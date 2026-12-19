@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { SettingGroup } from '@/components/settings';
 
@@ -53,6 +53,14 @@ const trend = computed(() => {
 
 const bars = computed(() => trend.value.buckets);
 const hovered = ref<number>();
+watch(bars, () => { hovered.value = undefined; });
+
+function inspectBar(event: PointerEvent) {
+  if (event.pointerType === 'mouse') return;
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  const index = Math.floor((event.clientX - rect.left) / rect.width * bars.value.length);
+  hovered.value = bars.value[Math.min(bars.value.length - 1, Math.max(0, index))]?.first;
+}
 const activeBar = computed(() => bars.value.find((bar) => bar.first === hovered.value));
 const showDailyLabels = computed(() => bars.value.length <= 7);
 const peak = computed(() => Math.max(0, ...bars.value.map((bar) => bar.count)));
@@ -84,11 +92,18 @@ const peak = computed(() => Math.max(0, ...bars.value.map((bar) => bar.count)));
           <span>{{ n(peak) }}</span>
           <span>{{ n(0) }}</span>
         </div>
-        <ol class="reading-trend-bars" role="list" @pointerleave="hovered = undefined">
+        <ol
+          class="reading-trend-bars"
+          role="list"
+          @pointerdown="inspectBar"
+          @pointermove="inspectBar"
+          @pointerleave="$event.pointerType === 'mouse' && (hovered = undefined)"
+        >
           <li
             v-for="bar in bars"
             :key="bar.first"
-            @pointerenter="hovered = bar.first"
+            @pointerenter="$event.pointerType === 'mouse' && (hovered = bar.first)"
+            :class="{ inspected: activeBar === bar }"
             :title="t('setting.statistic.readingBar', { date: bar.dates, count: n(bar.count) })"
           >
             <span
@@ -122,6 +137,9 @@ const peak = computed(() => Math.max(0, ...bars.value.map((bar) => bar.count)));
 </template>
 
 <style scoped>
+.reading-trend-bars { touch-action: pan-y pinch-zoom; }
+.reading-trend-bars .inspected { background: var(--ui-selected); }
+
 .reading-trend-info {
   color: var(--ui-muted);
 }

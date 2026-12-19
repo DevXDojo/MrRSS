@@ -411,6 +411,15 @@ Parameters:
 
 Request body: see the Swagger schema for full field details.
 
+### `POST /feeds/batch`
+
+Update multiple subscriptions
+
+Parameters:
+  - `request` (body, required): Subscription IDs, action and optional category or tag IDs
+
+Request body: see the Swagger schema for full field details.
+
 ### `POST /feeds/category`
 
 Dissolve a category or unsubscribe its feeds

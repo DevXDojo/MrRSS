@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import { PhCaretDown } from '@phosphor-icons/vue';
+import { mobileControls } from '@/composables/ui/useReaderLayout';
+import CategoryPicker from './CategoryPicker.vue';
 import { useI18n } from 'vue-i18n';
 import BaseSelect from '@/components/common/BaseSelect.vue';
 import type { SelectOption } from '@/types/select';
@@ -21,6 +24,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+const picking = ref(false);
 
 function handleCategoryChange(value: string) {
   emit('handle-category-change', value);
@@ -70,9 +74,29 @@ function handleAddCategory(categoryName: string) {
       >{{ t('common.form.category') }}</label
     >
 
-    <!-- Using BaseSelect with add new option support -->
+    <template v-if="mobileControls">
+      <button
+        type="button"
+        class="input-field flex w-full items-center justify-between gap-2 text-start"
+        aria-haspopup="dialog"
+        :aria-label="t('common.form.category') + ' ' + (categorySelection || t('sidebar.feedList.uncategorized'))"
+        @click="picking = true"
+      >
+        <span class="truncate">{{ categorySelection || t('sidebar.feedList.uncategorized') }}</span>
+        <PhCaretDown class="shrink-0" />
+      </button>
+      <Teleport to="body">
+        <CategoryPicker
+          v-if="picking"
+          :categories="existingCategories"
+          :current="categorySelection"
+          @close="picking = false"
+          @select="handleAddCategory($event); picking = false"
+        />
+      </Teleport>
+    </template>
     <BaseSelect
-      v-if="!props.showCustomCategory"
+      v-else-if="!props.showCustomCategory"
       :model-value="props.categorySelection"
       :options="categoryOptions"
       allow-add

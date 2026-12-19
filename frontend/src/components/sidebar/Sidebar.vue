@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { nextTick, ref, watch, onMounted, onUnmounted } from 'vue';
+import { computed, nextTick, ref, watch, onMounted, onUnmounted } from 'vue';
 import ActivityBar from './ActivityBar.vue';
 import FeedList from './FeedList.vue';
 
 interface Props {
   isOpen: boolean;
+  overlay?: boolean;
+  singlePane?: boolean;
+  reading?: boolean;
 }
 
 const props = defineProps<Props>();
@@ -14,14 +17,26 @@ const emit = defineEmits<{
 }>();
 
 const isFeedListPinned = ref(localStorage.getItem('FeedListPinned') !== 'false');
+const pinned = computed(() => !props.overlay && isFeedListPinned.value);
 const sidebarRoot = ref<HTMLElement | null>(null);
 let drawerOpener: HTMLElement | null = null;
-watch(() => props.isOpen, async (open) => {
-  if (!open || (isFeedListPinned.value && window.innerWidth >= 768)) return;
-  drawerOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  await nextTick();
-  sidebarRoot.value?.querySelector<HTMLElement>('.feed-drawer-wrapper')?.focus({ preventScroll: true });
-});
+watch(
+  () => props.isOpen,
+  async (open) => {
+    if (!open) {
+      await nextTick();
+      if (props.overlay && drawerOpener?.isConnected) drawerOpener.focus({ preventScroll: true });
+      drawerOpener = null;
+      return;
+    }
+    if (pinned.value) return;
+    drawerOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    await nextTick();
+    sidebarRoot.value
+      ?.querySelector<HTMLElement>('.feed-drawer-wrapper')
+      ?.focus({ preventScroll: true });
+  }
+);
 watch(isFeedListPinned, (pinned) => {
   localStorage.setItem('FeedListPinned', String(pinned));
 });
@@ -47,22 +62,23 @@ const emitShowAddFeed = () => window.dispatchEvent(new CustomEvent('show-add-fee
 const emitShowSettings = () => window.dispatchEvent(new CustomEvent('show-settings'));
 const toggleFeedList = () => emit('toggle');
 function collapseFloatingFeedList(event?: Event) {
-  if (isFeedListPinned.value || !props.isOpen) return;
+  if (props.overlay || pinned.value || !props.isOpen) return;
   if (
     event?.target instanceof Element &&
     (sidebarRoot.value?.contains(event.target) ||
       event.target.closest('.context-menu, .setting-info-text, [data-modal-open="true"]'))
-  ) return;
+  )
+    return;
   handleFeedListCollapse();
 }
 
 function handleDrawerEscape(event: KeyboardEvent) {
   if (event.defaultPrevented || event.isComposing || event.repeat) return;
-  if (isFeedListPinned.value && window.innerWidth >= 768) return;
+  if (pinned.value) return;
   event.preventDefault();
   event.stopPropagation();
   handleFeedListCollapse();
-  if (drawerOpener?.isConnected) drawerOpener.focus({ preventScroll: true });
+  if (!props.overlay && drawerOpener?.isConnected) drawerOpener.focus({ preventScroll: true });
 }
 onMounted(() => {
   window.addEventListener('toggle-feed-list', toggleFeedList);
@@ -79,10 +95,16 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div ref="sidebarRoot" class="compact-sidebar-wrapper flex h-full relative">
-    <div class="sidebar-toggle-container">
+  <div
+    ref="sidebarRoot"
+    class="compact-sidebar-wrapper"
+    :class="{ mobile: singlePane, overlay, 'drawer-open': overlay && isOpen }"
+  >
+    <div class="sidebar-toggle-container" :inert="reading || (overlay && isOpen)">
       <ActivityBar
         :is-feed-list-expanded="isOpen"
+        :bottom="singlePane"
+        @select-filter="!pinned && handleFeedListCollapse()"
         @add-feed="emitShowAddFeed"
         @settings="emitShowSettings"
         @toggle-feed-drawer="emit('toggle')"
@@ -94,15 +116,20 @@ onUnmounted(() => {
       <div
         v-if="isOpen"
         class="feed-drawer-wrapper"
-        :class="{ pinned: isFeedListPinned }"
+        :class="{ pinned }"
+        :data-modal-open="overlay || undefined"
         tabindex="-1"
         @keydown.esc="handleDrawerEscape"
       >
         <FeedList
           :is-expanded="isOpen"
-          :is-pinned="isFeedListPinned"
+          :is-pinned="pinned"
+          :can-pin="!overlay"
+          :single-pane="singlePane"
           @expand="handleFeedListExpand"
           @collapse="handleFeedListCollapse"
+          @add-feed="emitShowAddFeed"
+          @settings="emitShowSettings"
           @pin="handlePinFeedList"
           @unpin="handleUnpinFeedList"
         />
@@ -112,8 +139,8 @@ onUnmounted(() => {
     <!-- Overlay for mobile -->
     <Transition name="overlay-fade">
       <div
-        v-if="isOpen"
-        class="overlay-scrim fixed inset-0 z-10 md:hidden"
+        v-if="isOpen && overlay"
+        class="overlay-scrim fixed inset-0 z-10"
         @click="handleFeedListCollapse"
       ></div>
     </Transition>
@@ -122,67 +149,50 @@ onUnmounted(() => {
 
 <style scoped>
 .compact-sidebar-wrapper {
+  --rail-width: 56px;
   position: relative;
   z-index: 20;
   display: flex;
-  align-items: stretch;
+  flex: none;
 }
 
-/* Fixed-width navigation stays available while the feed drawer is closed. */
+@media (max-width: 1400px) {
+  .compact-sidebar-wrapper {
+    --rail-width: 48px;
+  }
+}
+
 .sidebar-toggle-container {
   position: relative;
-  width: 56px;
-  min-width: 56px;
-  height: 100%;
-  flex-shrink: 0;
+  z-index: 1;
+  width: var(--rail-width);
+  flex: none;
 }
 
-/* Smaller screens (laptops, tablets) */
-@media (max-width: 1400px) {
-  .sidebar-toggle-container {
-    width: 48px;
-    min-width: 48px;
-  }
+.mobile .sidebar-toggle-container {
+  width: 100%;
 }
 
-/* Mobile devices */
-@media (max-width: 767px) {
-  .sidebar-toggle-container {
-    width: 44px;
-    min-width: 44px;
-  }
+.drawer-open {
+  z-index: 45;
 }
 
 .feed-drawer-wrapper {
   position: relative;
   z-index: 20;
   height: 100%;
-  flex-shrink: 0;
+  flex: none;
 }
 
 .feed-drawer-wrapper:not(.pinned) {
   position: absolute;
-  left: 56px;
-  top: 0;
-  bottom: 0;
-  z-index: 20;
+  left: var(--rail-width);
+  inset-block: 0;
 }
 
-/* Smaller screens (laptops, tablets) */
-@media (max-width: 1400px) {
-  .feed-drawer-wrapper:not(.pinned) {
-    left: 48px;
-  }
-}
-
-/* Mobile devices */
-@media (max-width: 767px) {
-  .feed-drawer-wrapper,
-  .feed-drawer-wrapper:not(.pinned) {
-    position: absolute;
-    left: 44px;
-    inset-block: 0;
-  }
+.overlay .feed-drawer-wrapper {
+  position: fixed;
+  left: 0;
 }
 
 /* Drawer position transition */

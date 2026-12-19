@@ -10,6 +10,41 @@ import (
 	"MrRSS/internal/handlers/response"
 )
 
+// HandleBatch applies a single operation to a selection of local subscriptions.
+// @Summary Update multiple subscriptions
+// @Description Apply move, add-tags, image, list or delete to all selected local subscriptions in one transaction.
+// @Tags feeds
+// @Accept json
+// @Produce json
+// @Param request body database.FeedBatch true "Subscription IDs, action and optional category or tag IDs"
+// @Success 200 {object} map[string]int
+// @Failure 400 {object} map[string]string
+// @Failure 409 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /feeds/batch [post]
+func HandleBatch(h *core.Handler, w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		response.Error(w, nil, http.StatusMethodNotAllowed)
+		return
+	}
+	var batch database.FeedBatch
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20)).Decode(&batch); err != nil {
+		response.Error(w, database.ErrInvalidBatch, http.StatusBadRequest)
+		return
+	}
+	if err := h.DB.ApplyFeedBatch(r.Context(), batch); err != nil {
+		status := http.StatusInternalServerError
+		if errors.Is(err, database.ErrBatchChanged) {
+			status = http.StatusConflict
+		} else if errors.Is(err, database.ErrInvalidBatch) {
+			status = http.StatusBadRequest
+		}
+		response.Error(w, err, status)
+		return
+	}
+	response.JSON(w, map[string]int{"affected": len(batch.IDs)})
+}
+
 // HandleCategory changes all local subscriptions in a category and its descendants.
 // @Summary Dissolve a category or unsubscribe its feeds
 // @Description Atomically dissolve a category into uncategorized feeds or unsubscribe the category tree. FreshRSS categories are protected.

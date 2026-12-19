@@ -4,19 +4,31 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g., v1.1.0)'
+        description: 'Release version'
         required: true
         type: string
+        default: 'v1.4.6'
+      platform:
+        description: 'Build targets (all, desktop only or mobile only)'
+        required: true
+        type: choice
+        default: all
+        options:
+          - all
+          - desktop
+          - mobile
 
 jobs:
-  create-release:
-    name: Create Release
+  prepare:
+    name: Resolve release source
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     outputs:
       version: ${{ steps.get_version.outputs.version }}
       tag: ${{ steps.get_version.outputs.tag }}
+      prerelease: ${{ steps.get_version.outputs.is_prerelease }}
+      source: ${{ steps.get_version.outputs.source }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -24,10 +36,17 @@ jobs:
 
       - name: Get version from input
         id: get_version
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
-          VERSION="${{ github.event.inputs.version }}"
           # Remove 'v' prefix if present
           VERSION="${VERSION#v}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z_.-]+)?$ ]]; then
+            echo "::error::Expected a version such as v1.2.3 or v1.2.3-beta.1"
+            exit 1
+          fi
+          source=$(git rev-parse --verify --quiet "refs/tags/v$VERSION^{commit}" || git rev-parse HEAD)
+          echo "source=$source" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "tag=v$VERSION" >> $GITHUB_OUTPUT
 
@@ -41,27 +60,56 @@ jobs:
             echo "This is a stable release version: $VERSION"
           fi
 
-      - name: Check if tag exists
-        id: check_tag
-        run: |
-          git fetch --tags
-          if git rev-parse ${{ steps.get_version.outputs.tag }} >/dev/null 2>&1; then
-            echo "tag_exists=true" >> $GITHUB_OUTPUT
-            echo "Tag ${{ steps.get_version.outputs.tag }} already exists"
-          else
-            echo "tag_exists=false" >> $GITHUB_OUTPUT
-            echo "Tag ${{ steps.get_version.outputs.tag }} does not exist"
-          fi
+  mobile:
+    needs: prepare
+    if: inputs.platform == 'all' || inputs.platform == 'mobile'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/pre-release-check.yml
+    with:
+      platform: mobile
+      source: ${{ needs.prepare.outputs.source }}
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
-      - name: Create Git tag
-        if: steps.check_tag.outputs.tag_exists == 'false'
+  create-release:
+    name: Create Release
+    needs: [prepare, mobile]
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' &&
+      (inputs.platform == 'desktop' || needs.mobile.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ needs.prepare.outputs.version }}
+      tag: ${{ needs.prepare.outputs.tag }}
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.source }}
+          fetch-depth: 0
+      - name: Download verified mobile packages
+        if: inputs.platform != 'desktop'
+        uses: actions/download-artifact@v8
+        with:
+          pattern: MrRSS-*-arm64
+          path: mobile-packages
+          merge-multiple: true
+      - name: Name mobile release assets
+        if: inputs.platform != 'desktop'
+        id: assets
+        working-directory: mobile-packages
         run: |
-          git config user.name "GitHub Actions"
-          git config user.email "actions@github.com"
-          git commit -m "Release ${{ steps.get_version.outputs.tag }}" || echo "No changes to commit"
-          git tag ${{ steps.get_version.outputs.tag }}
-          git push origin ${{ steps.get_version.outputs.tag }}
-          git push origin HEAD:${{ github.ref_name }}
+          mv MrRSS-arm64-v8a-release.apk "MrRSS-$VERSION-android-arm64.apk"
+          mv MrRSS-jailbreak.ipa "MrRSS-$VERSION-ios-arm64-jailbreak.ipa"
+          echo "files=mobile-packages/MrRSS-$VERSION-*" >> "$GITHUB_OUTPUT"
 
       - name: Set up Node.js for release notes
         uses: actions/setup-node@v7
@@ -71,8 +119,6 @@ jobs:
       - name: Generate changelog
         id: changelog
         run: |
-          VERSION="${{ steps.get_version.outputs.version }}"
-
           node scripts/release-notes.mjs "$VERSION"
 
           # Show what we extracted for debugging
@@ -80,20 +126,32 @@ jobs:
           cat RELEASE_NOTES.md
           echo "==============================="
 
+      - name: Create or verify Git tag
+        run: |
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$(git rev-parse HEAD)"
+          else
+            git tag "$TAG"
+            git push origin "refs/tags/$TAG"
+          fi
+
       - name: Create Release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ steps.get_version.outputs.tag }}
-          name: MrRSS ${{ steps.get_version.outputs.tag }}
+          tag_name: ${{ env.TAG }}
+          name: MrRSS ${{ env.TAG }}
+          files: ${{ steps.assets.outputs.files }}
+          fail_on_unmatched_files: ${{ inputs.platform != 'desktop' }}
           body_path: RELEASE_NOTES.md
           draft: false
-          prerelease: ${{ steps.get_version.outputs.is_prerelease == 'true' }}
-          make_latest: ${{ steps.get_version.outputs.is_prerelease == 'false' }}
+          prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
+          make_latest: ${{ needs.prepare.outputs.prerelease == 'false' }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
   package-skills:
     name: Package Skills
     needs: create-release
+    if: "!cancelled() && needs.create-release.result == 'success' && inputs.platform != 'mobile'"
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -126,6 +184,7 @@ jobs:
   build-release:
     name: Build ${{ matrix.platform }}-${{ matrix.arch }}
     needs: create-release
+    if: "!cancelled() && needs.create-release.result == 'success' && inputs.platform != 'mobile'"
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write
@@ -133,50 +192,31 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Desktop platforms - always build
           # Linux AMD64 build
           - os: ubuntu-24.04
             platform: linux
             arch: amd64
             ext: ''
-            build_condition: 'true'
           # Linux ARM64 build - using native ARM64 runner
           - os: ubuntu-24.04-arm
             platform: linux
             arch: arm64
             ext: ''
-            build_condition: 'true'
           # Windows AMD64 build
           - os: windows-latest
             platform: windows
             arch: amd64
             ext: '.exe'
-            build_condition: 'true'
           # Windows ARM64 build - using native ARM64 runner
           - os: windows-11-arm
             platform: windows
             arch: arm64
             ext: '.exe'
-            build_condition: 'true'
           # macOS Universal build (includes both Intel and Apple Silicon)
           - os: macos-latest
             platform: darwin
             arch: universal
             ext: '.app'
-            build_condition: 'true'
-
-          # Mobile platforms - only for Wails v3 (commented out by default)
-          # Uncomment these when you want to build mobile versions
-          # - os: macos-latest
-          #   platform: ios
-          #   arch: arm64
-          #   ext: '.ipa'
-          #   build_condition: 'wails_v3_only'
-          # - os: ubuntu-24.04
-          #   platform: android
-          #   arch: arm64
-          #   ext: '.apk'
-          #   build_condition: 'wails_v3_only'
 
     steps:
       - uses: actions/checkout@v7
@@ -201,12 +241,6 @@ jobs:
           elif [ "${{ matrix.platform }}" = "darwin" ]; then
             INSTALLER="MrRSS-${VERSION}-darwin-${{ matrix.arch }}.dmg"
             PACKAGE=""  # No package for macOS
-          elif [ "${{ matrix.platform }}" = "ios" ]; then
-            INSTALLER="MrRSS-${VERSION}-ios-${{ matrix.arch }}.ipa"
-            PACKAGE=""  # No package for iOS
-          elif [ "${{ matrix.platform }}" = "android" ]; then
-            INSTALLER="MrRSS-${VERSION}-android-${{ matrix.arch }}.apk"
-            PACKAGE=""  # No package for Android
           fi
 
           # Check if release has these assets

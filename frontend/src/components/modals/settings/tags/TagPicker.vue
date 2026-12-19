@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAppStore } from '@/stores/app';
 import { PhPlus } from '@phosphor-icons/vue';
 import BaseModal from '@/components/common/BaseModal.vue';
-import ModalFooter from '@/components/common/ModalFooter.vue';
-import TagFormModal from '../tags/TagFormModal.vue';
+import TagFormModal from './TagFormModal.vue';
 
 interface Props {
-  show: boolean;
+  count?: number;
+  saving?: boolean;
+  initial?: number[];
 }
 
 const props = defineProps<Props>();
@@ -21,7 +22,8 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const store = useAppStore();
 
-const selectedTags = ref<number[]>([]);
+const selectedTags = ref<number[]>([...(props.initial || [])]);
+const selectedOnly = ref(false);
 
 const availableTags = computed(() => store.tags || []);
 
@@ -32,21 +34,12 @@ const savingTag = ref(false);
 const tagError = ref(false);
 const visibleTags = computed(() => {
   const query = search.value.trim().toLocaleLowerCase();
-  return query
-    ? availableTags.value.filter((tag) => tag.name.toLocaleLowerCase().includes(query))
-    : availableTags.value;
+  return availableTags.value.filter(
+    (tag) =>
+      (!selectedOnly.value || selectedTags.value.includes(tag.id)) &&
+      tag.name.toLocaleLowerCase().includes(query)
+  );
 });
-
-// Reset selection when modal opens/closes
-watch(
-  () => props.show,
-  (newValue) => {
-    if (!newValue) {
-      selectedTags.value = [];
-      search.value = '';
-    }
-  }
-);
 
 function openNewTagModal() {
   tagError.value = false;
@@ -74,6 +67,7 @@ async function handleSaveTag(name: string, color: string) {
       await store.fetchTags();
       // Auto-select the newly created tag
       selectedTags.value = [...selectedTags.value, newTag.id];
+      search.value = newTag.name || name;
       closeNewTagModal();
       window.showToast(t('modal.tag.tagCreated'), 'success');
     } else {
@@ -86,53 +80,60 @@ async function handleSaveTag(name: string, color: string) {
     savingTag.value = false;
   }
 }
-
-function handleConfirm() {
-  if (!selectedTags.value.length) return;
-  emit('confirm', selectedTags.value);
-  emit('close');
-}
-
-function handleCancel() {
-  emit('close');
-}
-
-function handleClose() {
-  emit('close');
-}
 </script>
 
 <template>
   <BaseModal
-    v-if="show"
-    :title="t('common.action.addTags')"
+    :title="t(count ? 'common.action.addTags' : 'modal.tag.selectTags')"
+    :height="availableTags.length > 5 ? 'min(38rem, 88dvh)' : 'auto'"
     size="md"
-    :closable="false"
-    @close="handleClose"
+    :loading="saving"
+    @close="emit('close')"
   >
-    <div class="space-y-3 px-4 py-3 sm:px-5 sm:py-4">
-      <p class="text-sm text-text-secondary">{{ t('modal.feed.selectTagsToAdd') }}</p>
-      <input
-        v-if="availableTags.length"
-        v-model="search"
-        type="search"
-        :aria-label="t('modal.tag.searchTags')"
-        :placeholder="t('modal.tag.searchTags')"
-        class="tag-search input-field w-full"
-      />
-      <ul
-        v-if="visibleTags.length"
-        class="max-h-64 divide-y divide-[var(--overlay-line)] overflow-y-auto overscroll-contain"
-      >
+    <div class="px-4 pb-2">
+      <div class="sticky top-0 z-10 bg-[var(--overlay-paper)] py-2">
+        <div class="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            class="overlay-button overlay-ghost min-w-0 whitespace-normal! aria-pressed:bg-[var(--overlay-hover)]"
+            :aria-pressed="selectedOnly"
+            :disabled="!selectedTags.length && !selectedOnly"
+            @click="
+              selectedOnly = !selectedOnly;
+              search = '';
+            "
+          >
+            {{ t('article.report.selectedOnly') }} ({{ selectedTags.length }})
+          </button>
+          <button
+            type="button"
+            class="overlay-button overlay-ghost min-w-0 whitespace-normal!"
+            :disabled="saving"
+            @click="openNewTagModal"
+          >
+            <PhPlus :size="16" />{{ t('modal.tag.createNew') }}
+          </button>
+        </div>
+        <input
+          v-if="availableTags.length"
+          v-model="search"
+          type="search"
+          :aria-label="t('modal.tag.searchTags')"
+          :placeholder="t('modal.tag.searchTags')"
+          class="tag-search input-field w-full"
+        />
+      </div>
+      <ul v-if="visibleTags.length" class="divide-y divide-[var(--overlay-line)]">
         <li v-for="tag in visibleTags" :key="tag.id">
           <label
-            class="tag-option flex min-h-10 cursor-pointer items-center gap-2.5 px-2 py-1.5 text-sm"
+            class="tag-option flex min-h-12 cursor-pointer items-center gap-2.5 px-2 py-1.5 text-sm"
           >
             <input
               v-model="selectedTags"
               type="checkbox"
               :value="tag.id"
-              class="size-4 shrink-0 accent-accent"
+              :disabled="saving"
+              class="size-5 shrink-0 accent-accent"
             />
             <span
               class="size-2.5 shrink-0 rounded-full ring-1 ring-[var(--overlay-line)]"
@@ -146,39 +147,16 @@ function handleClose() {
       <p v-else class="text-sm text-text-secondary">
         {{ t(availableTags.length ? 'common.select.noResults' : 'modal.tag.noTags') }}
       </p>
-      <p class="text-xs text-text-secondary" role="status">
-        {{
-          t('common.search.totalAndSelected', {
-            total: availableTags.length,
-            selected: selectedTags.length,
-          })
-        }}
-      </p>
     </div>
-
-    <!-- Footer -->
     <template #footer>
-      <ModalFooter
-        :secondary-button="{
-          label: t('common.cancel'),
-          onClick: handleCancel,
-        }"
-        :primary-button="{
-          label: t('common.action.add'),
-          disabled: !selectedTags.length,
-          onClick: handleConfirm,
-        }"
+      <button
+        type="button"
+        class="overlay-button overlay-primary w-full"
+        :disabled="(!!count && !selectedTags.length) || saving"
+        @click="emit('confirm', selectedTags)"
       >
-        <template #left>
-          <button
-            type="button"
-            class="overlay-button overlay-ghost me-auto"
-            @click="openNewTagModal"
-          >
-            <PhPlus :size="16" aria-hidden="true" />{{ t('modal.tag.createNew') }}
-          </button>
-        </template>
-      </ModalFooter>
+        {{ count ? t('modal.feed.tagFeeds', { count }) : t('common.done') }}
+      </button>
     </template>
   </BaseModal>
 
@@ -187,6 +165,7 @@ function handleClose() {
     <TagFormModal
       v-if="showNewTagModal"
       :editing-tag="null"
+      :initial-name="search.trim()"
       :saving="savingTag"
       :error="tagError ? t('common.errors.createFailed') : undefined"
       @close="closeNewTagModal"

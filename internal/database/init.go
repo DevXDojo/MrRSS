@@ -4,8 +4,6 @@ import (
 	"MrRSS/internal/config"
 	"fmt"
 	"log"
-
-	_ "modernc.org/sqlite"
 )
 
 // Init initializes the database schema and settings.

@@ -288,20 +288,24 @@ func TestMarkReadAndReadLaterAndFavorites(t *testing.T) {
 	}
 
 	// Should be marked read and not read later
-	var isRead, isReadLater int
-	_ = db.QueryRow("SELECT is_read, is_read_later FROM articles WHERE id = ?", id).Scan(&isRead, &isReadLater)
-	if isRead != 1 || isReadLater != 0 {
-		t.Fatalf("unexpected read/readlater state: %d/%d", isRead, isReadLater)
+	var isRead, isReadLater bool
+	if err := db.QueryRow("SELECT is_read, is_read_later FROM articles WHERE id = ?", id).Scan(&isRead, &isReadLater); err != nil {
+		t.Fatal(err)
+	}
+	if !isRead || isReadLater {
+		t.Fatalf("unexpected read/readlater state: %t/%t", isRead, isReadLater)
 	}
 
 	// Toggle favorite
 	if err := db.ToggleFavorite(id); err != nil {
 		t.Fatalf("ToggleFavorite error: %v", err)
 	}
-	var isFav int
-	_ = db.QueryRow("SELECT is_favorite FROM articles WHERE id = ?", id).Scan(&isFav)
-	if isFav != 1 {
-		t.Fatalf("expected favorite set, got %d", isFav)
+	var isFav bool
+	if err := db.QueryRow("SELECT is_favorite FROM articles WHERE id = ?", id).Scan(&isFav); err != nil {
+		t.Fatal(err)
+	}
+	if !isFav {
+		t.Fatal("expected favorite set")
 	}
 
 	// Toggle read later (will unset since currently 0 -> toggled to 0? ensure it works)
@@ -587,8 +591,15 @@ func TestSaveArticlesUpdatePreservesRelatedData(t *testing.T) {
 	}
 
 	article.URL = "https://example.com/article/updated"
+	if _, err := db.Exec("UPDATE articles SET is_read=1, is_favorite=1 WHERE id=?", articleID); err != nil {
+		t.Fatal(err)
+	}
 	if err := db.SaveArticles(context.Background(), []*models.Article{article}); err != nil {
 		t.Fatalf("update SaveArticles error: %v", err)
+	}
+	var read, favorite bool
+	if err := db.QueryRow("SELECT is_read, is_favorite FROM articles WHERE id=?", articleID).Scan(&read, &favorite); err != nil || !read || !favorite {
+		t.Fatalf("refresh lost existing state: read=%t favorite=%t err=%v", read, favorite, err)
 	}
 
 	var updatedArticleID int64

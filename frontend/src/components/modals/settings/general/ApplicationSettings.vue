@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { computed, inject } from 'vue';
 import { System } from '@wailsio/runtime';
 import { useI18n } from 'vue-i18n';
@@ -66,34 +67,6 @@ function updateUiFontSize(value: number) {
     data-setting-id="setting.general.application"
     :title="t('setting.general.application')"
   >
-    <SettingWithToggle
-      data-setting-id="setting.general.startupOnBoot"
-      :icon="PhPower"
-      :title="t('setting.general.startupOnBoot')"
-      :model-value="settings.startup_on_boot"
-      @update:model-value="updateSetting('startup_on_boot', $event)"
-    />
-
-    <NestedSettingsContainer v-if="settings.startup_on_boot">
-      <SubSettingItem
-        data-setting-id="setting.general.startupMinimized"
-        :title="t('setting.general.startupMinimized')"
-      >
-        <ToggleControl
-          :model-value="settings.startup_minimized"
-          @update:model-value="updateSetting('startup_minimized', $event)"
-        />
-      </SubSettingItem>
-    </NestedSettingsContainer>
-
-    <SettingWithToggle
-      data-setting-id="setting.general.closeToTray"
-      :icon="PhArchiveTray"
-      :title="t('setting.general.closeToTray')"
-      :model-value="settings.close_to_tray"
-      @update:model-value="updateSetting('close_to_tray', $event)"
-    />
-
     <SettingWithSelect
       data-setting-id="setting.general.theme"
       :icon="PhMoon"
@@ -114,7 +87,7 @@ function updateUiFontSize(value: number) {
       :title="t('setting.general.themeColor')"
     >
       <fieldset
-        class="flex min-w-0 flex-wrap justify-end gap-1.5"
+        class="theme-choices w-full flex min-w-0 flex-wrap justify-end gap-1.5"
         :aria-label="t('setting.general.themeColor')"
       >
         <label v-for="color in themeColors" :key="color" class="relative cursor-pointer">
@@ -165,6 +138,7 @@ function updateUiFontSize(value: number) {
 
     <SettingItem data-setting-id="setting.general.uiFontSize" :icon="PhTextAa" :title="t('setting.general.uiFontSize')">
       <NumberControl
+        stepper
         :model-value="displayUiSize"
         :min="12"
         :max="20"
@@ -172,6 +146,37 @@ function updateUiFontSize(value: number) {
         @update:model-value="updateUiFontSize"
       />
     </SettingItem>
+
+  </SettingGroup>
+
+  <SettingGroup v-if="!mobileControls" :title="t('setting.general.desktop')">
+    <SettingWithToggle
+      data-setting-id="setting.general.startupOnBoot"
+      :icon="PhPower"
+      :title="t('setting.general.startupOnBoot')"
+      :model-value="settings.startup_on_boot"
+      @update:model-value="updateSetting('startup_on_boot', $event)"
+    />
+
+    <NestedSettingsContainer v-if="settings.startup_on_boot">
+      <SubSettingItem
+        data-setting-id="setting.general.startupMinimized"
+        :title="t('setting.general.startupMinimized')"
+      >
+        <ToggleControl
+          :model-value="settings.startup_minimized"
+          @update:model-value="updateSetting('startup_minimized', $event)"
+        />
+      </SubSettingItem>
+    </NestedSettingsContainer>
+
+    <SettingWithToggle
+      data-setting-id="setting.general.closeToTray"
+      :icon="PhArchiveTray"
+      :title="t('setting.general.closeToTray')"
+      :model-value="settings.close_to_tray"
+      @update:model-value="updateSetting('close_to_tray', $event)"
+    />
 
     <div v-if="desktop" id="desktop-ticker-settings" tabindex="-1" class="scroll-mt-3">
       <SettingItem
@@ -201,6 +206,22 @@ function updateUiFontSize(value: number) {
 </template>
 
 <style scoped>
+@media (width < 768px) {
+  .theme-choices {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.125rem;
+  }
+  .theme-choices label > span {
+    flex-direction: column;
+    padding-inline: 0;
+    font-size: clamp(11px, 3.2vw, 12px);
+    text-align: center;
+    padding: 0.625rem 0.125rem;
+    overflow-wrap: anywhere;
+  }
+  .theme-choices .theme-sample { width: 1.5rem; height: 1.5rem; }
+}
 .theme-sample {
   background-image: linear-gradient(
     135deg,

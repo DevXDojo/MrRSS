@@ -79,7 +79,12 @@ func HandleOpenURL(h *handlers.Handler, w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// Check if app instance is available
+	if application.System.IsMobile() {
+		application.Mobile.OpenURL(targetURL)
+		response.JSON(w, map[string]string{"status": "success"})
+		return
+	}
+
 	if h.App == nil {
 		// specific check for server mode to redirect to client side
 		if fileutil.IsServerMode() {

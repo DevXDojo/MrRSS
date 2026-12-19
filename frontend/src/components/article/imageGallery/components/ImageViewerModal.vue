@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
+import { useModalClose } from '@/composables/ui/useModalClose';
+import { useImageGestures } from '@/composables/ui/useImageGestures';
 import { useI18n } from 'vue-i18n';
 import { useArticleDateFormat } from '@/composables/article/useArticleDateFormat';
 import {
@@ -38,6 +40,7 @@ const emit = defineEmits<{
   updateIndex: [index: number];
   toggleThumbnailStrip: [];
 }>();
+useModalClose(() => emit('close'));
 
 const { t } = useI18n();
 const viewerElement = ref<HTMLElement | null>(null);
@@ -104,6 +107,8 @@ const viewer = useImageViewer(
   () => props.articles,
   () => props.article
 );
+
+const gestures = useImageGestures(viewer, previousImage, nextImage);
 
 // Get current image URL
 // Cover images (article.image_url) are always cached
@@ -487,7 +492,11 @@ onBeforeUnmount(() => {
       <!-- Image viewer -->
       <div
         v-else
-        class="flex-1 flex items-center justify-center w-full min-h-0 overflow-hidden"
+        class="flex-1 flex items-center justify-center w-full min-h-0 overflow-hidden touch-none"
+        @touchstart.passive="gestures.start"
+        @touchmove.passive="gestures.move"
+        @touchend="gestures.end"
+        @touchcancel="gestures.cancel"
         :class="{
           'cursor-grab': !viewer.isDragging.value,
           'cursor-grabbing': viewer.isDragging.value,

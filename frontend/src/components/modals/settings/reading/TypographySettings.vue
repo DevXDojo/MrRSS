@@ -37,7 +37,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
 </script>
 
 <template>
-  <SettingGroup data-setting-id="setting.tab.typography" :title="t('setting.tab.typography')">
+  <SettingGroup :summary="displayContentSize + ' px · ' + displayLineHeight" data-setting-id="setting.tab.typography" :title="t('setting.tab.typography')">
     <template #actions>
       <span
         aria-hidden="true"
@@ -49,6 +49,16 @@ function updateSetting(key: keyof SettingsData, value: any) {
         >Aa 123</span
       >
     </template>
+    <p
+      class="reading-sample"
+      :style="{
+        fontFamily: resolveFontFamily(settings.content_font_family),
+        fontSize: Math.min(24, Math.max(10, displayContentSize)) + 'px',
+        lineHeight: Math.min(3, Math.max(1, displayLineHeight)),
+      }"
+    >
+      {{ t('setting.typography.sample') }}
+    </p>
     <!-- Content Font Family -->
     <SettingItem data-setting-id="setting.typography.contentFontFamily" :icon="PhTextT" :title="t('setting.typography.contentFontFamily')">
       <FontFamilySelect
@@ -60,6 +70,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
     <!-- Content Font Size -->
     <SettingItem data-setting-id="setting.typography.contentFontSize" :icon="PhTextAa" :title="t('setting.typography.contentFontSize')">
       <NumberControl
+        stepper
         :model-value="displayContentSize"
         :min="10"
         :max="24"
@@ -71,6 +82,7 @@ function updateSetting(key: keyof SettingsData, value: any) {
     <!-- Content Line Height -->
     <SettingItem data-setting-id="setting.typography.contentLineHeight" :icon="PhTextIndent" :title="t('setting.typography.contentLineHeight')">
       <NumberControl
+        stepper
         :model-value="displayLineHeight"
         :min="1"
         :max="3"
@@ -88,5 +100,18 @@ function updateSetting(key: keyof SettingsData, value: any) {
   color: var(--ui-muted);
   font-variant-numeric: tabular-nums;
   line-height: 1;
+}
+.reading-sample {
+  display: none;
+}
+
+@media (width < 768px) {
+  .reading-sample {
+    display: block;
+    padding: 1.25rem 1rem;
+    background: linear-gradient(140deg, var(--ui-tint), transparent 70%);
+    border-bottom: 1px solid var(--ui-line);
+    overflow-wrap: anywhere;
+  }
 }
 </style>

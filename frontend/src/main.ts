@@ -3,9 +3,11 @@ import { createPinia } from 'pinia';
 import i18n, { locale } from './i18n';
 import './style.css';
 import { setSettingsFromRawData } from './composables/core/useSettings';
+import { installAndroidFetch } from './utils/androidFetch';
 
 // Initialize language setting before mounting
 async function initializeApp() {
+  installAndroidFetch();
   const surface = new URLSearchParams(location.search).get('ticker');
   const Root =
     surface === '1'

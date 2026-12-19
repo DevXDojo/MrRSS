@@ -57,6 +57,12 @@ onBeforeUnmount(() => {
 const isTesting = ref(false);
 const testResult = ref<AIProfileTestResult | null>(null);
 const testError = ref<string | null>(null);
+const feedback = ref<HTMLElement | null>(null);
+watch([testError, testResult], () => {
+  if ((testError.value || testResult.value) && window.innerWidth < 768) {
+    feedback.value?.scrollIntoView?.({ block: 'nearest' });
+  }
+}, { flush: 'post' });
 
 // Computed
 const isEditMode = computed(
@@ -286,7 +292,7 @@ function openDocumentation() {
         />
       </div>
 
-      <div class="profile-support">
+      <div ref="feedback" class="profile-support">
         <p v-if="testError" role="alert" class="text-sm" style="color: var(--overlay-danger)">
           {{ testError }}
         </p>
@@ -431,7 +437,7 @@ function openDocumentation() {
   color: var(--text-primary);
 }
 
-@container settings-pane (max-width: 23rem) {
+@container settings-pane (max-width: 30rem) {
   .profile-fields {
     grid-template-columns: minmax(0, 1fr);
   }

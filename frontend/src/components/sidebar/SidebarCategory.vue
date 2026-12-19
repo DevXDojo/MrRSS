@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ContextMenuTrigger from '@/components/common/ContextMenuTrigger.vue';
 import { computed, ref, inject, onUnmounted } from 'vue';
 import { categoryDragKey } from '@/composables/ui/useCategoryOrder';
 import {
@@ -168,7 +169,11 @@ const isFreshRSSCategory = computed(() => {
 });
 
 // Handle category header click - delays to distinguish from double click
-function handleCategoryClick() {
+function handleCategoryClick(event: MouseEvent) {
+  if (('pointerType' in event && event.pointerType === 'touch') || window.matchMedia?.('(hover: none)')?.matches) {
+    emit('selectCategory', fullPath.value);
+    return;
+  }
   // Clear any existing timeout
   if (clickTimeout.value) {
     clearTimeout(clickTimeout.value);
@@ -240,6 +245,7 @@ onUnmounted(() => {
     >
       <span
         v-if="isEditMode && !isUncategorized"
+        data-reorder="category"
         class="cursor-grab text-text-secondary mr-1"
         :title="t('sidebar.order.dragCategory')"
         @click.stop
@@ -271,6 +277,7 @@ onUnmounted(() => {
       <span v-if="settings.show_unread_counts && unreadCount > 0" class="unread-badge mr-1">
         {{ unreadCount }}
       </span>
+      <ContextMenuTrigger :subject="name" @open="emit('categoryContextMenu', $event, fullPath)" />
       <button
         type="button"
         class="toolbar-button -mr-1"

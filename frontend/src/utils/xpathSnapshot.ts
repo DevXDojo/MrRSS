@@ -35,7 +35,7 @@ export function createXPathSnapshot(html: string, baseURL: string, token: string
         if (groupLayer.childElementCount >= 200) break;
       }
     }
-    document.addEventListener('mousemove', e => { target = e.target.closest('[data-mrrss-path]'); draw(target); }, true);
+    document.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; target = e.target.closest('[data-mrrss-path]'); draw(target); }, true);
     document.addEventListener('mouseleave', () => { target = null; draw(selected); });
     document.addEventListener('click', e => {
       e.preventDefault(); e.stopImmediatePropagation();
