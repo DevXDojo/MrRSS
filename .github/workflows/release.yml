@@ -17,6 +17,10 @@ on:
           - all
           - desktop
           - mobile
+      prerelease:
+        description: 'Force pre-release (unchecked keeps automatic alpha/beta detection)'
+        type: boolean
+        default: false
 
 jobs:
   prepare:
@@ -38,6 +42,7 @@ jobs:
         id: get_version
         env:
           VERSION: ${{ inputs.version }}
+          FORCE_PRERELEASE: ${{ inputs.prerelease }}
         run: |
           # Remove 'v' prefix if present
           VERSION="${VERSION#v}"
@@ -50,9 +55,7 @@ jobs:
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "tag=v$VERSION" >> $GITHUB_OUTPUT
 
-          # Check if this is a pre-release (alpha or beta)
-          # Match versions like 1.2.3-alpha, 1.2.3-alpha.1, 1.2.3-beta, 1.2.3-beta.2
-          if [[ "$VERSION" =~ -(alpha|beta)($|\.) ]]; then
+          if [[ "$FORCE_PRERELEASE" == true || "$VERSION" =~ -(alpha|beta)($|\.) ]]; then
             echo "is_prerelease=true" >> $GITHUB_OUTPUT
             echo "This is a pre-release version: $VERSION"
           else
@@ -87,6 +90,7 @@ jobs:
     outputs:
       version: ${{ needs.prepare.outputs.version }}
       tag: ${{ needs.prepare.outputs.tag }}
+      prerelease: ${{ needs.prepare.outputs.prerelease }}
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
       TAG: ${{ needs.prepare.outputs.tag }}
@@ -178,6 +182,8 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.create-release.outputs.tag }}
+          prerelease: ${{ needs.create-release.outputs.prerelease == 'true' }}
+          make_latest: ${{ needs.create-release.outputs.prerelease == 'false' }}
           files: build/skills/MrRSS-${{ needs.create-release.outputs.version }}-skills.zip
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -653,6 +659,8 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.create-release.outputs.tag }}
+          prerelease: ${{ needs.create-release.outputs.prerelease == 'true' }}
+          make_latest: ${{ needs.create-release.outputs.prerelease == 'false' }}
           files: |
             build/bin/MrRSS-${{ needs.create-release.outputs.version }}-*
           token: ${{ secrets.GITHUB_TOKEN }}

@@ -318,6 +318,8 @@ Open **Actions → Release** or **Actions → Pre-release Check** and choose
 **Pre-release Check** runs the selected checks and makes mobile packages
 available in the run's artifacts. **Release** pre-fills the version from the
 last version bump. You can edit it before running the workflow.
+Check **Force pre-release** to mark any version as a pre-release. Leaving it
+unchecked keeps automatic detection for alpha and beta versions.
 It reuses the mobile packaging jobs for the selected commit
 (the existing tag if present) and publishes the verified packages as
 `MrRSS-<version>-android-arm64.apk` and `MrRSS-<version>-ios-arm64-jailbreak.ipa`.
