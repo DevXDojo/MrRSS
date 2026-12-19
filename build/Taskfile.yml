@@ -1,6 +1,14 @@
 version: '3'
 
 tasks:
+  mobile:frontend:
+    summary: Build embedded reader assets without generating desktop bindings
+    internal: true
+    dir: frontend
+    deps: [install:frontend:deps]
+    cmds:
+      - npm run build
+
   go:mod:tidy:
     summary: Runs `go mod tidy`
     internal: true

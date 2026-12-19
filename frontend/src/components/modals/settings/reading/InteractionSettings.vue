@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
@@ -67,6 +68,7 @@ const autoReadOptions = computed(() => [
     :title="t('setting.tab.interactionSettings')"
   >
     <SettingWithToggle
+      v-if="!mobileControls"
       data-setting-id="setting.reading.hoverMarkAsRead"
       :icon="PhCursorClick"
       :title="t('setting.reading.hoverMarkAsRead')"

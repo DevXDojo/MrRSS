@@ -1,0 +1,39 @@
+version: '3'
+
+tasks:
+  prepare:
+    desc: Generate the Xcode project and Wails iOS entry point
+    cmds:
+      - '{{.WAILS3}} ios xcode:gen -outdir build/ios/xcode -config build/config.yml'
+      - '{{.WAILS3}} ios overlay:gen -out build/ios/xcode/overlay.json -config build/config.yml'
+
+  build:
+    desc: Build an iOS Simulator app for Apple Silicon
+    cmds:
+      - task: assemble
+        vars:
+          TARGET: simulator
+
+  package:
+    desc: Build a signed IPA for a physical device
+    cmds:
+      - task: assemble
+        vars:
+          TARGET: device
+
+  package:jailbreak:
+    desc: Build an arm64 device IPA with a local signature and no provisioning profile
+    cmds:
+      - task: assemble
+        vars:
+          TARGET: jailbreak
+
+  assemble:
+    internal: true
+    preconditions:
+      - sh: '{{if eq OS "darwin"}}xcrun --find xcodebuild{{else}}false{{end}}'
+        msg: iOS packaging requires macOS and Xcode
+    cmds:
+      - task: prepare
+      - task: :common:mobile:frontend
+      - bash build/ios/package.sh {{.TARGET}}

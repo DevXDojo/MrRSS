@@ -564,9 +564,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="flex min-w-0 flex-col flex-1 h-full bg-[var(--ui-canvas)]">
+  <div class="flex min-w-0 min-h-0 flex-col flex-1 h-full bg-[var(--ui-canvas)]">
     <!-- Header -->
     <ImageGalleryHeader
+      :is-sidebar-open="isSidebarOpen"
       :title="galleryTitle"
       :is-refreshing="store.refreshProgress.isRunning"
       :show-text-overlay="showTextOverlay"

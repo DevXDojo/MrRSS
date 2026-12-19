@@ -18,8 +18,9 @@ export function useArticleHoverRead(
     timer = undefined;
   }
 
-  function enter(): void {
+  function enter(event?: PointerEvent): void {
     leave();
+    if (event && event.pointerType !== 'mouse') return;
     const article = getArticle();
     if (
       isDisabled() ||

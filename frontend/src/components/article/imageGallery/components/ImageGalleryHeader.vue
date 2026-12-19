@@ -14,6 +14,7 @@ import type { MediaTypeFilter } from '../types';
 import type { ArticleSortOrder } from '@/stores/app';
 
 interface Props {
+  isSidebarOpen?: boolean;
   title: string;
   isRefreshing: boolean;
   showTextOverlay: boolean;
@@ -39,11 +40,12 @@ const { t } = useI18n();
 
 <template>
   <div
-    class="flex-shrink-0 bg-bg-primary border-b border-border px-3 py-2 sm:px-4 sm:py-2.5 flex flex-wrap items-center gap-2"
+    class="gallery-header flex-shrink-0 bg-bg-primary border-b border-border px-3 py-2 sm:px-4 sm:py-2.5 flex flex-wrap items-center gap-2"
   >
     <!-- Sidebar toggle button (mobile only) -->
     <button
       class="toolbar-button md:hidden"
+      :aria-expanded="isSidebarOpen"
       :title="t('shortcut.toggle.sidebar')"
       @click="emit('toggleSidebar')"
     >
@@ -51,7 +53,7 @@ const { t } = useI18n();
     </button>
 
     <!-- Title -->
-    <div class="flex min-w-0 items-center gap-2 flex-auto">
+    <div class="gallery-title flex min-w-0 items-center gap-2 flex-auto">
       <h1
         class="text-base sm:text-lg font-bold truncate text-[var(--ui-heading)] line-height-fixed-32"
       >
@@ -59,7 +61,7 @@ const { t } = useI18n();
       </h1>
     </div>
 
-    <div class="ms-auto flex max-w-full flex-wrap items-center justify-end gap-1">
+    <div class="gallery-actions ms-auto flex max-w-full flex-wrap items-center justify-end gap-1">
       <div
         class="ui-segments gallery-filters"
         role="group"
@@ -79,7 +81,7 @@ const { t } = useI18n();
 
       <!-- Publication date sort order -->
       <button
-        class="toolbar-button"
+        class="toolbar-button gallery-sort"
         :title="
           sortOrder === 'newest'
             ? t('article.action.sortOldestFirst')
@@ -93,7 +95,7 @@ const { t } = useI18n();
 
       <!-- Show only unread toggle button -->
       <button
-        class="toolbar-button"
+        class="toolbar-button gallery-unread"
         :aria-pressed="showOnlyUnread"
         :title="
           showOnlyUnread
@@ -147,9 +149,44 @@ const { t } = useI18n();
   min-width: 3.25rem;
 }
 
-@media (pointer: coarse) {
+@media (width < 768px), (pointer: coarse) {
+  .gallery-header .toolbar-button {
+    width: 44px;
+    height: 44px;
+  }
+
   .gallery-filters {
     --ui-control-height: 2.75rem;
+  }
+}
+
+@media (width < 768px) {
+  .gallery-header {
+    padding: 0.375rem;
+    gap: 0.25rem;
+  }
+
+  .gallery-actions {
+    display: contents;
+  }
+
+  .gallery-title {
+    flex: 1 1 0;
+  }
+
+  .gallery-sort,
+  .gallery-unread {
+    order: 2;
+  }
+
+  .gallery-filters {
+    order: 1;
+    width: calc(100% - 96px);
+  }
+
+  .gallery-filters button {
+    flex: 1;
+    min-width: 0;
   }
 }
 </style>

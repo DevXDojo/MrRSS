@@ -33,6 +33,17 @@ function setup(article: Article, isDisabled = () => false) {
 }
 
 describe('shared article hover reading', () => {
+  it('ignores finger and pen contact while scrolling the list', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const { hover, wrapper } = setup({ id: 1, is_read: false, is_read_later: false } as Article);
+    for (const pointerType of ['touch', 'pen']) {
+      hover.enter(new PointerEvent('pointerenter', { pointerType }));
+      await vi.advanceTimersByTimeAsync(500);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
   it('cancels an already queued hover when the row becomes a navigation snapshot', async () => {
     const disabled = ref(false);
     const fetchMock = vi.fn();

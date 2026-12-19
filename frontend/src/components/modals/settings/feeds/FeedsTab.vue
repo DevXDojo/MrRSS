@@ -21,11 +21,6 @@ const emit = defineEmits<{
   'add-feed': [];
   'edit-feed': [feed: Feed];
   'delete-feed': [id: number];
-  'batch-delete': [ids: number[]];
-  'batch-move': [ids: number[]];
-  'batch-add-tags': [ids: number[]];
-  'batch-set-image-mode': [ids: number[]];
-  'batch-unset-image-mode': [ids: number[]];
   'discover-all': [];
   'update:settings': [settings: SettingsData];
 }>();
@@ -68,30 +63,6 @@ function handleEditFeed(feed: Feed) {
 function handleDeleteFeed(id: number) {
   emit('delete-feed', id);
 }
-
-function handleBatchDelete(ids: number[]) {
-  emit('batch-delete', ids);
-}
-
-function handleBatchMove(ids: number[]) {
-  emit('batch-move', ids);
-}
-
-function handleBatchAddTags(ids: number[]) {
-  emit('batch-add-tags', ids);
-}
-
-function handleBatchSetImageMode(ids: number[]) {
-  emit('batch-set-image-mode', ids);
-}
-
-function handleBatchUnsetImageMode(ids: number[]) {
-  emit('batch-unset-image-mode', ids);
-}
-
-function handleManageTags() {
-  showTagManagement.value = true;
-}
 </script>
 
 <template>
@@ -106,11 +77,6 @@ function handleManageTags() {
       @add-feed="handleAddFeed"
       @edit-feed="handleEditFeed"
       @delete-feed="handleDeleteFeed"
-      @batch-delete="handleBatchDelete"
-      @batch-move="handleBatchMove"
-      @batch-add-tags="handleBatchAddTags"
-      @batch-set-image-mode="handleBatchSetImageMode"
-      @batch-unset-image-mode="handleBatchUnsetImageMode"
       @manage-tags="handleManageTags"
     />
 

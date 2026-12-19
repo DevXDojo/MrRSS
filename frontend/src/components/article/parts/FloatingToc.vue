@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, useId, ref, watch } from 'vue';
+import { useModalClose } from '@/composables/ui/useModalClose';
 import { useI18n } from 'vue-i18n';
 import { PhArrowLineUp, PhCaretDown, PhListBullets } from '@phosphor-icons/vue';
 import {
@@ -21,6 +22,7 @@ const { t } = useI18n();
 const outlineId = useId();
 const items = ref<TocItem[]>([]);
 const open = ref(false);
+useModalClose(() => { open.value = false; }, undefined, () => open.value && window.innerWidth < 768);
 const activeIndex = ref(-1);
 const articleProgress = ref(0);
 const sectionProgress = ref(0);

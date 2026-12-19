@@ -6,7 +6,7 @@ Generated from `docs/SERVER_MODE/swagger.json`. Regenerate with:
 python skills/mrrss-assistant/scripts/generate_api_reference.py docs/SERVER_MODE/swagger.json skills/mrrss-assistant/references/api.md
 ```
 
-- API version: `1.4.5`
+- API version: `1.4.6`
 - API root: `{base_url}/api`
 - Endpoint paths below are relative to the API root unless they already start with `/api/`.
 
@@ -408,6 +408,15 @@ Add a new feed
 
 Parameters:
   - `request` (body, required): Feed details
+
+Request body: see the Swagger schema for full field details.
+
+### `POST /feeds/batch`
+
+Update multiple subscriptions
+
+Parameters:
+  - `request` (body, required): Subscription IDs, action and optional category or tag IDs
 
 Request body: see the Swagger schema for full field details.
 

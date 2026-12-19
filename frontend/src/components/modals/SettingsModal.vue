@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { useAppStore } from '@/stores/app';
 import { useAdvertisementsStore } from '@/stores/advertisements';
 import PartnerAdvertisement from '@/components/common/PartnerAdvertisement.vue';
 import '@/components/settings/styles.css';
 import { useI18n } from 'vue-i18n';
-import { computed, nextTick, ref, onMounted, onBeforeUnmount, useId, useTemplateRef, type Component } from 'vue';
+import { computed, nextTick, ref, onMounted, onBeforeUnmount, useId, useTemplateRef, watch, type Component } from 'vue';
 import { System } from '@wailsio/runtime';
 import GeneralTab from './settings/general/GeneralTab.vue';
 import ReadingDisplayTab from './settings/reading/ReadingDisplayTab.vue';
@@ -20,6 +21,8 @@ import AboutTab from './settings/about/AboutTab.vue';
 import DiscoverAllFeedsModal from './discovery/DiscoverAllFeedsModal.vue';
 import {
   PhSlidersHorizontal,
+  PhArrowLeft,
+  PhCaretRight,
   PhBookOpen,
   PhRss,
   PhTextT,
@@ -56,6 +59,7 @@ import { useSettingsUsage } from '@/composables/core/useSettingsUsage';
 import { useSettingsSimilarity } from '@/composables/core/useSettingsSimilarity';
 import { articleTableColumns, parseArticleTableColumns } from '@/utils/articleTable';
 import SettingsSearch from './settings/SettingsSearch.vue';
+import { provideSettingsSections } from '@/composables/ui/useSettingsSections';
 
 const store = useAppStore();
 const advertisements = useAdvertisementsStore();
@@ -63,6 +67,7 @@ const { t } = useI18n();
 
 interface Props {
   initialTab?: TabName;
+  singlePane?: boolean;
 }
 
 const props = defineProps<Props>();
@@ -71,7 +76,11 @@ const props = defineProps<Props>();
 const { canLeave, editorOpen } = provideSettingsEditorGuard();
 const modalRoot = useTemplateRef<HTMLElement>('modalRoot');
 const settingsTitleId = useId();
-const { zIndex: modalZIndex, isTop } = useModalClose(() => void requestClose(), LARGE_MODAL_Z_INDEX);
+const { zIndex: modalZIndex, isTop } = useModalClose(() => {
+  if (props.singlePane && activeTab.value !== 'search') void backInSettings();
+  else if (props.singlePane && fullSearch.value?.cancelSearch()) return;
+  else void requestClose();
+}, LARGE_MODAL_Z_INDEX);
 useDialogFocus(modalRoot, isTop);
 
 // Use composables
@@ -96,11 +105,6 @@ const {
   handleAddFeed,
   handleEditFeed,
   handleDeleteFeed,
-  handleBatchDelete,
-  handleBatchMove,
-  handleBatchAddTags,
-  handleBatchSetImageMode,
-  handleBatchUnsetImageMode,
 } = useFeedManagement();
 
 const emit = defineEmits<{
@@ -115,6 +119,60 @@ const activeTab = ref<TabName | 'search'>(props.initialTab ?? 'search');
 const showDiscoverAllModal = ref(false);
 const settingsContentRef = ref<HTMLElement | null>(null);
 const settingsNavigationRef = ref<HTMLElement | null>(null);
+const { links, detail, selected, reveal } = provideSettingsSections(
+  () => !!props.singlePane && !['statistics', 'general'].includes(activeTab.value)
+);
+let homeScrollTop = 0;
+let categoryScrollTop = 0;
+let openedFromResult = false;
+
+async function backInSettings() {
+  if (!detail.value || openedFromResult) return selectSettingsTab('search');
+  if (!(await canLeave())) return;
+  clearNavigation();
+  selected.value = '';
+  await nextTick();
+  settingsContentRef.value?.scrollTo({ top: categoryScrollTop, behavior: 'instant' });
+}
+
+function onRowClick(event: MouseEvent) {
+  if (!props.singlePane && !mobileControls.value) return;
+  const target = event.target;
+  if (!(target instanceof Element) || target.closest('a, label, input, button, textarea, select')) return;
+  const row = target.closest('.setting-item, .sub-setting-item');
+  const action = row?.querySelector(':scope > .setting-item-action, :scope > div > .sub-setting-item-action');
+  action?.querySelector<HTMLElement>(':scope > .toggle, :scope > .select-container > .select-trigger')?.click();
+}
+
+watch(activeTab, (_, previous) => {
+  selected.value = '';
+  categoryScrollTop = 0;
+  openedFromResult = false;
+  if (previous === 'search') homeScrollTop = settingsContentRef.value?.scrollTop ?? 0;
+}, { flush: 'sync' });
+
+watch(() => props.singlePane, async (single) => {
+  const root = settingsContentRef.value;
+  if (!root || activeTab.value === 'search') return;
+  const anchor = root.contains(document.activeElement) && document.activeElement?.closest('[data-section]')
+    || [...root.querySelectorAll<HTMLElement>('[data-section]')].find(
+      (el) => el.getClientRects().length && el.getBoundingClientRect().bottom > root.getBoundingClientRect().top
+    );
+  if (!anchor) return;
+  if (single) reveal(anchor);
+  await nextTick();
+  anchor.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+});
+
+async function switchSection(id: string) {
+  if (!(await canLeave())) return;
+  categoryScrollTop = settingsContentRef.value?.scrollTop ?? 0;
+  openedFromResult = false;
+  clearNavigation();
+  selected.value = id;
+  await nextTick();
+  settingsContentRef.value?.scrollTo({ top: 0, behavior: 'instant' });
+}
 const searchQuery = ref('');
 const navigationHint = ref('');
 const fullSearch = ref<InstanceType<typeof SettingsSearch>>();
@@ -133,7 +191,18 @@ const tabIcons: Record<TabName, Component> = {
   about: PhInfo,
 };
 
-const tabs = Object.keys(settingsTabLabels) as TabName[];
+const phoneGroups: TabName[][] = [
+  ['general', 'reading', 'content'],
+  ['feeds', 'rules', 'ai', 'plugins', 'network'],
+  ['statistics', 'about'],
+];
+
+const tabs = computed(() =>
+  (Object.keys(settingsTabLabels) as TabName[]).filter((tab) => !mobileControls.value || tab !== 'shortcuts')
+);
+watch(mobileControls, (mobile) => {
+  if (mobile && activeTab.value === 'shortcuts') activeTab.value = 'search';
+}, { immediate: true });
 
 const index = computed(() =>
   buildSettingsSearchIndex(
@@ -141,7 +210,8 @@ const index = computed(() =>
     (key, language, params = {}) =>
       language ? t(key, params, { locale: language }) : t(key, params),
     System.IsDesktop(),
-    parseShortcutSettings(settings.value.shortcuts)
+    parseShortcutSettings(settings.value.shortcuts),
+    mobileControls.value
   )
 );
 const usage = useSettingsUsage(new Set(index.value.map((result) => result.id)));
@@ -305,13 +375,15 @@ async function selectSettingsTab(tab: TabName | 'search', focusSearch = false) {
   activeTab.value = tab;
   await nextTick();
   revealActiveTab();
-  settingsContentRef.value?.scrollTo({ top: 0, behavior: 'instant' });
+  const top = props.singlePane && tab === 'search' && !focusSearch ? homeScrollTop : 0;
+  settingsContentRef.value?.scrollTo({ top, behavior: 'instant' });
   if (focusSearch) fullSearch.value?.focus();
   return true;
 }
 
 function onSettingsKeydown(event: KeyboardEvent) {
   if (
+    mobileControls.value ||
     event.defaultPrevented ||
     event.isComposing ||
     !isTop() ||
@@ -328,16 +400,34 @@ function onSettingsKeydown(event: KeyboardEvent) {
 async function focusTickerSettings() {
   if (!(await selectSettingsTab('general'))) return;
   const target = settingsContentRef.value?.querySelector<HTMLElement>('#desktop-ticker-settings');
+  if (props.singlePane && target) {
+    reveal(target);
+    await nextTick();
+  }
   target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   target?.focus({ preventScroll: true });
 }
 defineExpose({ focusTickerSettings });
 
-function visibleTarget(id: string) {
-  const target = settingsContentRef.value?.querySelector<HTMLElement>(
+function findTarget(id: string) {
+  return settingsContentRef.value?.querySelector<HTMLElement>(
     '[data-setting-id="' + CSS.escape(id) + '"]'
   );
+}
+
+function visibleTarget(id: string) {
+  const target = findTarget(id);
+
   return target?.getClientRects().length ? target : undefined;
+}
+
+async function openTarget(id: string) {
+  const target = findTarget(id);
+  if (props.singlePane && target) {
+    reveal(target);
+    await nextTick();
+  }
+  return visibleTarget(id);
 }
 
 function waitForTarget(id: string, signal: AbortSignal): Promise<HTMLElement | undefined> {
@@ -352,8 +442,8 @@ function waitForTarget(id: string, signal: AbortSignal): Promise<HTMLElement | u
       resolve(target);
     }
     const abort = () => finish();
-    const observer = new MutationObserver(() => {
-      const target = visibleTarget(id);
+    const observer = new MutationObserver(async () => {
+      const target = await openTarget(id);
       if (target) finish(target);
     });
     const timeout = setTimeout(abort, 1200);
@@ -373,18 +463,23 @@ async function selectSearchResult(result: SettingsSearchResult) {
   const request = new AbortController();
   navigation = request;
   activeTab.value = result.tab;
+  openedFromResult = true;
   await nextTick();
   if (request.signal.aborted) return;
   revealActiveTab();
 
-  let target = result.target ? visibleTarget(result.target) : undefined;
+  let target = result.target ? await openTarget(result.target) : undefined;
   if (!target && result.target && result.entry.waitForTarget) {
     target = await waitForTarget(result.target, request.signal);
   }
   if (request.signal.aborted) return;
 
   if (!target && result.entry.id !== 'tab') {
-    target = result.fallback.map(visibleTarget).find(Boolean);
+    for (const id of result.fallback) {
+      target = await openTarget(id);
+      if (request.signal.aborted) return;
+      if (target) break;
+    }
     const targetId = target?.dataset.settingId;
     const control = targetId
       ? index.value.find((item) => item.tab === result.tab && item.target === targetId)
@@ -472,13 +567,17 @@ onBeforeUnmount(() => {
   navigationResizeObserver?.disconnect();
 });
 
-onMounted(async () => {
-  const rail = settingsNavigationRef.value?.parentElement;
+watch(settingsNavigationRef, (navigation) => {
+  navigationResizeObserver?.disconnect();
+  const rail = navigation?.parentElement;
   if (rail && typeof ResizeObserver !== 'undefined') {
     navigationResizeObserver = new ResizeObserver(revealActiveTab);
     navigationResizeObserver.observe(rail);
   }
-  if (activeTab.value === 'search' && isTop()) fullSearch.value?.focus();
+});
+
+onMounted(async () => {
+  if (!mobileControls.value && !props.singlePane && activeTab.value === 'search' && isTop()) fullSearch.value?.focus();
   try {
     const data = await fetchSettings();
     applySettings(data, (theme: string) => store.setTheme(theme as ThemePreference));
@@ -512,17 +611,25 @@ function handleDiscoverAll() {
       <div
         class="settings-header overlay-heading overlay-divider grid min-h-13 grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_minmax(12rem,20rem)_minmax(0,1fr)] items-center gap-2 border-b px-4 py-2 shrink-0"
       >
+        <button
+          v-if="singlePane && activeTab !== 'search'"
+          class="overlay-icon-button"
+          :aria-label="t('common.back')"
+          @click="backInSettings"
+        >
+          <PhArrowLeft :size="20" />
+        </button>
         <h3
           :id="settingsTitleId"
           class="m-0 justify-self-start text-base font-semibold text-[var(--ui-heading)]"
         >
-          {{ t('setting.tab.settingsTitle') }}
+          {{ detail?.title ?? (singlePane && activeTab !== 'search' ? t(settingsTabLabels[activeTab]) : t('setting.tab.settingsTitle')) }}
         </h3>
         <button
-          v-if="activeTab !== 'search'"
+          v-if="!singlePane && activeTab !== 'search'"
           type="button"
           class="settings-search input-field flex w-full cursor-pointer items-center gap-2 text-left text-sm text-text-secondary"
-          aria-keyshortcuts="Control+F Meta+F"
+          :aria-keyshortcuts="mobileControls ? undefined : 'Control+F Meta+F'"
           @click="selectSettingsTab('search', true)"
         >
           <PhMagnifyingGlass :size="16" class="shrink-0" />
@@ -535,13 +642,15 @@ function handleDiscoverAll() {
           :title="t('common.close')"
           @click="requestClose"
         >
-          <PhX :size="18" />
+          <span v-if="singlePane" class="text-sm font-semibold text-[var(--ui-accent-text)]">{{ t('common.done') }}</span>
+          <PhX v-else :size="18" />
         </button>
       </div>
 
       <div class="flex flex-col sm:flex-row flex-1 min-h-0 min-w-0 overflow-hidden">
         <!-- Sidebar Navigation -->
         <div
+          v-if="!singlePane"
           :class="{ 'has-artwork': ['search', 'about', 'statistics'].includes(activeTab) }"
           class="settings-rail w-full shrink-0 overflow-x-auto border-b border-border sm:w-40 sm:overflow-x-hidden sm:overflow-y-auto sm:border-r sm:border-b-0 lg:w-46"
         >
@@ -588,9 +697,10 @@ function handleDiscoverAll() {
           :class="{ 'settings-content-glow': activeTab === 'search' || activeTab === 'about' }"
           tabindex="-1"
           data-settings-content
+          @click="onRowClick"
           @click.capture="recordSettingAction"
         >
-          <h2 v-if="activeTab !== 'search' && activeTab !== 'about'" class="settings-page-title">
+          <h2 v-if="!singlePane && activeTab !== 'search' && activeTab !== 'about'" class="settings-page-title">
             {{ t(settingsTabLabels[activeTab]) }}
           </h2>
           <SettingsSearch
@@ -603,7 +713,27 @@ function handleDiscoverAll() {
             @update:model-value="setQuery"
             @select="selectSearchResult"
             @suggest="useSuggestion"
-          />
+          >
+            <nav v-if="singlePane" class="settings-categories" :aria-label="t('setting.tab.settingsTitle')">
+              <div v-for="group in phoneGroups" :key="group[0]" class="category-group">
+                <button v-for="tab in group" :key="tab" :data-category="tab" type="button" @click="selectSettingsTab(tab)">
+                  <span class="category-icon">
+                    <component :is="tabIcons[tab]" :size="19" weight="bold" aria-hidden="true" />
+                  </span>
+                  <span class="flex-1">{{ t(settingsTabLabels[tab]) }}</span>
+                  <PhCaretRight :size="15" class="text-text-tertiary" aria-hidden="true" />
+                </button>
+              </div>
+            </nav>
+          </SettingsSearch>
+          <nav v-if="links.length && !detail && activeTab !== 'search'"
+            class="settings-links category-group" :aria-label="t(settingsTabLabels[activeTab])">
+            <button v-for="section in links" :key="section.id" type="button" @click="switchSection(section.id)">
+              <span class="flex-1">{{ section.title }}</span>
+              <span v-if="section.summary" class="text-sm text-text-secondary">{{ section.summary }}</span>
+              <PhCaretRight :size="16" class="text-text-tertiary" aria-hidden="true" />
+            </button>
+          </nav>
           <p
             v-if="navigationHint"
             role="status"
@@ -638,11 +768,6 @@ function handleDiscoverAll() {
             @add-feed="handleAddFeed"
             @edit-feed="handleEditFeed"
             @delete-feed="handleDeleteFeed"
-            @batch-delete="handleBatchDelete"
-            @batch-move="handleBatchMove"
-            @batch-add-tags="handleBatchAddTags"
-            @batch-set-image-mode="handleBatchSetImageMode"
-            @batch-unset-image-mode="handleBatchUnsetImageMode"
             @discover-all="handleDiscoverAll"
             @update:settings="updateSettings"
           />
@@ -857,17 +982,153 @@ function handleDiscoverAll() {
   opacity: 0.22;
 }
 
-@media (max-width: 639px) {
+@media (width < 768px) {
+  .settings-links {
+    margin-bottom: 1.125rem;
+  }
+  .category-group.settings-links button + button::before { inset-inline-start: 0.875rem; }
+  .settings-content {
+    padding: 0.875rem 0.75rem calc(1rem + env(safe-area-inset-bottom));
+  }
+
   .settings-window {
+    margin: 0;
+    height: 100dvh;
+    max-height: 100dvh;
     border-radius: 0;
     border: 0;
     --setting-field-width: min(10.5rem, 38vw);
     --settings-row-inline: 0.625rem;
+    --setting-row-height: 3.25rem;
+    --setting-sub-row-height: 3rem;
+    --ui-control-height: 2.75rem;
   }
 
-  .settings-search {
-    grid-column: 1 / -1;
-    grid-row: 2;
+  .settings-header {
+    display: flex;
+    padding: calc(0.25rem + env(safe-area-inset-top)) 0.5rem 0.25rem;
+  }
+
+  .settings-header h3 {
+    flex: 1;
+    padding-inline-start: 0.5rem;
+  }
+
+  .settings-header .overlay-icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .settings-content:has(.settings-search-main) {
+    background: var(--ui-canvas);
+  }
+  .settings-content:has(.settings-search-main)::before { display: none; }
+  .settings-categories {
+    display: grid;
+    gap: 1rem;
+  }
+  .category-group {
+    overflow: hidden;
+    border: 1px solid var(--ui-line);
+    border-radius: 1rem;
+    background: var(--bg-primary);
+  }
+  .category-group button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: 0.875rem;
+    min-height: 3.25rem;
+    padding: 0.5rem 0.875rem;
+    text-align: start;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    --icon-tone: var(--accent-color);
+  }
+  .category-group button + button::before {
+    content: '';
+    position: absolute;
+    inset: 0 0.875rem auto 3.75rem;
+    height: 1px;
+    background: var(--ui-line);
+  }
+  .settings-categories button:is([data-category=reading], [data-category=statistics]) {
+    --icon-tone: var(--overlay-success);
+  }
+  .settings-categories button:is([data-category=ai], [data-category=plugins], [data-category=content]) {
+    --icon-tone: var(--accent-companion);
+  }
+  .settings-categories button[data-category=feeds] { --icon-tone: var(--color-orange-500); }
+  .category-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.625rem;
+    color: var(--icon-tone);
+    background: color-mix(in srgb, var(--icon-tone) 12%, transparent);
+  }
+  .category-group button:active { background: var(--ui-selected); }
+  .settings-header:has(h3:first-child) h3 { font-size: 1.625rem; }
+  .settings-header:has(button:first-child) h3 { text-align: center; padding: 0; font-size: 1.0625rem; overflow-wrap: anywhere; }
+  .settings-header > button:last-child { width: auto; min-width: 44px; padding-inline: 0.375rem; }
+  .settings-header:has(h3:first-child) { background: var(--ui-canvas); border-bottom-color: transparent; }
+  .settings-content :deep(.setting-group-header:has(.font-sample)) { display: none; }
+  .settings-content :deep(.setting-group-label) { color: var(--text-secondary); padding-inline-start: 0.75rem; font-weight: 500; }
+  .settings-content :deep(.setting-group-header:has(.setting-group-actions > button) .setting-group-label) { display: none; }
+  .settings-content :deep(.setting-group:has(.setting-group-actions > button) .setting-group-actions) { width: 100%; }
+  .settings-content :deep(.setting-item:has(.toggle, .select-trigger):active) { background-color: var(--ui-selected); }
+  .settings-content :deep(.setting-group + .setting-group) { margin-top: 1.125rem; }
+  .settings-content :deep(.setting-group + .setting-group[data-detail]) { margin-top: 0; }
+  .settings-content :deep(.setting-group-children) {
+    border-color: var(--ui-line);
+    border-radius: 1rem;
+    box-shadow: none;
+  }
+  .settings-content :deep(.setting-item-copy > .setting-glyph:not(.plugin-settings *)) { display: none; }
+  .settings-content :deep(.setting-item-copy .text-sm) { font-size: 0.9375rem; }
+  .settings-content :deep(.setting-inline-value:has(> .select-container)) {
+    --setting-field-width: 100%;
+    flex: 0 1 48%;
+    width: 48%;
+    min-width: min(7rem, 100%);
+    padding: 0;
+  }
+  .settings-content :deep(.setting-inline-value > .select-container .select-trigger) {
+    background: transparent;
+    border: 0;
+    padding-inline: 0;
+    box-shadow: none;
+    color: var(--ui-accent-text);
+  }
+  .settings-content :deep(.setting-inline-value .select-text) {
+    text-align: end;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.3;
+    font-size: 0.875rem;
+  }
+  .settings-content :deep(.setting-item-copy),
+  .settings-content :deep(.sub-setting-item-copy) { min-width: 0; }
+  .settings-content :deep(.setting-inline-value:has(.select-text.long-value)) {
+    flex: 1 0 100%;
+  }
+  .settings-content :deep(.setting-inline-value .select-text.long-value) {
+    text-align: start;
+  }
+  .settings-content :deep(.setting-inline-value > .stepper) {
+    border: 0;
+    box-shadow: none;
+    background: var(--overlay-inset);
+  }
+  .settings-content :deep(.setting-inline-value:has(> .theme-choices)) { flex-basis: 100%; }
+  .settings-content :deep(.setting-item:has(> .setting-inline-value > .theme-choices)) { padding-top: 0.875rem; }
+  .settings-window { --settings-row-inline: 0.875rem; --setting-row-padding: 0.625rem; }
+  @media (min-width: 560px) {
+    .settings-categories { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .category-group:nth-child(2) { grid-area: 1 / 2 / 3; }
   }
 }
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ContextMenuTrigger from '@/components/common/ContextMenuTrigger.vue';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { PhCheckSquare, PhCircle, PhSquare, PhStar, PhClock } from '@phosphor-icons/vue';
@@ -50,33 +51,39 @@ const hasTranslation = computed(
     ]"
     @click="emit('click', $event)"
     @contextmenu="emit('contextmenu', $event)"
-    @mouseenter="hover.enter"
-    @mouseleave="hover.leave"
+    @pointerenter="hover.enter"
+    @pointerleave="hover.leave"
   >
     <td v-for="column in columns" :key="column" class="px-3 py-2 text-sm align-middle">
-      <button
-        v-if="column === 'title'"
-        class="flex w-full items-center gap-2 truncate text-left focus-visible:outline-2 focus-visible:outline-accent"
-        :title="article.title"
-        :aria-current="isActive ? 'true' : undefined"
-        @click.stop="emit('click', $event)"
-      >
-        <span v-if="selectionMode" class="shrink-0 text-accent" aria-hidden="true">
-          <PhCheckSquare v-if="selected" :size="17" weight="fill" />
-          <PhSquare v-else :size="17" />
-        </span>
-        <span
-          class="min-w-0 truncate"
-          :class="{ 'font-semibold text-[var(--ui-accent-text)]': selected }"
+      <div v-if="column === 'title'" class="flex items-center">
+        <button
+          class="flex w-full items-center gap-2 truncate text-left focus-visible:outline-2 focus-visible:outline-accent"
+          :title="article.title"
+          :aria-current="isActive ? 'true' : undefined"
+          @click.stop="emit('click', $event)"
         >
-          <span v-if="hasTranslation">{{ article.translated_title }}</span>
+          <span v-if="selectionMode" class="shrink-0 text-accent" aria-hidden="true">
+            <PhCheckSquare v-if="selected" :size="17" weight="fill" />
+            <PhSquare v-else :size="17" />
+          </span>
           <span
-            v-if="!hasTranslation || !settings.translation_only_mode"
-            :class="hasTranslation ? 'ml-2 text-text-secondary font-normal' : ''"
-            >{{ article.title }}</span
+            class="min-w-0 truncate"
+            :class="{ 'font-semibold text-[var(--ui-accent-text)]': selected }"
           >
-        </span>
-      </button>
+            <span v-if="hasTranslation">{{ article.translated_title }}</span>
+            <span
+              v-if="!hasTranslation || !settings.translation_only_mode"
+              :class="hasTranslation ? 'ml-2 text-text-secondary font-normal' : ''"
+              >{{ article.title }}</span
+            >
+          </span>
+        </button>
+        <ContextMenuTrigger
+          v-if="!selectionMode && !disabled"
+          :subject="article.translated_title || article.title"
+          @open="emit('contextmenu', $event)"
+        />
+      </div>
       <span
         v-else-if="column === 'feed'"
         class="block truncate font-normal"

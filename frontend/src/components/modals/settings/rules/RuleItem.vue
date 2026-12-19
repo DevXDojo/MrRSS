@@ -1,7 +1,13 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue';
+import BaseModal from '@/components/common/BaseModal.vue';
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { useI18n } from 'vue-i18n';
 import {
   PhDotsSixVertical,
+  PhDotsThree,
+  PhArrowUp,
+  PhArrowDown,
   PhFunnel,
   PhListChecks,
   PhPlay,
@@ -29,13 +35,18 @@ interface Props {
   isDragOver?: boolean;
   isDropBefore?: boolean;
   disabled?: boolean;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
 }
 
 defineProps<Props>();
+const showActions = ref(false);
+watch(mobileControls, () => { showActions.value = false; });
 
 const emit = defineEmits<{
   'toggle-enabled': [];
   apply: [];
+  move: [direction: number];
   edit: [event: MouseEvent];
   delete: [];
   'drag-start': [event: DragEvent];
@@ -128,7 +139,7 @@ function formatActions(rule: Rule): string {
       :class="{
         dragging: isDragging,
       }"
-      :draggable="!disabled"
+      :draggable="!disabled && !mobileControls"
       @dragstart="emit('drag-start', $event)"
       @dragend="emit('drag-end')"
       @dragover="emit('drag-over', $event)"
@@ -137,11 +148,18 @@ function formatActions(rule: Rule): string {
     >
       <div class="flex flex-wrap items-center gap-2">
         <!-- Drag Handle -->
-        <div class="drag-handle" @mousedown.stop>
+        <div v-if="!mobileControls" class="drag-handle" @mousedown.stop>
           <PhDotsSixVertical :size="16" aria-hidden="true" />
         </div>
 
-        <div class="min-w-[min(9rem,100%)] flex-1">
+        <component
+          :is="mobileControls ? 'button' : 'div'"
+          class="min-w-0 flex-1 text-start"
+          :type="mobileControls ? 'button' : undefined"
+          :disabled="mobileControls && disabled"
+          :aria-haspopup="mobileControls ? 'dialog' : undefined"
+          @click="mobileControls && emit('edit', $event)"
+        >
           <div class="truncate text-sm font-medium" :class="{ 'text-text-secondary': !rule.enabled }">
             {{ rule.name || t('modal.rule.rules') + ' #' + rule.id }}
           </div>
@@ -156,43 +174,79 @@ function formatActions(rule: Rule): string {
               {{ formatActions(rule) }}
             </span>
           </div>
-        </div>
+        </component>
 
-        <div class="ml-auto flex items-center gap-1">
-        <ToggleControl
-          :model-value="rule.enabled"
-          :disabled="disabled"
-          :aria-label="rule.name || t('modal.rule.rules')"
-          @update:model-value="emit('toggle-enabled')"
-        />
-
-          <button
-            type="button"
-            class="setting-icon-action"
-            :disabled="isApplying"
-            :title="t('setting.rule.applyRuleNow')"
-            :aria-label="t('setting.rule.applyRuleNow')"
-            @click="emit('apply')"
-          >
-            <PhPlay v-if="!isApplying" :size="16" />
-            <span v-else class="animate-spin text-sm">⟳</span>
-          </button>
-          <button type="button" class="setting-icon-action" :title="t('modal.rule.editRule')" :aria-label="t('modal.rule.editRule')" aria-haspopup="dialog" :disabled="disabled" @click="emit('edit', $event)">
-            <PhPencil :size="16" />
-          </button>
-          <button
-            type="button"
-            class="setting-icon-action setting-icon-action-danger"
-            :title="t('modal.rule.deleteRule')"
-            :aria-label="t('modal.rule.deleteRule')"
+        <div class="rule-actions ml-auto flex flex-wrap items-center gap-1">
+          <ToggleControl
+            :model-value="rule.enabled"
             :disabled="disabled"
-            @click="emit('delete')"
-          >
-            <PhTrash :size="16" />
+            :aria-label="rule.name || t('modal.rule.rules')"
+            @update:model-value="emit('toggle-enabled')"
+          />
+
+          <button v-if="mobileControls" type="button" class="rule-more setting-icon-action"
+            :aria-label="t('article.list.more') + ' · ' + rule.name" aria-haspopup="dialog"
+            :disabled="disabled" @click="showActions = true">
+            <PhDotsThree :size="22" weight="bold" />
           </button>
+          <template v-else>
+            <button
+              type="button"
+              class="setting-icon-action"
+              :disabled="isApplying"
+              :title="t('setting.rule.applyRuleNow')"
+              :aria-label="t('setting.rule.applyRuleNow')"
+              @click="emit('apply')"
+            >
+              <PhPlay v-if="!isApplying" :size="16" />
+              <span v-else class="animate-spin text-sm">⟳</span>
+            </button>
+            <button type="button" class="setting-icon-action" :title="t('modal.rule.editRule')" :aria-label="t('modal.rule.editRule')" aria-haspopup="dialog" :disabled="disabled" @click="emit('edit', $event)">
+              <PhPencil :size="16" />
+            </button>
+            <button
+              type="button"
+              class="setting-icon-action setting-icon-action-danger"
+              :title="t('modal.rule.deleteRule')"
+              :aria-label="t('modal.rule.deleteRule')"
+              :disabled="disabled"
+              @click="emit('delete')"
+            >
+              <PhTrash :size="16" />
+            </button>
+          </template>
         </div>
       </div>
     </div>
+    <Teleport to="body">
+      <BaseModal v-if="showActions" size="md" :title="rule.name || t('modal.rule.rules')"
+        close-on-click-outside @close="showActions = false">
+        <div class="rule-sheet p-2">
+          <button type="button" class="overlay-menu-item" :disabled="disabled"
+            @click="showActions = false; emit('edit', $event)">
+            <PhPencil :size="19" /> {{ t('modal.rule.editRule') }}
+          </button>
+          <button type="button" class="overlay-menu-item" :disabled="disabled || isApplying"
+            @click="showActions = false; emit('apply')">
+            <PhPlay :size="19" /> {{ t('setting.rule.applyRuleNow') }}
+          </button>
+          <template v-if="canMoveUp || canMoveDown">
+            <button type="button" class="move-rule overlay-menu-item" :disabled="disabled || !canMoveUp"
+              @click="showActions = false; emit('move', -1)">
+              <PhArrowUp :size="19" /> {{ t('modal.rule.moveUp') }}
+            </button>
+            <button type="button" class="move-rule overlay-menu-item" :disabled="disabled || !canMoveDown"
+              @click="showActions = false; emit('move', 1)">
+              <PhArrowDown :size="19" /> {{ t('modal.rule.moveDown') }}
+            </button>
+          </template>
+          <button type="button" class="overlay-menu-item is-danger" :disabled="disabled"
+            @click="showActions = false; emit('delete')">
+            <PhTrash :size="19" /> {{ t('modal.rule.deleteRule') }}
+          </button>
+        </div>
+      </BaseModal>
+    </Teleport>
   </div>
 </template>
 
@@ -291,5 +345,16 @@ function formatActions(rule: Rule): string {
   to {
     transform: rotate(360deg);
   }
+}
+.rule-sheet button {
+  width: 100%;
+  min-height: 48px;
+  gap: 0.75rem;
+}
+
+@media (width < 768px), (pointer: coarse) {
+  .rule-item { padding: 0.75rem 0.375rem 0.75rem 0.875rem; }
+  .rule-item button.text-start { min-height: 44px; }
+  .rule-item .rule-detail { overflow-wrap: anywhere; white-space: normal; }
 }
 </style>

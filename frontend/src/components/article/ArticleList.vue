@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { withShortcut } from '@/composables/ui/shortcutBindings';
+import { useTouchHold } from '@/composables/ui/useTouchHold';
+import { useModalClose } from '@/composables/ui/useModalClose';
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { useAppStore, type ArticleSortOrder } from '@/stores/app';
 import { useI18n } from 'vue-i18n';
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick, useId, useTemplateRef, type Ref } from 'vue';
 import {
   PhArrowClockwise,
+  PhMagnifyingGlass,
   PhList,
   PhSpinner,
   PhTrash,
@@ -88,8 +92,44 @@ let cardHighlightTimer: ReturnType<typeof setTimeout> | null = null;
 // Track if user has scrolled to bottom
 const hasScrolledToBottom = ref(false);
 
+const props = defineProps<{
+  isSidebarOpen?: boolean;
+  singlePane?: boolean;
+  reading?: boolean;
+}>();
+
+const mobileSelection = computed(() => props.singlePane && selectionMode.value);
+const searching = ref(false);
+const searchBar = useTemplateRef<InstanceType<typeof ArticleSearchBar>>('searchBar');
+function beginSearch() {
+  searching.value = true;
+  void nextTick(() => searchBar.value?.focus());
+}
+function exitSearch() {
+  searchBar.value?.clearSearch();
+  searching.value = false;
+}
+defineExpose({ selecting: selectionMode, searching, exitSearch });
+watch(() => props.singlePane, (single) => {
+  if (single && isSearchActive.value) searching.value = true;
+});
+watch(() => store.currentFilter, () => { if (props.singlePane && searching.value) exitSearch(); });
+useModalClose(exitSelectionMode, undefined, () => selectionMode.value && mobileControls.value);
+const hold = useTouchHold('[data-article-id]', (row) => {
+  if (showingPrevious.value || isApplyingSelection.value || store.isLoading || isFilterLoading.value) return false;
+  const id = Number(row.dataset.articleId);
+  if (!visibleArticles.value.some((article) => article.id === id)) return false;
+  const range = selectionMode.value && selectionAnchor !== null;
+  enterSelectionMode(false);
+  toggleArticleSelection(id, range);
+  return true;
+});
+
 // Layout mode computed
-const layoutMode = computed(() => settings.value.layout_mode || 'normal');
+const layoutMode = computed(() => {
+  const mode = settings.value.layout_mode || 'normal';
+  return props.singlePane && mode === 'table' ? 'normal' : mode;
+});
 const isCardMode = computed(() => layoutMode.value === 'card');
 const isTableMode = computed(() => layoutMode.value === 'table');
 const tableColumns = computed(() => parseArticleTableColumns(settings.value.article_table_columns));
@@ -111,14 +151,9 @@ async function scrollPendingFeedArticleIntoView(): Promise<void> {
 
 function onArticleFeedSelected(): void {
   pendingFeedArticleId.value = store.currentArticleId;
+  if (props.singlePane) store.currentArticleId = null;
   void scrollPendingFeedArticleIntoView();
 }
-
-interface Props {
-  isSidebarOpen?: boolean;
-}
-
-defineProps<Props>();
 
 const emit = defineEmits<{
   toggleSidebar: [];
@@ -215,7 +250,7 @@ function handleSearchClear() {
   }
 }
 
-const { showArticleContextMenu } = useArticleActions(
+const { showArticleContextMenu, handleArticleAction } = useArticleActions(
   t,
   defaultViewMode,
   async () => {
@@ -226,7 +261,49 @@ const { showArticleContextMenu } = useArticleActions(
 );
 const { onContextMenu: showSelectionContextMenu } = useArticleSelectionMenu(listRef);
 
+// Let the browser arbitrate horizontal reveal and vertical scrolling. Keep a
+// single row open and dismiss it before a tap can navigate to another article.
+let revealedRow: HTMLElement | null = null;
+const pendingSwipeAction = ref<number | null>(null);
+function closeRevealedRow() {
+  if (revealedRow) revealedRow.scrollLeft = 0;
+  revealedRow = null;
+}
+
+function onRowScroll(event: Event) {
+  const row = event.currentTarget as HTMLElement;
+  if (row.scrollLeft === 0) {
+    if (revealedRow === row) revealedRow = null;
+    return;
+  }
+  hold.pointercancel();
+  if (revealedRow !== row) closeRevealedRow();
+  revealedRow = row;
+}
+
+function onRowTap(event: MouseEvent) {
+  if (!revealedRow || (event.target instanceof Element && event.target.closest('button'))) return;
+  if (revealedRow.isConnected && revealedRow.scrollLeft) event.stopPropagation();
+  closeRevealedRow();
+}
+
+watch([selectionMode, searching, layoutMode, () => props.singlePane, () => store.currentFilter], closeRevealedRow);
+
+async function quickAction(article: Article, action: 'toggleFavorite' | 'toggleReadLater') {
+  closeRevealedRow();
+  if (pendingSwipeAction.value !== null || showingPrevious.value) return;
+  pendingSwipeAction.value = article.id;
+  try {
+    await handleArticleAction(action, article, action === 'toggleFavorite'
+      ? () => { void store.fetchFilterCounts(); }
+      : undefined);
+  } finally {
+    pendingSwipeAction.value = null;
+  }
+}
+
 function handleArticleContextMenu(event: MouseEvent, article: Article): void {
+  closeRevealedRow();
   if (showingPrevious.value || selectionMode.value) {
     event.preventDefault();
     return;
@@ -294,9 +371,20 @@ const batchActionOptions = computed(() =>
   batchActions.map(({ value, label }) => ({ value, label: t(`article.action.${label}`) }))
 );
 
+// Mixed selections default to adding a state. Offer removal once all selected
+// articles have it, without asking the user to pick from six opposite actions.
+const quickActions = computed(() => {
+  const selected = visibleArticles.value.filter((article) => selectedArticleIds.value.has(article.id));
+  return [
+    selected.length && selected.every((a) => a.is_read) ? batchActions[1] : batchActions[0],
+    selected.length && selected.every((a) => a.is_favorite) ? batchActions[3] : batchActions[2],
+    selected.length && selected.every((a) => a.is_read_later) ? batchActions[5] : batchActions[4],
+  ];
+});
+
 function enterSelectionMode(keyboard: boolean): void {
   selectionMode.value = true;
-  if (keyboard) void nextTick(() => selectVisibleButton.value?.focus({ preventScroll: true }));
+  if (keyboard || props.singlePane) void nextTick(() => selectVisibleButton.value?.focus({ preventScroll: true }));
 }
 
 function exitSelectionMode(): void {
@@ -307,7 +395,7 @@ function exitSelectionMode(): void {
 
 function closeSelectionFromToolbar(): void {
   exitSelectionMode();
-  articleMoreMenu.value?.focusTrigger();
+  void nextTick(() => articleMoreMenu.value?.focusTrigger?.());
 }
 
 function toggleArticleSelection(articleId: number, withRange: boolean): void {
@@ -480,6 +568,7 @@ async function markArticleAfterScroll(articleId: number): Promise<void> {
   const article = filteredArticles.value.find((item) => item.id === articleId);
   if (
     !settings.value.scroll_mark_as_read ||
+    selectionMode.value ||
     resettingListScroll.value ||
     showingPrevious.value ||
     store.isLoading ||
@@ -952,6 +1041,7 @@ const SCROLL_THRESHOLD = 400; // Increased from 200 to 400 for better UX
 // Keeps the rendered window in sync on every scroll event; the load-more check
 // stays throttled inside handleScroll.
 function onListScroll(event: Event): void {
+  closeRevealedRow();
   updateListWindow();
   handleScroll(event);
 }
@@ -1011,6 +1101,31 @@ async function handleApplyFilters(filters: typeof activeFilters.value): Promise<
 }
 
 // Actions
+const pull = ref(0);
+let pullStart: { x: number; y: number } | undefined;
+function startPull(event: TouchEvent) {
+  cancelPull();
+  if (!props.singlePane || listRef.value?.scrollTop !== 0 || event.touches.length !== 1 ||
+    selectionMode.value || searching.value || store.refreshProgress.isRunning || store.isLoading) return;
+  pullStart = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+}
+function trackPull(event: TouchEvent) {
+  if (!pullStart) return;
+  if (event.touches.length !== 1 || (listRef.value?.scrollTop ?? 0) > 0 || selectionMode.value) return cancelPull();
+  const dx = event.touches[0].clientX - pullStart.x;
+  const dy = event.touches[0].clientY - pullStart.y;
+  if (dy < -5 || Math.abs(dx) > Math.max(10, dy)) return cancelPull();
+  pull.value = Math.max(0, Math.min(1, (dy - 10) / 80));
+}
+function cancelPull() {
+  pullStart = undefined;
+  pull.value = 0;
+}
+function finishPull() {
+  if (pull.value === 1 && !selectionMode.value && !store.refreshProgress.isRunning) void refreshArticles();
+  cancelPull();
+}
+
 async function refreshArticles(): Promise<void> {
   // Save current scroll position and set refreshing state
   if (listRef.value) {
@@ -1316,14 +1431,25 @@ async function reloadArticleOrder(): Promise<void> {
 
 <template>
   <section
+    :inert="reading"
     :aria-busy="store.isLoading || isFilterLoading"
     :class="[
       'article-list flex flex-col w-full border-r border-border bg-bg-primary shrink-0 h-full',
       { 'card-mode': isCardMode, 'table-mode': isTableMode },
     ]"
   >
-    <div class="px-3 sm:px-4">
-      <div class="flex min-h-10 items-center justify-between gap-2 py-2">
+    <div class="list-heading px-3 sm:px-4">
+      <div v-show="!mobileSelection && !(singlePane && searching)" class="list-title-row flex min-h-10 items-center justify-between gap-2 py-2">
+        <button
+          v-if="singlePane"
+          class="toolbar-button"
+          :title="t('shortcut.toggle.sidebar')"
+          :aria-label="t('sidebar.activity.expandFeedList')"
+          :aria-expanded="isSidebarOpen"
+          @click="emit('toggleSidebar')"
+        >
+          <PhList :size="22" />
+        </button>
         <h3
           class="m-0 text-base sm:text-lg font-bold text-[var(--ui-heading)] truncate flex-1"
           :title="articleListTitle"
@@ -1333,7 +1459,7 @@ async function reloadArticleOrder(): Promise<void> {
         <div class="flex items-center gap-0.5 sm:gap-1">
           <!-- Clear Read Later button - only shown when viewing Read Later list -->
           <button
-            v-if="store.currentFilter === 'readLater'"
+            v-if="!singlePane && store.currentFilter === 'readLater'"
             class="toolbar-button is-danger"
             :title="t('common.clearReadLater')"
             @click="clearReadLater"
@@ -1341,6 +1467,7 @@ async function reloadArticleOrder(): Promise<void> {
             <PhTrash :size="18" class="sm:w-5 sm:h-5" />
           </button>
           <button
+            v-if="!singlePane"
             class="toolbar-button"
             :title="withShortcut(t('article.action.markAllRead'), 'markAllRead')"
             :disabled="isMarkingAllRead || store.isLoading || isFilterLoading"
@@ -1349,7 +1476,7 @@ async function reloadArticleOrder(): Promise<void> {
             <PhCheckCircle :size="18" class="sm:w-5 sm:h-5" />
           </button>
           <button
-            v-if="store.currentFilter !== 'favorites'"
+            v-if="!singlePane && store.currentFilter !== 'favorites'"
             class="toolbar-button"
             :aria-pressed="store.showOnlyUnread"
             :title="
@@ -1365,8 +1492,20 @@ async function reloadArticleOrder(): Promise<void> {
               :weight="store.showOnlyUnread ? 'fill' : 'regular'"
             />
           </button>
+          <button v-if="singlePane" class="toolbar-button" :aria-label="t('localSearch.label')" @click="beginSearch">
+            <PhMagnifyingGlass :size="21" />
+          </button>
           <ArticleListMoreMenu
             ref="articleMoreMenu"
+            :mobile="singlePane"
+            :unread-only="store.showOnlyUnread"
+            :can-filter-unread="store.currentFilter !== 'favorites'"
+            :can-clear="store.currentFilter === 'readLater'"
+            :mark-disabled="isMarkingAllRead || store.isLoading || isFilterLoading"
+            @mark="markAllAsRead"
+            @clear="clearReadLater"
+            @unread="store.toggleShowOnlyUnread()"
+            @refresh="refreshArticles"
             :sort-order="store.articleSortOrder"
             :group-by="store.articleGroupBy"
             :filter-count="activeFilters.length"
@@ -1384,15 +1523,16 @@ async function reloadArticleOrder(): Promise<void> {
             @select="selectionMode ? exitSelectionMode() : enterSelectionMode($event)"
           />
           <div
+            v-if="!singlePane"
             class="relative"
-            @mouseenter="onRefreshTooltipShow"
-            @mouseleave="onRefreshTooltipHide"
+            @pointerenter="$event.pointerType === 'mouse' && onRefreshTooltipShow()"
+            @pointerleave="onRefreshTooltipHide"
           >
             <button
               class="toolbar-button"
               :title="withShortcut(t('article.action.refresh'), 'refreshFeeds')"
               :aria-describedby="showRefreshTooltip ? refreshTooltipId : undefined"
-              @focus="onRefreshTooltipShow"
+              @focus="!mobileControls && onRefreshTooltipShow()"
               @blur="onRefreshTooltipHide"
               @keydown.esc="onRefreshTooltipEscape"
               @click="refreshArticles"
@@ -1520,19 +1660,11 @@ async function reloadArticleOrder(): Promise<void> {
               </div>
             </Transition>
           </div>
-          <button
-            class="toolbar-button md:hidden"
-            :title="t('shortcut.toggle.sidebar')"
-            :aria-expanded="isSidebarOpen"
-            @click="emit('toggleSidebar')"
-          >
-            <PhList :size="18" class="sm:w-5 sm:h-5" />
-          </button>
         </div>
       </div>
       <div
         v-if="selectionMode"
-        class="overlay-divider flex flex-wrap items-center gap-x-2 border-t py-2"
+        class="selection-heading overlay-divider flex flex-wrap items-center gap-x-2 border-t py-2"
         @keydown.enter.stop
         @keydown.space.stop
       >
@@ -1554,6 +1686,7 @@ async function reloadArticleOrder(): Promise<void> {
         </span>
         <div class="ml-auto flex items-center gap-1">
           <BaseSelect
+            v-if="!mobileSelection"
             :model-value="''"
             :options="batchActionOptions"
             :placeholder="t('article.action.batchActions')"
@@ -1574,9 +1707,17 @@ async function reloadArticleOrder(): Promise<void> {
 
     <TranslationQueueStatus v-if="translationSettings.enabled" class="px-3 py-2" />
 
-    <ArticleSearchBar @search="handleSearchResults" @clear="handleSearchClear" />
+    <div v-show="!singlePane || (searching && !mobileSelection)" class="article-search">
+      <ArticleSearchBar ref="searchBar" @search="handleSearchResults" @clear="handleSearchClear" />
+      <button v-if="singlePane" class="text-accent text-sm" @click="exitSearch">{{ t('common.cancel') }}</button>
+    </div>
 
     <div class="relative flex-1 min-h-0 min-w-0" :class="{ 'cursor-wait': showingPrevious }">
+      <div v-if="singlePane && (pull || store.refreshProgress.isRunning)" class="pull-indicator"
+        :style="{ transform: 'translateY(' + (pull ? 48 * pull - 44 : 4) + 'px)' }"
+        role="status" :aria-label="t('article.action.refresh')">
+        <PhArrowClockwise :size="20" :class="{ 'animate-spin': !pull }" :style="{ transform: 'rotate(' + (pull * 300) + 'deg)' }" />
+      </div>
       <div
         v-if="showLoadingIndicator"
         class="absolute inset-x-0 top-0 z-20 flex items-center justify-center gap-2 bg-bg-primary/95 px-3 py-2 text-sm text-text-secondary"
@@ -1588,6 +1729,17 @@ async function reloadArticleOrder(): Promise<void> {
       <div
         ref="listRef"
         class="h-full overflow-y-scroll article-list-scroll"
+        @touchstart.passive="startPull"
+        @touchmove.passive="trackPull"
+        @touchend="finishPull"
+        @touchcancel="cancelPull"
+        @pointerdown="hold.pointerdown"
+        @pointermove="hold.pointermove"
+        @pointerup="hold.pointerup"
+        @pointercancel="hold.pointercancel"
+        @contextmenu.capture="hold.intercept"
+        @click.capture="hold.intercept"
+        @scroll.passive="hold.scroll"
         :class="{ 'pointer-events-none': showingPrevious }"
         :inert="showingPrevious || undefined"
         @scroll="onListScroll"
@@ -1711,7 +1863,7 @@ async function reloadArticleOrder(): Promise<void> {
           </template>
         </div>
         <!-- Normal/Compact mode: list layout -->
-        <div v-else class="article-list-container">
+        <div v-else class="article-list-container" @click.capture="onRowTap">
           <template v-for="article in windowItems" :key="article.id">
             <h4
               v-if="groupStarts.has(article.id)"
@@ -1719,7 +1871,8 @@ async function reloadArticleOrder(): Promise<void> {
             >
               {{ groupLabel(article) }}
             </h4>
-            <div class="min-w-0">
+            <div class="min-w-0" :class="{ 'swipe-row': singlePane && !selectionMode && !showingPrevious }"
+              @scroll.passive="onRowScroll">
               <ArticleItem
                 :disabled="showingPrevious"
                 :article="article"
@@ -1731,6 +1884,18 @@ async function reloadArticleOrder(): Promise<void> {
                 @observe-element="(element) => observeListArticle(element, article.id)"
                 @hover-mark-as-read="handleHoverMarkAsRead"
               />
+              <div v-if="singlePane && !selectionMode && !showingPrevious" class="row-actions">
+                <button type="button" :aria-pressed="article.is_favorite" :disabled="pendingSwipeAction !== null"
+                  @click="quickAction(article, 'toggleFavorite')">
+                  <PhStar :size="21" :weight="article.is_favorite ? 'fill' : 'regular'" />
+                  {{ t('sidebar.activity.tabs.favorites') }}
+                </button>
+                <button type="button" :aria-pressed="article.is_read_later" :disabled="pendingSwipeAction !== null"
+                  @click="quickAction(article, 'toggleReadLater')">
+                  <PhClock :size="21" :weight="article.is_read_later ? 'fill' : 'regular'" />
+                  {{ t('sidebar.activity.tabs.readLater') }}
+                </button>
+              </div>
             </div>
           </template>
         </div>
@@ -1751,7 +1916,7 @@ async function reloadArticleOrder(): Promise<void> {
           leave-from-class="opacity-100 translate-y-0"
           leave-to-class="opacity-0 translate-y-2"
         >
-          <div v-if="shouldShowBottomMarkAllRead" class="mx-3 mb-3 pt-6 pb-3 text-center">
+          <div v-if="shouldShowBottomMarkAllRead && !selectionMode" class="mx-3 mb-3 pt-6 pb-3 text-center">
             <button
               class="overlay-button overlay-primary"
               :disabled="isMarkingAllRead"
@@ -1773,6 +1938,18 @@ async function reloadArticleOrder(): Promise<void> {
           <PhSpinner :size="20" class="animate-spin sm:w-6 sm:h-6" />
         </div>
       </div>
+    </div>
+    <div v-if="mobileSelection" class="selection-actions" :aria-busy="isApplyingSelection">
+      <button
+        v-for="(action, index) in quickActions"
+        :key="action.value"
+        type="button"
+        :disabled="!selectedArticleCount || isApplyingSelection"
+        @click="applySelection(action.value)"
+      >
+        <component :is="[PhCheckCircle, PhStar, PhClock][index]" :size="21" :weight="action.enabled ? 'regular' : 'fill'" />
+        {{ t('article.action.' + action.label) }}
+      </button>
     </div>
   </section>
 
@@ -1812,6 +1989,72 @@ async function reloadArticleOrder(): Promise<void> {
 
 <style scoped>
 @reference "../../style.css";
+@media (width < 768px) {
+  .article-list {
+    border-right: none;
+  }
+
+  .article-list-scroll { overscroll-behavior-y: contain; -webkit-touch-callout: none; }
+  .list-heading {
+    padding-inline: 0.5rem;
+    border-bottom: 1px solid var(--ui-line);
+  }
+  .list-title-row h3 { font-size: 1.1875rem; letter-spacing: -0.02em; }
+  .article-search {
+    display: flex;
+    align-items: start;
+    gap: 0.75rem;
+    padding: 0.5rem 1rem 0.5rem 0.75rem;
+  }
+  .article-search > div { flex: 1; min-width: 0; border-bottom: 0; }
+  .article-search > button { height: 44px; }
+  .article-search :deep(.list-search-row) { border: 0; border-radius: 0.875rem; overflow: hidden; }
+  .selection-heading { padding: 0.375rem 0; border: 0; }
+  .selection-heading > button { max-width: 48%; font-size: 0.8125rem; }
+  .selection-heading > span { font-size: 0.875rem; color: var(--ui-accent-text); font-weight: 600; }
+  .selection-actions {
+    display: flex;
+    border-top: 1px solid var(--ui-line);
+    padding: 0.375rem 0.5rem calc(0.375rem + env(safe-area-inset-bottom));
+  }
+  .selection-actions button {
+    display: grid;
+    flex: 1 1 0;
+    gap: 0.25rem;
+    min-height: 50px;
+    align-content: center;
+    justify-items: center;
+    color: var(--ui-accent-text);
+    font-size: 0.75rem;
+  }
+  .selection-actions button:disabled { opacity: 0.45; }
+  .pull-indicator {
+    position: absolute;
+    top: 0;
+    left: calc(50% - 20px);
+    pointer-events: none;
+    z-index: 5;
+    display: grid;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--ui-accent-text);
+    background: var(--bg-primary);
+    box-shadow: 0 2px 12px var(--ui-hairline);
+  }
+
+  .list-heading > div:first-child {
+    gap: 0.25rem;
+    padding-block: 0.375rem;
+  }
+
+  .list-heading :deep(.toolbar-button) {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 .article-empty > svg {
   width: 2.75rem;
   height: 2.75rem;
@@ -1854,7 +2097,7 @@ async function reloadArticleOrder(): Promise<void> {
 }
 @media (min-width: 768px) {
   .article-list {
-    width: min(var(--article-list-width, 400px), max(280px, calc(100% - 280px)));
+    width: min(var(--article-list-width, 400px), max(280px, calc(100% - 400px)));
   }
 }
 
@@ -1897,6 +2140,41 @@ async function reloadArticleOrder(): Promise<void> {
   to {
     transform: rotate(360deg);
   }
+}
+
+.swipe-row {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+}
+.swipe-row::-webkit-scrollbar { display: none; }
+.swipe-row > :deep(.article-card) {
+  min-width: 0;
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+}
+.row-actions {
+  display: flex;
+  flex: none;
+  scroll-snap-align: end;
+}
+.row-actions button {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.25rem;
+  min-width: 4.75rem;
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ui-accent-text);
+  background: var(--ui-selected);
+}
+.row-actions button:last-child {
+  background: var(--accent-fill);
+  color: var(--accent-contrast, white);
 }
 
 /* Performance optimization: content-visibility for article list */

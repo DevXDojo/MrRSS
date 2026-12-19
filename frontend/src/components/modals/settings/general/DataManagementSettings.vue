@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { ref, onMounted, watch } from 'vue';
 import DataDirectorySettings from './DataDirectorySettings.vue';
 import { useI18n } from 'vue-i18n';
@@ -155,7 +156,7 @@ watch(
     data-setting-id="setting.database.dataManagement"
     :title="t('setting.database.dataManagement')"
   >
-    <DataDirectorySettings />
+    <DataDirectorySettings v-if="!mobileControls" />
     <!-- Article Cleanup -->
     <SettingWithToggle
       data-setting-id="setting.database.autoCleanup"

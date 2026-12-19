@@ -30,12 +30,11 @@ export function useSettingsEditorNavigation() {
   return () => editor?.value?.canLeave() ?? Promise.resolve(true);
 }
 
-export function useSettingsEditorGuard(
+export function useDiscardGuard(
   isDirty: () => boolean,
   isSaving: () => boolean,
   close: () => void
 ) {
-  const host = inject(editorKey, undefined);
   const { t } = useI18n();
   let confirming = false;
 
@@ -66,6 +65,16 @@ export function useSettingsEditorGuard(
     if (await canLeave()) close();
   }
 
+  return { canLeave, dismiss };
+}
+
+export function useSettingsEditorGuard(
+  isDirty: () => boolean,
+  isSaving: () => boolean,
+  close: () => void
+) {
+  const host = inject(editorKey, undefined);
+  const { canLeave, dismiss } = useDiscardGuard(isDirty, isSaving, close);
   const editor = { canLeave };
   if (host) host.value = editor;
   onBeforeUnmount(() => {

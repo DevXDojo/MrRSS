@@ -13,6 +13,7 @@ import {
 } from '@phosphor-icons/vue';
 import type { Feed } from '@/types/models';
 import { useFeedForm } from '@/composables/feed/useFeedForm';
+import { useDiscardGuard } from '@/composables/ui/useSettingsEditorGuard';
 import { useFeedPreview } from '@/composables/feed/useFeedPreview';
 import FeedPreview from './FeedPreview.vue';
 import { useSettings } from '@/composables/core/useSettings';
@@ -27,6 +28,8 @@ import CategorySelector from './parts/CategorySelector.vue';
 import TagSelector from './parts/TagSelector.vue';
 import FeedContentOptions from './parts/FeedContentOptions.vue';
 import AdvancedSettings from './parts/AdvancedSettings.vue';
+import FeedOptionsPanel from './parts/FeedOptionsPanel.vue';
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { useAppStore } from '@/stores/app';
 
 interface Props {
@@ -206,9 +209,31 @@ function backFromPreview() {
   void nextTick(() => previewTrigger.value?.focus());
 }
 
+// A change of source tab alone is navigation. Keep edits in inactive tabs
+// protected as well, including a partially filled custom proxy.
+const fields = [
+  title, url, category, scriptPath, hideFromTimeline, isImageMode, xpathType, xpathItem,
+  xpathItemTitle, xpathItemContent, xpathItemUri, xpathItemAuthor, xpathItemTimestamp,
+  xpathItemTimeFormat, xpathItemThumbnail, xpathItemCategories, xpathItemUid,
+  articleViewMode, proxyMode, proxyType, proxyHost, proxyPort, proxyUsername, proxyPassword,
+  refreshMode, refreshInterval, autoExpandContent, emailAddress, imapServer, imapPort,
+  emailUsername, emailPassword, emailFolder,
+];
+const initialValues = fields.map((field) => field.value);
+const initialTags = [...selectedTags.value];
+const { canLeave, dismiss } = useDiscardGuard(
+  () => window.innerWidth < 768 && (
+    fields.some((field, i) => field.value !== initialValues[i]) ||
+    initialTags.length !== selectedTags.value.length ||
+    initialTags.some((tag) => !selectedTags.value.includes(tag))
+  ),
+  () => isSubmitting.value,
+  close
+);
+
 function canClose() {
   if (isSubmitting.value) return false;
-  if (!showPreview.value) return true;
+  if (!showPreview.value) return canLeave();
   backFromPreview();
   return false;
 }
@@ -570,6 +595,8 @@ const submitButtonText = computed(() => {
           type="button"
           class="overlay-button overlay-secondary"
           :aria-expanded="showAdvancedSettings"
+          :class="{ 'w-full': mobileControls }"
+          :aria-haspopup="mobileControls ? 'dialog' : undefined"
           @click="showAdvancedSettings = !showAdvancedSettings"
         >
           <PhSlidersHorizontal
@@ -579,7 +606,7 @@ const submitButtonText = computed(() => {
           />
           <span>
             {{
-              showAdvancedSettings
+              mobileControls ? t('modal.feed.advanced') : showAdvancedSettings
                 ? t('setting.reading.hideAdvancedSettings')
                 : t('setting.reading.showAdvancedSettings')
             }}
@@ -587,45 +614,45 @@ const submitButtonText = computed(() => {
           <PhCaretDown
             :size="15"
             class="ms-auto motion-safe:transition-transform"
-            :class="{ 'rotate-180': showAdvancedSettings }"
+            :class="{ '-rotate-90': mobileControls, 'rotate-180': !mobileControls && showAdvancedSettings }"
             aria-hidden="true"
           />
         </button>
       </div>
 
-      <!-- Advanced Settings Section (Collapsible) -->
-      <FeedContentOptions
-        v-if="showAdvancedSettings && mode === 'edit' && feed"
-        :feed-id="feed.id"
-      />
-      <AdvancedSettings
-        v-if="showAdvancedSettings"
-        :image-gallery-enabled="imageGalleryEnabled"
-        :is-image-mode="isImageMode"
-        :hide-from-timeline="hideFromTimeline"
-        :article-view-mode="articleViewMode"
-        :auto-expand-content="autoExpandContent"
-        :proxy-mode="proxyMode"
-        :proxy-type="proxyType"
-        :proxy-host="proxyHost"
-        :proxy-port="proxyPort"
-        :proxy-username="proxyUsername"
-        :proxy-password="proxyPassword"
-        :refresh-mode="refreshMode"
-        :refresh-interval="refreshInterval"
-        @update:is-image-mode="isImageMode = $event"
-        @update:hide-from-timeline="hideFromTimeline = $event"
-        @update:article-view-mode="articleViewMode = $event"
-        @update:auto-expand-content="autoExpandContent = $event"
-        @update:proxy-mode="proxyMode = $event"
-        @update:proxy-type="proxyType = $event"
-        @update:proxy-host="proxyHost = $event"
-        @update:proxy-port="proxyPort = $event"
-        @update:proxy-username="proxyUsername = $event"
-        @update:proxy-password="proxyPassword = $event"
-        @update:refresh-mode="refreshMode = $event"
-        @update:refresh-interval="refreshInterval = $event"
-      />
+      <FeedOptionsPanel v-if="showAdvancedSettings" @close="showAdvancedSettings = false">
+        <FeedContentOptions
+          v-if="mode === 'edit' && feed"
+          :feed-id="feed.id"
+        />
+        <AdvancedSettings
+          :image-gallery-enabled="imageGalleryEnabled"
+          :is-image-mode="isImageMode"
+          :hide-from-timeline="hideFromTimeline"
+          :article-view-mode="articleViewMode"
+          :auto-expand-content="autoExpandContent"
+          :proxy-mode="proxyMode"
+          :proxy-type="proxyType"
+          :proxy-host="proxyHost"
+          :proxy-port="proxyPort"
+          :proxy-username="proxyUsername"
+          :proxy-password="proxyPassword"
+          :refresh-mode="refreshMode"
+          :refresh-interval="refreshInterval"
+          @update:is-image-mode="isImageMode = $event"
+          @update:hide-from-timeline="hideFromTimeline = $event"
+          @update:article-view-mode="articleViewMode = $event"
+          @update:auto-expand-content="autoExpandContent = $event"
+          @update:proxy-mode="proxyMode = $event"
+          @update:proxy-type="proxyType = $event"
+          @update:proxy-host="proxyHost = $event"
+          @update:proxy-port="proxyPort = $event"
+          @update:proxy-username="proxyUsername = $event"
+          @update:proxy-password="proxyPassword = $event"
+          @update:refresh-mode="refreshMode = $event"
+          @update:refresh-interval="refreshInterval = $event"
+        />
+      </FeedOptionsPanel>
     </fieldset>
 
     <!-- Footer -->
@@ -643,7 +670,7 @@ const submitButtonText = computed(() => {
         :secondary-button="{
           label: showPreview ? t('common.back') : t('common.cancel'),
           disabled: isSubmitting,
-          onClick: showPreview ? backFromPreview : close,
+          onClick: showPreview ? backFromPreview : dismiss,
         }"
         :primary-button="{
           label: submitButtonText,
@@ -731,8 +758,13 @@ const submitButtonText = computed(() => {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .feed-form :deep(.overlay-tabs) {
+    gap: 0;
+  }
   .feed-form :deep(.overlay-tab) {
-    flex: 1 1 calc(50% - 0.5rem);
+    flex: 1 1 0;
+    flex-direction: column;
+    font-size: 0.8125rem;
   }
 }
 
@@ -745,6 +777,12 @@ const submitButtonText = computed(() => {
   color: var(--accent-color);
   font-size: 0.8125rem;
   font-weight: 550;
+}
+
+@media (width < 768px) {
+  .feed-form { padding-top: 0.25rem; }
+  .source-link { min-height: 44px; }
+  .feed-source-panel :deep(button[aria-pressed]) { min-height: 44px; flex: 1 1 25%; }
 }
 
 .source-link:not(:disabled):hover {

@@ -1,5 +1,6 @@
 import { onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { mobileControls } from './useReaderLayout';
 import { shortcuts, shortcutsEnabled } from './shortcutBindings';
 import { useAppStore } from '@/stores/app';
 import { openInBrowser } from '@/utils/browser';
@@ -194,7 +195,7 @@ export function useKeyboardShortcuts(callbacks: KeyboardShortcutCallbacks) {
   // Keyboard event handler
   function handleKeyboardShortcut(e: KeyboardEvent): void {
     // Skip if shortcuts are disabled
-    if (!shortcutsEnabled.value || e.defaultPrevented || e.isComposing) {
+    if ((mobileControls.value && e.key !== 'Escape') || !shortcutsEnabled.value || e.defaultPrevented || e.isComposing) {
       return;
     }
 

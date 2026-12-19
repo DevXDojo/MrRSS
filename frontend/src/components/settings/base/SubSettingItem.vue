@@ -21,7 +21,7 @@ withDefaults(defineProps<Props>(), {
 
 <template>
   <div
-    class="sub-setting-item"
+    class="sub-setting-item" :data-setting-label="title"
     :class="[customClass, { 'sub-setting-item-editor': layout === 'editor' }]"
   >
     <div
@@ -86,10 +86,6 @@ withDefaults(defineProps<Props>(), {
     min-width: min(5rem, 100%);
   }
 
-  .sub-setting-item:not(.sub-setting-item-editor) :deep(input:not([type='checkbox'])),
-  .sub-setting-item:not(.sub-setting-item-editor) :deep(.select-container) {
-    max-width: min(11rem, 43vw);
-  }
 }
 
 .sub-setting-item:focus-within .sub-setting-item-copy {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { useI18n } from 'vue-i18n';
 import type { SettingsData } from '@/types/settings';
 import { NestedSettingsContainer, SubSettingItem, InputControl, SettingItem, ToggleControl } from '@/components/settings';
@@ -56,14 +57,14 @@ function updateSetting(key: keyof SettingsData, value: any) {
     <!-- Vault Path -->
     <SubSettingItem
       data-setting-id="setting.plugins.obsidian.vaultPath"
-      :title="t('setting.plugins.obsidian.vaultPath')"
+      :title="t(mobileControls ? 'setting.plugins.obsidian.hostVaultPath' : 'setting.plugins.obsidian.vaultPath')"
       layout="editor"
       required
     >
       <InputControl
         :model-value="props.settings.obsidian_vault_path"
         class="font-mono lg:w-80"
-        placeholder="C:\Users\username\Documents\Obsidian Vault"
+        :placeholder="mobileControls ? '/path/to/vault' : 'C:\\Users\\username\\Documents\\Obsidian Vault'"
         width="w-full"
         @update:model-value="updateSetting('obsidian_vault_path', $event)"
       />

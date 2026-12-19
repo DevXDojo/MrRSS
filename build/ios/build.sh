@@ -4,8 +4,8 @@ set -e
 # Build configuration
 APP_NAME="MrRSS"
 BUNDLE_ID="com.mrrss.app"
-VERSION="1.4.5"
-BUILD_NUMBER="1.4.5"
+VERSION="1.4.6"
+BUILD_NUMBER="1.4.6"
 BUILD_DIR="build/ios"
 TARGET="simulator"
 

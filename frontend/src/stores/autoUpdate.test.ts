@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { Call } from '@wailsio/runtime';
 import { useAppStore } from './app';
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { updateRequestHeaders } from '@/utils/updateAuthorization';
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ locale: { value: 'en' } }) }));
@@ -11,9 +12,19 @@ vi.mock('@/composables/core/useSettings', () => ({
 }));
 vi.mock('@wailsio/runtime', () => ({ Call: { ByName: vi.fn(async () => 'desktop-test-token') } }));
 afterEach(() => {
+  mobileControls.value = false;
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+it('skips the desktop update service after a mobile refresh', async () => {
+  setActivePinia(createPinia());
+  mobileControls.value = true;
+  const fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
+  await useAppStore().checkForAppUpdates();
+  expect(fetchMock).not.toHaveBeenCalled();
 });
 
 it('authorizes both automatic download and installation through the native capability', async () => {

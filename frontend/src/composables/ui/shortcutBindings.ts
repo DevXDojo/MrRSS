@@ -1,4 +1,5 @@
 import { ref } from 'vue';
+import { mobileControls } from './useReaderLayout';
 
 export interface KeyboardShortcuts {
   nextArticle: string;
@@ -132,7 +133,7 @@ export function withShortcut(
   label: string,
   actions: keyof KeyboardShortcuts | (keyof KeyboardShortcuts)[]
 ): string {
-  if (!shortcutsEnabled.value) return label;
+  if (mobileControls.value || !shortcutsEnabled.value) return label;
   const keys = [
     ...new Set(
       (Array.isArray(actions) ? actions : [actions])

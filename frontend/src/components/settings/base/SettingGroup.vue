@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { ref, useId } from 'vue';
+import { ref, useId, watch } from 'vue';
 import { PhCaretRight, PhCaretDown } from '@phosphor-icons/vue';
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import SettingInfo from './SettingInfo.vue';
+import { useSettingsSection } from '@/composables/ui/useSettingsSections';
 
 interface Props {
   title: string;
   description?: string;
+  summary?: string;
   plain?: boolean;
+  primary?: boolean;
   collapsible?: boolean;
   defaultCollapsed?: boolean;
 }
@@ -14,18 +18,24 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   description: '',
   plain: false,
+  primary: false,
   collapsible: false,
   defaultCollapsed: false,
 });
 
 const isCollapsed = ref(props.defaultCollapsed);
 const groupId = useId();
+const { visible, isDetail } = useSettingsSection(groupId, props);
+const emit = defineEmits<{ hide: [] }>();
+watch(visible, (shown) => {
+  if (!shown) emit('hide');
+});
 </script>
 
 <template>
-  <section class="setting-group" :aria-labelledby="groupId">
-    <header class="setting-group-header">
-      <h3 :id="groupId" class="setting-group-label">
+  <section v-show="visible" :data-section="groupId" :data-detail="isDetail || undefined" class="setting-group" :aria-label="title">
+    <header v-if="!isDetail || collapsible || description || $slots.description || $slots.actions" class="setting-group-header">
+      <h3 v-if="!isDetail || collapsible" :id="groupId" class="setting-group-label">
         <button
           v-if="collapsible"
           type="button"
@@ -39,7 +49,10 @@ const groupId = useId();
         </button>
         <template v-else>{{ title }}</template>
       </h3>
-      <SettingInfo v-if="description || $slots.description" :label="title">
+      <p v-if="mobileControls && (description || $slots.description)" class="w-full px-1 text-sm leading-relaxed text-text-secondary">
+        <slot name="description">{{ description }}</slot>
+      </p>
+      <SettingInfo v-else-if="description || $slots.description" :label="title">
         <slot name="description">{{ description }}</slot>
       </SettingInfo>
       <div v-if="$slots.actions" class="setting-group-actions">

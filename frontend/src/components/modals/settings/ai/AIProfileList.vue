@@ -361,4 +361,18 @@ function getTestError(profileId: number): string {
     transform: rotate(360deg);
   }
 }
+@media (width < 768px) {
+  .profile-item { padding-block: 0.75rem; }
+  .profile-row > div:last-child { width: 100%; flex-wrap: wrap; }
+  .profile-row .setting-icon-action {
+    display: flex;
+    gap: 0.25rem;
+    justify-content: center;
+    width: auto;
+    flex: 1 1 auto;
+    font-size: 0.8125rem;
+    background: var(--overlay-inset);
+  }
+  .profile-row .setting-icon-action::after { content: attr(aria-label); }
+}
 </style>

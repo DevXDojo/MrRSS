@@ -29,6 +29,7 @@ import {
   PhFolderSimple,
   PhGlobe,
   PhImage,
+  PhList,
   PhLinkSimple,
   PhMagnifyingGlass,
   PhMagnifyingGlassPlus,
@@ -41,12 +42,14 @@ import {
   PhTrash,
 } from '@phosphor-icons/vue';
 import type { ContextMenuItem } from '@/types/context-menu';
+import { useModalClose } from '@/composables/ui/useModalClose';
 
 interface Props {
   items: ContextMenuItem[];
   x: number;
   y: number;
   label?: string;
+  cancelLabel?: string;
   subject?: string;
   anchor?: HTMLElement | null;
 }
@@ -66,6 +69,12 @@ let opener: HTMLElement | null = null;
 function restoreFocus() {
   opener?.focus({ preventScroll: true });
 }
+
+function dismiss() {
+  restoreFocus();
+  emit('close');
+}
+useModalClose(dismiss);
 
 function handleKeyDown(event: KeyboardEvent) {
   if (event.isComposing || event.defaultPrevented) return;
@@ -88,7 +97,8 @@ function handleKeyDown(event: KeyboardEvent) {
   if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
   event.preventDefault();
   event.stopPropagation();
-  const actions = Array.from(menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+  const actions = Array.from(menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
+    .filter((button) => getComputedStyle(button).display !== 'none');
   if (!actions.length) return;
   const current = actions.indexOf(document.activeElement as HTMLButtonElement);
   const direction = event.key === 'ArrowUp' ? -1 : 1;
@@ -122,6 +132,7 @@ const iconComponents: Record<string, Component> = {
   PhFolderSimple,
   PhGlobe,
   PhImage,
+  PhList,
   PhLinkSimple,
   PhMagnifyingGlass,
   PhMagnifyingGlassPlus,
@@ -177,6 +188,7 @@ function handleClickOutside(event: MouseEvent) {
     !menuRef.value.contains(event.target) &&
     !props.anchor?.contains(event.target)
   ) {
+    if (event.target instanceof Element && event.target.closest('.context-backdrop')) restoreFocus();
     emit('close');
   }
 }
@@ -207,6 +219,7 @@ onMounted(() => {
   opener =
     props.anchor ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
   adjustMenuPosition();
+  window.addEventListener('resize', adjustMenuPosition);
   menuRef.value?.focus({ preventScroll: true });
 
   // Use setTimeout to avoid catching the event that opened the menu
@@ -227,6 +240,7 @@ watch(
 
 onUnmounted(() => {
   clearTimeout(listenerTimer);
+  window.removeEventListener('resize', adjustMenuPosition);
   document.removeEventListener('click', handleClickOutside, true);
   document.removeEventListener('contextmenu', handleClickOutside, true);
 });
@@ -247,6 +261,11 @@ const menuStyle = computed(() => ({
 </script>
 
 <template>
+  <div
+    class="context-backdrop overlay-scrim fixed inset-0 z-[999]"
+    aria-hidden="true"
+    @contextmenu.prevent
+  ></div>
   <div
     ref="menuRef"
     class="overlay-popover context-menu fixed z-[1000] overflow-y-auto overscroll-contain p-1.5 animate-fade-in"
@@ -289,6 +308,16 @@ const menuStyle = computed(() => ({
         <span class="min-w-0 break-words">{{ item.label }}</span>
       </button>
     </template>
+    <button
+      v-if="cancelLabel"
+      class="context-cancel"
+      type="button"
+      role="menuitem"
+      tabindex="-1"
+      @click="dismiss"
+    >
+      {{ cancelLabel }}
+    </button>
   </div>
 </template>
 
@@ -296,6 +325,58 @@ const menuStyle = computed(() => ({
 .context-menu {
   inline-size: min(16.5rem, calc(100vw - 20px));
   max-height: calc(100dvh - 20px);
+}
+
+.context-backdrop,
+.context-cancel {
+  display: none;
+}
+
+@media (width < 768px), (pointer: coarse), (hover: none) {
+  .context-backdrop {
+    display: block;
+  }
+
+  .context-menu {
+    top: auto !important;
+    left: 50% !important;
+    translate: -50% 0;
+    bottom: 0;
+    inline-size: min(100%, 32rem);
+    max-height: 82dvh;
+    padding: 0.5rem 0.75rem env(safe-area-inset-bottom);
+    border-radius: var(--overlay-dialog-radius) var(--overlay-dialog-radius) 0 0;
+    box-shadow: var(--overlay-dialog-shadow);
+  }
+
+  .context-menu .context-subject {
+    font-size: 0.9375rem;
+    background: none;
+    margin: 0;
+  }
+
+  .overlay-menu-item {
+    min-height: 48px;
+    font-size: 1rem;
+    gap: 0.875rem;
+  }
+
+  .overlay-menu-item > svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .context-cancel {
+    display: block;
+    position: sticky;
+    bottom: 0;
+    width: 100%;
+    min-height: 52px;
+    border-top: 1px solid var(--ui-line);
+    background: var(--overlay-paper);
+    font-weight: 600;
+    color: var(--ui-accent-text);
+  }
 }
 
 .context-subject {

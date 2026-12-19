@@ -159,12 +159,23 @@ export function buildSettingsSearchIndex(
   tabLabels: Record<TabName, string>,
   translate: Translate,
   desktop: boolean,
-  shortcuts: Readonly<KeyboardShortcuts> = defaultShortcuts
+  shortcuts: Readonly<KeyboardShortcuts> = defaultShortcuts,
+  mobile = false
 ): IndexedSetting[] {
   const index: IndexedSetting[] = [];
 
   for (const [tab, tabLabel] of Object.entries(tabLabels) as Array<[TabName, string]>) {
-    const catalog = settingsSearchCatalog[tab];
+    if (mobile && tab === 'shortcuts') continue;
+    const catalog = settingsSearchCatalog[tab].map((entry) => {
+      if (!mobile) return entry;
+      if (entry.label === 'setting.typography.layoutMode') {
+        return { ...entry, options: entry.options?.filter((option) => option !== 'setting.typography.layoutModeTable') };
+      }
+      if (entry.label === 'setting.reading.relativeTime') {
+        return { ...entry, description: 'setting.reading.relativeTimeMobile' };
+      }
+      return entry;
+    });
     const entries = catalog.some(({ label }) => label === tabLabel)
       ? catalog
       : [{ id: 'tab', label: tabLabel, indirect: true, groupOnly: true }, ...catalog];
@@ -188,7 +199,9 @@ export function buildSettingsSearchIndex(
         parents.push(parent);
         parent = parent.parent ? byId.get(parent.parent) : undefined;
       }
-      if (!desktop && [entry, ...parents].some((item) => item.desktop)) continue;
+      if ([entry, ...parents].some((item) =>
+        (item.desktop && (!desktop || mobile)) || (mobile && item.hideOnMobile)
+      )) continue;
       const rootToParent = [...parents].reverse();
       const path = (locale?: string) =>
         [

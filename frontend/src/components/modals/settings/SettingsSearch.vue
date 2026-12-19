@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { computed, nextTick, ref, useId, watch, type Component } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { PhArrowRight, PhArrowUpLeft, PhMagnifyingGlass, PhX } from '@phosphor-icons/vue';
@@ -37,7 +38,19 @@ const activeIndex = computed(() =>
 function focus() {
   input.value?.focus();
 }
-defineExpose({ focus });
+const inSearch = ref(false);
+watch(mobileControls, (mobile) => {
+  if (!mobile) inSearch.value = false;
+  else if (!hasQuery.value) input.value?.blur();
+});
+function cancelSearch() {
+  if (!inSearch.value && !hasQuery.value) return false;
+  inSearch.value = false;
+  query.value = '';
+  input.value?.blur();
+  return true;
+}
+defineExpose({ focus, cancelSearch });
 
 function select(result: SettingsSearchResult) {
   activeId.value = result.id;
@@ -133,8 +146,11 @@ watch(query, () => {
             hasQuery && activeIndex >= 0 ? listId + '-' + activeIndex : undefined
           "
           :aria-label="t('setting.search.placeholder')"
-          :placeholder="t('setting.search.promptPlaceholder')"
+          :placeholder="t(mobileControls ? 'setting.search.placeholder' : 'setting.search.promptPlaceholder')"
           class="w-full rounded-[var(--ui-radius-surface)] border border-border bg-bg-primary py-3 pe-10 ps-10 text-sm text-text-primary placeholder:text-text-secondary transition-[border-color,box-shadow]"
+          enterkeyhint="search"
+          @focus="inSearch = mobileControls"
+          @click="inSearch = mobileControls"
           @keydown="onKeydown"
         />
         <button
@@ -148,6 +164,9 @@ watch(query, () => {
           <PhX :size="19" />
         </button>
       </div>
+      <button v-if="mobileControls && (inSearch || hasQuery)" class="search-cancel" @click="cancelSearch">
+        {{ t('common.cancel') }}
+      </button>
     </header>
 
     <div v-if="hasQuery" class="search-results" :aria-busy="searching || undefined">
@@ -165,7 +184,7 @@ watch(query, () => {
           :key="result.id"
           role="option"
           :aria-selected="activeIndex === resultIndex"
-          @mouseenter="activeId = result.id"
+          @pointerenter="$event.pointerType === 'mouse' && (activeId = result.id)"
         >
           <button
             type="button"
@@ -213,8 +232,9 @@ watch(query, () => {
     </div>
 
     <div v-else class="space-y-5">
+      <slot v-if="!mobileControls || !inSearch" />
       <section
-        v-for="group in suggestionGroups"
+        v-for="group in (mobileControls && !inSearch ? [] : suggestionGroups)"
         :key="group.kind"
         :aria-labelledby="`${listId}-${group.kind}`"
       >
@@ -308,6 +328,29 @@ watch(query, () => {
   box-shadow: var(--ui-focus);
 }
 
+@media (width < 768px) {
+  .settings-search-main {
+    padding-block: 0;
+  }
+
+  .search-heading {
+    margin-bottom: 1rem;
+  }
+
+  .search-heading h2,
+  .search-waves {
+    display: none;
+  }
+
+  .search-field input {
+    font-size: max(16px, 1rem);
+    min-height: 44px;
+    padding-block: 0.5rem;
+    border-radius: 0.875rem;
+    border-color: var(--ui-line);
+  }
+}
+
 .search-suggestions {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -379,4 +422,11 @@ watch(query, () => {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.search-heading:has(.search-cancel) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.625rem;
+}
+.search-heading:has(.search-cancel) h2 { grid-column: 1 / -1; }
+.search-cancel { min-height: 44px; color: var(--ui-accent-text); }
 </style>

@@ -12,6 +12,7 @@ import type {
 } from '@/types/models';
 import type { FilterCondition } from '@/types/filter';
 import { useSettings } from '@/composables/core/useSettings';
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { parseArticleGroupBy, type ArticleGroupBy } from '@/utils/articleGrouping';
 import { clearArticleContentCache } from '@/utils/articleContentCache';
 import { updateRequestHeaders } from '@/utils/updateAuthorization';
@@ -918,6 +919,7 @@ export const useAppStore = defineStore('app', () => {
   }
 
   async function checkForAppUpdates(): Promise<void> {
+    if (mobileControls.value) return;
     try {
       const res = await fetch('/api/check-updates');
       if (res.ok) {

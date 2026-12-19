@@ -4,7 +4,7 @@ export function useResizablePanels() {
   const sidebarWidth = ref<number>(256);
   const articleListWidth = ref<number>(350);
   const isResizingSidebar = ref<boolean>(false);
-  const isResizingArticleList = ref<boolean>(false);
+  let activePointer: number | null = null;
   const compactMode = ref<boolean>(false);
 
   let previousCursor = '';
@@ -64,10 +64,13 @@ export function useResizablePanels() {
   }
 
   // Article list resize handlers
-  function startResizeArticleList(event: MouseEvent): void {
-    if (event.button !== 0 || isResizingArticleList.value) return;
+  function startResizeArticleList(event: PointerEvent): void {
+    if (event.button !== 0 || activePointer !== null) return;
     event.preventDefault();
-    isResizingArticleList.value = true;
+    activePointer = event.pointerId;
+    if (event.currentTarget instanceof HTMLElement) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
     // Store initial mouse position and article list width
     initialMouseX.value = event.clientX;
     const renderedWidth =
@@ -80,13 +83,14 @@ export function useResizablePanels() {
     previousSelect = document.body.style.userSelect;
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';
-    window.addEventListener('mousemove', handleResizeArticleList);
-    window.addEventListener('mouseup', stopResizeArticleList);
+    window.addEventListener('pointermove', handleResizeArticleList);
+    window.addEventListener('pointerup', finishPointerResize);
+    window.addEventListener('pointercancel', finishPointerResize);
     window.addEventListener('blur', stopResizeArticleList);
   }
 
-  function handleResizeArticleList(event: MouseEvent): void {
-    if (!isResizingArticleList.value) return;
+  function handleResizeArticleList(event: PointerEvent): void {
+    if (event.pointerId !== activePointer) return;
     const currentMouseX = event.clientX;
     // Calculate the delta from the initial position and apply to initial width
     const deltaX = currentMouseX - initialMouseX.value;
@@ -99,13 +103,18 @@ export function useResizablePanels() {
     }
   }
 
+  function finishPointerResize(event: PointerEvent) {
+    if (event.pointerId === activePointer) stopResizeArticleList();
+  }
+
   function stopResizeArticleList(): void {
-    if (!isResizingArticleList.value) return;
-    isResizingArticleList.value = false;
+    if (activePointer === null) return;
+    activePointer = null;
     document.body.style.cursor = previousCursor;
     document.body.style.userSelect = previousSelect;
-    window.removeEventListener('mousemove', handleResizeArticleList);
-    window.removeEventListener('mouseup', stopResizeArticleList);
+    window.removeEventListener('pointermove', handleResizeArticleList);
+    window.removeEventListener('pointerup', finishPointerResize);
+    window.removeEventListener('pointercancel', finishPointerResize);
     window.removeEventListener('blur', stopResizeArticleList);
     try {
       localStorage.setItem(storageKey(), String(articleListWidth.value));
@@ -119,8 +128,6 @@ export function useResizablePanels() {
     stopResizeArticleList();
     window.removeEventListener('mousemove', handleResizeSidebar);
     window.removeEventListener('mouseup', stopResizeSidebar);
-    window.removeEventListener('mousemove', handleResizeArticleList);
-    window.removeEventListener('mouseup', stopResizeArticleList);
   });
 
   return {
@@ -128,6 +135,7 @@ export function useResizablePanels() {
     articleListWidth,
     startResizeSidebar,
     startResizeArticleList,
+    stopResizeArticleList,
     setCompactMode,
   };
 }

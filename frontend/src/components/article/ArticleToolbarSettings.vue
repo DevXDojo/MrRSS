@@ -108,6 +108,7 @@ async function save() {
 
 <template>
   <BaseModal
+    mobile="page"
     :title="t('article.toolbar.customize')"
     size="md"
     :z-index="80"

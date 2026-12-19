@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { computed, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { PhProhibit, PhTrash } from '@phosphor-icons/vue';
@@ -224,7 +225,18 @@ function handleMultiSelectUpdate(values: (string | number)[]): void {
       </div>
 
       <div class="condition-controls">
+        <div v-if="mobileControls" class="ui-segments condition-match">
+          <button
+            v-for="negated in [false, true]"
+            :key="String(negated)"
+            type="button"
+            class="ui-segment"
+            :aria-pressed="!!condition.negate === negated"
+            @click="!!condition.negate !== negated && emit('update:negate')"
+          >{{ t(negated ? 'modal.filter.excludeMatches' : 'modal.filter.includeMatches') }}</button>
+        </div>
         <button
+          v-else
           class="overlay-button condition-negate"
           type="button"
           :aria-pressed="condition.negate ?? false"
@@ -323,6 +335,34 @@ function handleMultiSelectUpdate(values: (string | number)[]): void {
 }
 
 .condition-remove:hover {
+  color: var(--overlay-danger);
+}
+
+.condition-controls:has(.condition-match) {
+  grid-column: 1 / -1;
+  margin-inline-start: 0;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.condition-fields:has(.condition-match) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.condition-fields:has(.condition-match) .condition-value,
+.condition-fields:has(.condition-match):not(:has(.condition-operator)) .condition-field {
+  grid-column: 1 / -1;
+}
+
+.condition-match .ui-segment {
+  min-height: 40px;
+  min-width: 4rem;
+  padding-inline: 0.75rem;
+}
+
+.condition-match + .condition-remove {
+  width: 44px;
+  height: 44px;
   color: var(--overlay-danger);
 }
 

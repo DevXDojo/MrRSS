@@ -86,6 +86,51 @@ function openArticle() {
 }
 
 describe('Reading interactions', () => {
+  it('opens the article from the center of a small card and keeps actions at the edge', () => {
+    cy.viewport(320, 640);
+    setup({ layout_mode: 'card', translation_enabled: 'false', show_article_preview_images: 'true' });
+    cy.get('.article-card-item .context-trigger').click();
+    cy.get('.context-menu').should('be.visible');
+    cy.get('.context-cancel').click();
+    openArticle();
+    cy.get('.article-modal').should('be.visible');
+    cy.get('.reader-toolbar button[title^="Close"]').click();
+    cy.get('.article-modal').should('not.exist');
+  });
+
+  it('keeps desktop preferences while switching between single, split and wide layouts', () => {
+    cy.viewport(390, 760);
+    setup({ layout_mode: 'table', translation_enabled: 'false' }, 'global', false, {
+      FeedListExpanded: 'true',
+      FeedListPinned: 'true',
+      openCategories: '["uncategorized"]',
+    });
+    cy.get('.feed-drawer-wrapper, .article-table').should('not.exist');
+    cy.get('button[title="Toggle Sidebar"]').click();
+    cy.get('.feed-drawer-wrapper').should('not.have.class', 'pinned');
+    cy.get('.feed-item .context-trigger').click();
+    cy.get('.context-menu').should('be.visible').and('contain.text', article.feed_title);
+    cy.get('.context-cancel').click();
+    cy.get('.feed-item').click();
+    cy.get('.feed-drawer-wrapper').should('not.exist');
+    cy.get('[data-article-id="1"] .context-trigger').click();
+    cy.get('.context-menu').should('contain.text', article.title);
+    cy.get('.reader-toolbar').should('not.exist');
+    cy.get('.context-cancel').click();
+    openArticle();
+    cy.get('.article-list').should('have.attr', 'inert');
+    cy.get('button[aria-label="More article actions"]').click();
+    cy.get('.reader-options').should('be.visible');
+    cy.get('.reader-actions button[aria-label="Close"]').click();
+    cy.viewport(900, 760);
+    cy.get('.article-table, .table-resizer').should('have.length', 2);
+    cy.get('.feed-drawer-wrapper').should('not.exist');
+    cy.get('.article-list').should('not.have.attr', 'inert');
+    cy.viewport(1280, 760);
+    cy.get('.feed-drawer-wrapper.pinned').should('be.visible');
+    cy.get('.prose-content p').should('have.length', 2);
+  });
+
   for (const layout of ['normal', 'compact', 'card', 'table']) {
     it(`keeps feed names at regular weight in the ${layout} article list`, () => {
       cy.viewport(1280, 800);
@@ -259,7 +304,8 @@ describe('Reading interactions', () => {
     const menu = '[role="dialog"].overlay-popover';
     cy.get(menu).should('be.focused').and('have.css', 'outline-style', 'none');
     cy.get(menu).find('input:checked + span').should('have.css', 'outline-style', 'none');
-    cy.get(menu).find('button').first().should('contain.text', 'Filter');
+    cy.contains(menu + ' button', 'Show only unread articles').should('be.visible');
+    cy.contains(menu + ' button', /^Filter$/).should('be.visible');
     cy.contains(menu + ' label', 'Oldest first').click();
     cy.get(menu).find('input[value="oldest"]').should('be.checked');
     cy.contains(menu + ' label', /^Feed$/).click();
@@ -288,9 +334,7 @@ describe('Reading interactions', () => {
     cy.contains('.select-option', 'Published On/After').click();
     const calendar = dialog + ' [aria-label="Open calendar"]';
     cy.get(calendar).click();
-    cy.get(calendar).should('be.focused');
-    cy.get('.date-picker-panel .is-today').should('not.be.focused');
-    cy.press(Cypress.Keyboard.Keys.DOWN);
+    cy.get('.picker-sheet [role=dialog]').should('be.visible');
     cy.get('.date-picker-panel .is-today').should('be.focused');
     cy.press(Cypress.Keyboard.Keys.ESC);
     cy.get('.date-picker-panel').should('not.exist');
@@ -300,6 +344,48 @@ describe('Reading interactions', () => {
     cy.get(dialog + ' [data-condition-value]').should('not.exist');
     cy.contains(dialog + ' button', 'Apply Filters').click();
     cy.get(dialog).should('not.exist');
+  });
+
+  it('reveals actions without opening a row and searches inside the reader from the phone bar', () => {
+    cy.viewport(390, 740);
+    setup({ translation_enabled: 'false' }, 'global', false, { FeedListExpanded: 'false' });
+    cy.intercept('POST', '/api/articles/favorite*', { success: true }).as('favorite');
+    cy.get('.swipe-row').first().scrollTo('right');
+    cy.get('.row-actions button').first().click();
+    cy.wait('@favorite');
+    cy.get('.swipe-row').first().should('have.prop', 'scrollLeft', 0);
+    cy.get('[data-article-id]').first().should('have.class', 'favorite');
+    cy.get('.reader-toolbar').should('not.exist');
+    openArticle();
+    cy.get('.reader-toolbar').should(($bar) => {
+      expect($bar[0].getBoundingClientRect().bottom).to.be.closeTo(740, 1);
+    });
+    cy.get('button[aria-label="More article actions"]').click();
+    cy.get('.reader-options [title="Find in article"]').click();
+    cy.get('.find-input').should('be.focused').type('paragraph');
+    cy.get('.prose-content mark.search-highlight').should('have.length', 2);
+    cy.go('back');
+    cy.get('.find-in-page-bar').should('not.exist');
+    cy.get('.reader-toolbar').should('be.visible');
+  });
+
+  it('replaces navigation with bulk actions after a touch hold and exits on Back', () => {
+    cy.viewport(390, 740);
+    setup({ translation_enabled: 'false' }, 'global', false, { FeedListExpanded: 'false' });
+    const row = '[data-article-id]';
+    cy.get(row).first().trigger('pointerdown', {
+      eventConstructor: 'PointerEvent',
+      pointerType: 'touch',
+      pointerId: 1,
+      isPrimary: true,
+    });
+    cy.get('.selection-actions button').should('have.length', 3).first().should('be.visible');
+    cy.get(row).first().trigger('pointerup');
+    cy.contains('[role="status"]', '1 selected').should('be.visible');
+    cy.get('.smart-activity-bar').should('not.be.visible');
+    cy.go('back');
+    cy.get('.selection-actions').should('not.exist');
+    cy.get('.smart-activity-bar').should('be.visible');
   });
 
   it('keeps the selection indicator clear of the article title in card view', () => {
@@ -322,8 +408,8 @@ describe('Reading interactions', () => {
     const trigger = 'button[aria-label="More"]';
     cy.get(trigger).click();
     cy.contains('.overlay-popover button', 'Select articles').click();
-    cy.get(trigger).should('be.focused');
-    cy.contains('button', 'Select all visible articles').click();
+    cy.get('.smart-activity-bar').should('not.be.visible');
+    cy.contains('button', 'Select all visible articles').should('be.focused').click();
     cy.contains('[role="status"]', '1 selected').should('be.visible');
     cy.contains('button', 'Deselect All').should('have.attr', 'aria-pressed', 'true');
     cy.get('button[aria-label="Cancel"]').click();
@@ -881,8 +967,8 @@ describe('Reading interactions', () => {
     cy.viewport(390, 500);
     cy.get('.chat-panel').should(($panel) => {
       const rect = $panel[0].getBoundingClientRect();
-      expect(rect.width).to.equal(358);
-      expect(rect.height).to.equal(444);
+      expect(rect.width).to.equal(390);
+      expect(rect.height).to.equal(500);
       expect(rect.left).to.be.at.least(0);
       expect(rect.top).to.be.at.least(0);
       expect(rect.right).to.be.at.most(390);
@@ -893,8 +979,8 @@ describe('Reading interactions', () => {
     cy.get('.js-article-chat-button').click();
     cy.get('.chat-panel').should(($panel) => {
       const rect = $panel[0].getBoundingClientRect();
-      expect(rect.width).to.equal(358);
-      expect(rect.height).to.equal(444);
+      expect(rect.width).to.equal(390);
+      expect(rect.height).to.equal(500);
     });
     cy.window().then((win) => {
       expect(JSON.parse(win.localStorage.getItem('mrrssChatPanelSize')!)).to.deep.equal(preferred);
@@ -942,8 +1028,8 @@ describe('Reading interactions', () => {
     cy.viewport(320, 230);
     cy.get('.chat-panel').should(($panel) => {
       const rect = $panel[0].getBoundingClientRect();
-      expect(rect.width).to.equal(288);
-      expect(rect.height).to.equal(174);
+      expect(rect.width).to.equal(320);
+      expect(rect.height).to.equal(230);
       expect(rect.left).to.be.at.least(0);
       expect(rect.top).to.be.at.least(0);
       expect(rect.right).to.be.at.most(320);
@@ -982,7 +1068,7 @@ describe('Reading interactions', () => {
     });
     for (const [viewportWidth, viewportHeight, expectedWidth] of [
       [1280, 900, 420],
-      [320, 330, 288],
+      [320, 330, 320],
     ]) {
       cy.viewport(viewportWidth, viewportHeight);
       cy.get('.chat-panel').should(($panel) => {

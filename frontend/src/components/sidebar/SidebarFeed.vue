@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ContextMenuTrigger from '@/components/common/ContextMenuTrigger.vue';
 import {
   PhWarningCircle,
   PhEyeSlash,
@@ -104,6 +105,8 @@ function handleDragEnd() {
     <div
       v-if="isEditMode && !feed.is_freshrss_source"
       class="drag-handle"
+      data-reorder="feed"
+      @click.stop
       draggable="true"
       :title="t('modal.feed.dragToReorder')"
       @dragstart="handleDragStart"
@@ -165,6 +168,7 @@ function handleDragEnd() {
     <span v-if="settings.show_unread_counts && unreadCount > 0" class="unread-badge">
       {{ unreadCount }}
     </span>
+    <ContextMenuTrigger :subject="feed.title" @open="emit('contextmenu', $event)" />
   </div>
 </template>
 

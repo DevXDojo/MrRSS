@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { useI18n } from 'vue-i18n';
 import { ref, onMounted, onBeforeUnmount } from 'vue';
 import {
@@ -100,6 +101,7 @@ function formatBytes(bytes: number): string {
         <div class="about-actions">
           <button
             type="button"
+            v-if="!mobileControls"
             class="about-action overlay-button overlay-primary"
             data-setting-id="setting.update.checkForUpdates"
             :disabled="checkingUpdates || downloadingUpdate || installingUpdate"
@@ -145,7 +147,7 @@ function formatBytes(bytes: number): string {
         </div>
 
         <div aria-live="polite">
-          <p v-if="updateInfo && !checkingUpdates" class="about-update-status">
+          <p v-if="!mobileControls && updateInfo && !checkingUpdates" class="about-update-status">
             <template v-if="updateInfo.error">
               {{ t('common.errors.errorCheckingUpdates') }}
             </template>
@@ -159,7 +161,7 @@ function formatBytes(bytes: number): string {
             </template>
           </p>
         </div>
-        <template v-if="updateInfo?.has_update && !updateInfo.error && !checkingUpdates">
+        <template v-if="!mobileControls && updateInfo?.has_update && !updateInfo.error && !checkingUpdates">
           <button
             v-if="updateInfo.download_url"
             type="button"
@@ -327,7 +329,7 @@ function formatBytes(bytes: number): string {
 .about-orbit {
   position: relative;
   justify-self: center;
-  width: min(74%, 10.9375rem);
+  width: min(70%, 10.9375rem);
   aspect-ratio: 1;
 }
 

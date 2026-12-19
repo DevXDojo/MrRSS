@@ -6,8 +6,10 @@ export function useDialogFocus(scope: Ref<HTMLElement | null>, isTop: () => bool
   let opener: HTMLElement | undefined;
   let restore = false;
 
-  const dialogTarget = (root: HTMLElement) =>
-    root.querySelector<HTMLElement>('[role="dialog"][tabindex="-1"]');
+  const dialogTarget = (root: HTMLElement) => {
+    const selector = '[role="dialog"][tabindex="-1"]';
+    return root.matches(selector) ? root : root.querySelector<HTMLElement>(selector);
+  };
 
   function onTab(event: KeyboardEvent) {
     const root = scope.value;

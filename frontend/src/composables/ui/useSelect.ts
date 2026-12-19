@@ -9,6 +9,7 @@ import {
   type CSSProperties,
 } from 'vue';
 import type { SelectOption } from '@/types/select';
+import { mobileControls } from './useReaderLayout';
 
 // Global state to track currently open dropdown
 let closeOpenDropdown: (() => void) | undefined;
@@ -27,6 +28,8 @@ interface DropdownPositionStyle extends CSSProperties {}
 
 export function useSelect(options: UseSelectOptions) {
   const selectedIndex = ref(-1);
+  const sheet = ref(false);
+  const sheetTitle = ref('');
   const triggerRef = ref<HTMLElement>();
   const dropdownRef = ref<HTMLElement>();
   const shouldTeleport = ref(false);
@@ -49,6 +52,17 @@ export function useSelect(options: UseSelectOptions) {
     if (closeOpenDropdown === closeDropdown) return;
     closeOpenDropdown?.();
     closeOpenDropdown = closeDropdown;
+    sheet.value = mobileControls.value || window.innerWidth < 768;
+    if (sheet.value) {
+      const trigger = triggerRef.value;
+      const field = trigger?.closest('.select-container')?.parentElement;
+      sheetTitle.value =
+        trigger?.closest<HTMLElement>('[data-setting-label]')?.dataset.settingLabel ||
+        trigger?.getAttribute('aria-label') ||
+        field?.querySelector(':scope > label')?.textContent?.trim() ||
+        '';
+      void nextTick(() => dropdownRef.value?.querySelector('.selected')?.scrollIntoView?.({ block: 'nearest' }));
+    }
   }
 
   // Unregister this dropdown
@@ -115,6 +129,7 @@ export function useSelect(options: UseSelectOptions) {
 
   // Click outside to close
   function handleClickOutside(event: MouseEvent) {
+    if (sheet.value) return;
     if (
       options.isOpen.value &&
       triggerRef.value &&
@@ -128,6 +143,7 @@ export function useSelect(options: UseSelectOptions) {
 
   // Close dropdown when context menu is triggered
   function handleContextMenu(event: Event) {
+    if (sheet.value) return;
     if (options.isOpen.value) {
       // Check if context menu is triggered outside the dropdown
       if (
@@ -143,6 +159,7 @@ export function useSelect(options: UseSelectOptions) {
 
   // Close dropdown on mousedown (before click, works better with modals)
   function handleMouseDown(event: MouseEvent) {
+    if (sheet.value) return;
     if (
       options.isOpen.value &&
       triggerRef.value &&
@@ -220,7 +237,7 @@ export function useSelect(options: UseSelectOptions) {
 
   // Calculate dropdown position when opened
   function updateDropdownPosition() {
-    if (!options.isOpen.value || !triggerRef.value) return;
+    if (sheet.value || !options.isOpen.value || !triggerRef.value) return;
 
     const triggerRect = triggerRef.value.getBoundingClientRect();
     const viewportHeight = window.innerHeight;
@@ -370,6 +387,7 @@ export function useSelect(options: UseSelectOptions) {
 
   // Set up scroll listener on the proper container when dropdown opens
   function setupScrollListener() {
+    if (sheet.value) return;
     // Clean up previous listener
     if (scrollableContainerForEvents) {
       scrollableContainerForEvents.removeEventListener('scroll', handleScroll);
@@ -410,6 +428,9 @@ export function useSelect(options: UseSelectOptions) {
   });
 
   return {
+    sheet,
+    sheetTitle,
+    closeDropdown,
     selectedIndex,
     triggerRef,
     dropdownRef,

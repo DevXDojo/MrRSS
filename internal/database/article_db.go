@@ -10,8 +10,6 @@ import (
 	"time"
 
 	"MrRSS/internal/models"
-
-	"modernc.org/sqlite"
 )
 
 const saveArticlesMaxAttempts = 3
@@ -151,7 +149,8 @@ func (db *DB) saveArticlesOnce(ctx context.Context, articles []*models.Article) 
 
 		// Fetch the existing row to preserve user-controlled status fields and to
 		// detect whether the article actually changed (for no-pubDate feeds).
-		var existingIsRead, existingIsFavorite, existingIsHidden, existingIsReadLater int
+		// database/sql accepts both integer flags and native SQLite BOOLEAN values.
+		var existingIsRead, existingIsFavorite, existingIsHidden, existingIsReadLater bool
 		var existingTitle, existingURL, existingImageURL, existingAudioURL, existingVideoURL, existingOriginalSummary, existingAuthor string
 		loadExisting := func() error {
 			return tx.QueryRowContext(ctx, `
@@ -188,10 +187,10 @@ func (db *DB) saveArticlesOnce(ctx context.Context, articles []*models.Article) 
 		updatePublishedAt := article.HasValidPublishedTime
 		if err == nil {
 			// Article exists, preserve its status
-			isRead = existingIsRead == 1
-			isFavorite = existingIsFavorite == 1
-			isHidden = existingIsHidden == 1
-			isReadLater = existingIsReadLater == 1
+			isRead = existingIsRead
+			isFavorite = existingIsFavorite
+			isHidden = existingIsHidden
+			isReadLater = existingIsReadLater
 			// For articles without a pubDate, only move published_at to the current
 			// time when the article actually changed (e.g. edited content); otherwise
 			// keep the original time so it doesn't jump to the top on every refresh.
@@ -242,15 +241,10 @@ func (db *DB) saveArticlesOnce(ctx context.Context, articles []*models.Article) 
 }
 
 func isRetryableSQLiteWriteError(err error) bool {
-	var sqliteErr *sqlite.Error
-	if !errors.As(err, &sqliteErr) {
-		return false
-	}
-
 	// SQLite extended result codes retain the primary result in the low byte.
 	// This covers SQLITE_BUSY (5), SQLITE_LOCKED (6), and variants such as
 	// SQLITE_BUSY_SNAPSHOT (517).
-	primaryCode := sqliteErr.Code() & 0xff
+	primaryCode := sqliteCode(err)
 	return primaryCode == 5 || primaryCode == 6
 }
 

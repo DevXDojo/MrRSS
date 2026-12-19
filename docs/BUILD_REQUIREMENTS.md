@@ -166,6 +166,10 @@ task windows:build
 task darwin:build
 ```
 
+### Mobile builds
+
+See [Android and iOS toolchains, packaging and signing](../build/README.md#mobile-builds).
+
 ### Build Configuration
 
 Wails v3 uses `build/config.yml` for build configuration and Taskfile for platform-specific builds:

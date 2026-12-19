@@ -1,4 +1,4 @@
-import { computed, onBeforeMount, onMounted, onUnmounted, ref, shallowReactive } from 'vue';
+import { computed, onBeforeMount, onMounted, onUnmounted, ref, shallowReactive, watch } from 'vue';
 
 // Global modal stack to track nested modals
 const modalStack = shallowReactive<Array<{ zIndex: number; close: () => void }>>([]);
@@ -35,7 +35,7 @@ function getNextZIndex(baseZIndex?: number): number {
   return Math.max(highestZIndex + Z_INDEX_INCREMENT, baseZIndex || BASE_Z_INDEX);
 }
 
-export function useModalClose(onClose: () => void, modalZIndex?: number) {
+export function useModalClose(onClose: () => void, modalZIndex?: number, active?: () => boolean) {
   const zIndex = ref(modalZIndex ?? BASE_Z_INDEX);
   const entry = { zIndex: zIndex.value, close: onClose };
   const isTop = () => modalStack.at(-1) === entry;
@@ -47,11 +47,19 @@ export function useModalClose(onClose: () => void, modalZIndex?: number) {
     if (!event.repeat) onClose();
   }
 
-  onBeforeMount(() => {
+  function unregister() {
+    const index = modalStack.indexOf(entry);
+    if (index !== -1) modalStack.splice(index, 1);
+  }
+
+  function register(open: boolean) {
+    if (!open) return unregister();
     entry.zIndex = getNextZIndex(modalZIndex);
     zIndex.value = entry.zIndex;
     modalStack.push(entry);
-  });
+  }
+  onBeforeMount(() => register(active?.() ?? true));
+  if (active) watch(active, register);
 
   onMounted(() => {
     // Nested controls get the first chance to dismiss themselves.
@@ -59,10 +67,7 @@ export function useModalClose(onClose: () => void, modalZIndex?: number) {
   });
 
   onUnmounted(() => {
-    const index = modalStack.indexOf(entry);
-    if (index !== -1) {
-      modalStack.splice(index, 1);
-    }
+    unregister();
     document.removeEventListener('keydown', handleKeyDown);
   });
 

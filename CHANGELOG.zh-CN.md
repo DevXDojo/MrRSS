@@ -4,6 +4,16 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)，版本号遵循 [语义化版本](https://semver.org/spec/v2.0.0.html)。
 
+## [1.4.6] - 2026-12-19
+
+### 新增
+
+- 提供 Android 正式版 APK 和越狱设备专用的 iOS 安装包。
+
+### 优化
+
+- 重新设计移动端导航、阅读、设置和弹窗，适配触屏操作。
+
 ## [1.4.5] - 2026-12-18
 
 ### 新增

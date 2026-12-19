@@ -24,20 +24,27 @@ describe('Settings search', () => {
 
   it('moves search to the content panel and jumps to the selected control on a narrow screen', () => {
     cy.viewport(390, 740);
-    cy.get(modal).find('nav button').first().should('have.attr', 'aria-current', 'page');
+    cy.get(modal).find('.settings-categories').should('be.visible');
     cy.get(modal).find('.settings-header .settings-search').should('not.exist');
     cy.get(content).find('[role="combobox"]').should('be.visible');
     cy.contains(modal + ' nav button', 'General').click();
-    cy.get(modal).find('.settings-header .settings-search').should('be.visible').click();
-    cy.get(modal).find('.settings-header .settings-search').should('not.exist');
-    cy.get(content).find('[role="combobox"]').should('be.focused');
+    cy.get(modal).find('.settings-header h3').should('contain.text', 'General');
+    cy.get(modal).find('.settings-header button[aria-label="Back"]').click();
+    cy.get(content).find('[role="combobox"]').should('be.visible').and('not.be.focused');
+    cy.get(content).find('.search-suggestions').should('not.exist');
+    cy.get(content).find('[role="combobox"]').click();
     cy.contains(content + ' button', 'Can I make the article text bigger?').click();
     cy.get(content).find('[role="option"]').first().should('contain.text', 'Content Font Size');
-    cy.get(content).find('[role="combobox"]').type('{downarrow}{enter}');
+    cy.get(content).find('[role="option"] button').first().click();
+    cy.get(modal).find('.settings-header h3').should('contain.text', 'Typography');
     cy.get(content)
       .find('[data-setting-id="setting.typography.contentFontSize"]')
       .should('have.attr', 'data-settings-search-match', 'true')
       .and('be.focused');
+    cy.go('back');
+    cy.get(content).find('[role="option"]').first().should('contain.text', 'Content Font Size');
+    cy.get(content).find('.search-cancel').click();
+    cy.get(content).find('.settings-categories').should('be.visible');
   });
 
   it('points to a hidden setting prerequisite without making one edit a frequent setting', () => {

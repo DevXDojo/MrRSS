@@ -326,7 +326,8 @@ export function useArticleActions(
       const newState = !article.is_favorite;
       article.is_favorite = newState;
       try {
-        await fetch(`/api/articles/favorite?id=${article.id}`, { method: 'POST' });
+        const response = await fetch(`/api/articles/favorite?id=${article.id}`, { method: 'POST' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         // Update filter counts after toggling favorite status
         if (onReadStatusChange) {
           onReadStatusChange();

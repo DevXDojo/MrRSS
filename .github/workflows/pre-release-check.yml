@@ -2,9 +2,130 @@ name: Pre-release Check
 
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: 'Build targets (all, desktop only or mobile only)'
+        required: true
+        type: choice
+        default: all
+        options:
+          - all
+          - desktop
+          - mobile
+  # Release reuses the exact same packages that pass these checks.
+  workflow_call:
+    inputs:
+      platform:
+        required: true
+        type: string
+      source:
+        required: true
+        type: string
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: true
+      ANDROID_KEYSTORE_PASSWORD:
+        required: true
+      ANDROID_KEY_ALIAS:
+        required: true
+      ANDROID_KEY_PASSWORD:
+        required: true
 
 jobs:
+  mobile:
+    name: Package ${{ matrix.platform }}-arm64
+    if: inputs.platform == 'all' || inputs.platform == 'mobile'
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            os: ubuntu-24.04
+            artifact: build/bin/MrRSS-arm64-v8a-release.apk
+          - platform: ios
+            os: macos-latest
+            artifact: build/bin/ios/MrRSS-jailbreak.ipa
+    steps:
+      - name: Check Android signing configuration
+        if: matrix.platform == 'android'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS != '' }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD != '' }}
+        run: |
+          for key in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ "${!key}" != true ]]; then
+              echo "::error::Missing Actions secret $key. See build/README.md for release signing."
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: arduino/setup-task@v3
+        with:
+          version: 3.x
+      - name: Prepare Android toolchain
+        if: matrix.platform == 'android'
+        run: |
+          # The Wails overlay generator is compiled for the Linux host.
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+      - name: Build Android release without signing credentials
+        if: matrix.platform == 'android'
+        run: task android:package:unsigned ARCH=arm64
+      - name: Sign and verify Android release
+        if: matrix.platform == 'android'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          umask 077
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/mrrss-release.keystore"
+          trap 'rm -f "$ANDROID_KEYSTORE_FILE"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_FILE"
+          unset ANDROID_KEYSTORE_BASE64
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          apk="${{ matrix.artifact }}"
+          "$tools/apksigner" sign --ks "$ANDROID_KEYSTORE_FILE" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+            --out "$apk" build/bin/MrRSS-arm64-v8a-unsigned.apk
+          "$tools/apksigner" verify --verbose "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          if grep -q '^application-debuggable' "$RUNNER_TEMP/badging.txt"; then
+            echo "::error::Debuggable APK cannot be published"
+            exit 1
+          fi
+      - name: Package iOS device IPA for jailbroken devices
+        if: matrix.platform == 'ios'
+        run: task ios:package:jailbreak
+      - uses: actions/upload-artifact@v7
+        with:
+          name: MrRSS-${{ matrix.platform }}-arm64
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error
+
   build-check:
+    if: inputs.platform == 'all' || inputs.platform == 'desktop'
     name: Build Check ${{ matrix.platform }}-${{ matrix.arch }}
     runs-on: ${{ matrix.os }}
     permissions:

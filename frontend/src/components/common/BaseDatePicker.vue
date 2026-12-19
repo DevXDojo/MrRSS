@@ -4,7 +4,9 @@ import { useI18n } from 'vue-i18n';
 import { PhCalendar, PhCaretLeft, PhCaretRight } from '@phosphor-icons/vue';
 import { useSettings } from '@/composables/core/useSettings';
 import { formatCalendarDate } from '@/utils/date';
+import PickerLayer from './PickerLayer.vue';
 
+const sheet = ref(false);
 const props = withDefaults(
   defineProps<{
     modelValue?: string;
@@ -239,13 +241,19 @@ function removeListeners(): void {
   window.removeEventListener('scroll', updatePosition, true);
 }
 
+function windowWidthIsSmall() {
+  return window.innerWidth < 768;
+}
+
 function open(): void {
   if (props.disabled || isOpen.value) return;
   todayIso.value = toIso(new Date());
   syncView();
   panelTarget.value = rootRef.value?.closest<HTMLElement>('[data-modal-open="true"]') ?? 'body';
-  updatePosition();
+  sheet.value = windowWidthIsSmall();
   isOpen.value = true;
+  if (sheet.value) return;
+  updatePosition();
   addListeners();
 }
 
@@ -273,7 +281,7 @@ function toggle(event: MouseEvent): void {
     return;
   }
   open();
-  if (event.detail === 0) focusDay();
+  if (sheet.value || event.detail === 0) focusDay();
 }
 
 function onPointerDown(event: PointerEvent): void {
@@ -395,6 +403,7 @@ onBeforeUnmount(removeListeners);
       :aria-label="ariaLabel || placeholder || t('common.datePicker.placeholder')"
       @input="onInput"
       @click="open"
+      @pointerdown="windowWidthIsSmall() && $event.preventDefault()"
       @blur="onBlur"
       @keydown.enter.prevent="commit()"
     />
@@ -411,8 +420,14 @@ onBeforeUnmount(removeListeners);
       <PhCalendar :size="16" :weight="isOpen ? 'fill' : 'regular'" />
     </button>
 
-    <Teleport :to="panelTarget">
-      <div v-if="isOpen" :id="panelId" ref="panelRef" class="overlay-popover date-picker-panel" :style="panelStyle" @keydown="onKeydown">
+    <PickerLayer
+      v-if="isOpen"
+      :target="panelTarget"
+      :sheet="sheet"
+      :title="ariaLabel || t('common.datePicker.open')"
+      @close="close"
+    >
+      <div :id="panelId" ref="panelRef" class="overlay-popover date-picker-panel" :style="sheet ? undefined : panelStyle" @keydown="onKeydown">
         <div class="date-picker-header">
           <button
             type="button"
@@ -472,7 +487,7 @@ onBeforeUnmount(removeListeners);
           </button>
         </div>
       </div>
-    </Teleport>
+    </PickerLayer>
   </div>
 </template>
 
@@ -582,5 +597,10 @@ onBeforeUnmount(removeListeners);
 .date-picker-action:disabled {
   @apply opacity-40 cursor-not-allowed;
   background-color: transparent;
+}
+@media (width < 768px) {
+  .date-picker-day { width: min(100%, 44px); height: 44px; font-size: 0.875rem; }
+  .date-picker-trigger, .date-picker-nav, .date-picker-action { width: auto; min-width: 44px; height: 44px; }
+  .date-picker-input { padding-right: 48px; }
 }
 </style>

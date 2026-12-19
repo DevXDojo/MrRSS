@@ -11,7 +11,7 @@ import {
   PhGear,
   PhSidebar,
 } from '@phosphor-icons/vue';
-import { ref, onMounted, type Component } from 'vue';
+import { computed, type Component } from 'vue';
 import { useAppStore } from '@/stores/app';
 import { useI18n } from 'vue-i18n';
 import { useArticleFilter } from '@/composables/article/useArticleFilter';
@@ -24,6 +24,7 @@ const { settings } = useSettings();
 
 interface Props {
   isFeedListExpanded: boolean;
+  bottom?: boolean;
 }
 
 defineProps<Props>();
@@ -44,7 +45,7 @@ interface NavItem {
   filterType: 'all' | 'unread' | 'favorites' | 'readLater' | 'imageGallery';
 }
 
-const navItems: NavItem[] = [
+const navItems = computed<NavItem[]>(() => [
   {
     id: 'all',
     shortcut: ['goToAllArticles'],
@@ -80,46 +81,19 @@ const navItems: NavItem[] = [
     label: t('sidebar.activity.imageGallery'),
     filterType: 'imageGallery',
   },
-];
-
-// Check if image gallery feature is enabled
-const imageGalleryEnabled = ref(false);
-
-async function loadImageGallerySetting() {
-  try {
-    const res = await fetch('/api/settings');
-    if (res.ok) {
-      const data = await res.json();
-      imageGalleryEnabled.value = data.image_gallery_enabled === 'true';
-    }
-  } catch (e) {
-    console.error('Failed to load settings:', e);
-  }
-}
-
-onMounted(async () => {
-  await loadImageGallerySetting();
-
-  // Listen for settings changes
-  window.addEventListener('image-gallery-setting-changed', (e: Event) => {
-    const customEvent = e as CustomEvent;
-    imageGalleryEnabled.value = customEvent.detail.enabled;
-  });
-});
+]);
 
 function handleNavClick(item: NavItem) {
   // Clear any active saved filters when clicking main filter buttons
   clearAllFilters();
   store.setFilter(item.filterType);
   emit('select-filter', item.filterType);
-
-  // Don't auto-expand feed panel when clicking nav items
-  // Only expand when clicking the Feed button
 }
 </script>
 
 <template>
-  <div
+  <nav
+    :class="{ bottom }"
     class="smart-activity-bar flex flex-col items-center py-3 border-r border-border h-full select-none shrink-0 relative z-30"
   >
     <!-- Navigation Items -->
@@ -129,9 +103,10 @@ function handleNavClick(item: NavItem) {
       <TransitionGroup name="nav-item">
         <button
           v-for="item in navItems"
-          v-show="item.id !== 'imageGallery' || imageGalleryEnabled"
+          v-show="item.id !== 'imageGallery' || settings.image_gallery_enabled"
           :key="item.id"
           class="activity-button"
+          :aria-label="item.label"
           :aria-current="store.currentFilter === item.filterType ? 'page' : undefined"
           :title="item.shortcut ? withShortcut(item.label, item.shortcut) : item.label"
           @click="handleNavClick(item)"
@@ -147,6 +122,8 @@ function handleNavClick(item: NavItem) {
             :weight="store.currentFilter === item.filterType ? 'fill' : 'regular'"
           />
 
+          <span v-if="bottom" class="tab-label">{{ t(`sidebar.activity.tabs.${item.id}`) }}</span>
+
           <!-- Unread Badge (only for 'all' button) -->
           <span
             v-if="settings.show_unread_counts && item.id === 'all' && store.unreadCounts?.total > 0"
@@ -159,7 +136,7 @@ function handleNavClick(item: NavItem) {
     </div>
 
     <!-- Bottom Actions -->
-    <div class="flex flex-col items-center gap-1 mt-auto w-full">
+    <div v-if="!bottom" class="flex flex-col items-center gap-1 mt-auto w-full">
       <button
         class="activity-button activity-add"
         :title="withShortcut(t('sidebar.activity.addFeed'), 'addFeed')"
@@ -193,7 +170,7 @@ function handleNavClick(item: NavItem) {
         <PhGear :size="24" />
       </button>
     </div>
-  </div>
+  </nav>
 </template>
 
 <style scoped>
@@ -205,8 +182,7 @@ function handleNavClick(item: NavItem) {
     var(--bg-tertiary) 78%,
     color-mix(in srgb, var(--accent-companion) 5%, var(--bg-tertiary))
   );
-  width: 56px;
-  min-width: 56px;
+  width: 100%;
   position: absolute;
   left: 0;
   top: 0;
@@ -323,29 +299,46 @@ function handleNavClick(item: NavItem) {
   }
 }
 
-/* Smaller screens (laptops, tablets) */
-@media (max-width: 1400px) {
-  .smart-activity-bar {
-    width: 48px;
-    min-width: 48px;
-  }
-
-  .activity-button {
-    width: 40px;
-    height: 40px;
-  }
+.smart-activity-bar.bottom {
+  position: relative;
+  height: auto;
+  padding: 6px 4px calc(5px + env(safe-area-inset-bottom));
+  border: none;
+  border-top: 1px solid var(--ui-line);
+  background: var(--bg-primary);
 }
 
-/* Mobile devices */
-@media (max-width: 767px) {
-  .smart-activity-bar {
-    width: 44px;
-    min-width: 44px;
-  }
+.bottom .nav-items-container {
+  flex-direction: row;
+  gap: 0;
+}
 
-  .activity-button {
-    width: 36px;
-    height: 36px;
-  }
+.bottom .activity-button,
+.bottom .activity-button:first-child {
+  flex: 1 1 0;
+  min-width: 0;
+  height: auto;
+  min-height: 52px;
+  align-content: center;
+  gap: 2px;
+  border-radius: var(--ui-radius-control);
+}
+
+.bottom .activity-button[aria-current] {
+  background: transparent;
+  color: var(--ui-accent-text);
+}
+
+.bottom .activity-button[aria-current] .tab-label { font-weight: 650; }
+
+.tab-label {
+  font-size: clamp(11px, 0.75rem, 13px);
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.bottom .activity-count {
+  inset-inline-end: calc(50% - 24px);
+  top: 0;
 }
 </style>

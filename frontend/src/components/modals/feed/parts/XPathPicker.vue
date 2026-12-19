@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { mobileControls } from '@/composables/ui/useReaderLayout';
+import { useModalClose } from '@/composables/ui/useModalClose';
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import BaseModal from '@/components/common/BaseModal.vue';
@@ -22,6 +24,8 @@ const emit = defineEmits<{ close: []; apply: [selection: XPathSelection] }>();
 const { t } = useI18n();
 const tree = ref<XPathPreviewNode | null>(null);
 const frame = ref<HTMLIFrameElement | null>(null);
+const reviewing = ref(false);
+useModalClose(() => { reviewing.value = false; }, undefined, () => mobileControls.value && reviewing.value);
 const token = ref('');
 const loading = ref(false);
 const failed = ref(false);
@@ -150,6 +154,9 @@ function highlight() {
     '*'
   );
 }
+watch([calibrating, fieldCalibrating], ([group, field]) => {
+  if (group || field) reviewing.value = false;
+});
 function receive(event: MessageEvent) {
   if (event.source !== frame.value?.contentWindow || event.data?.token !== token.value) return;
   if (event.data.type === 'mrrss-xpath-pick' && typeof event.data.path === 'string') {
@@ -164,6 +171,7 @@ function receive(event: MessageEvent) {
       }
       candidate.value = suggestions.value[0] ?? null;
     } else candidate.value = picked;
+    if (picked && mobileControls.value) reviewing.value = true;
   }
   if (event.data.type === 'mrrss-xpath-confirm' && generated.value) choose();
   if (event.data.type === 'mrrss-xpath-ready') highlight();
@@ -262,6 +270,7 @@ function choose() {
   fieldCalibrating.value = false;
 }
 function startManual() {
+  reviewing.value = false;
   manual.value = true;
   active.value = 'item';
   item.value = null;
@@ -322,13 +331,14 @@ onBeforeUnmount(() => {
       </button>
       <div
         v-else-if="tree"
-        class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem] gap-4 overflow-auto lg:overflow-hidden"
+        class="flex-1 min-h-0 gap-4"
+        :class="mobileControls ? 'flex flex-col overflow-y-auto' : 'grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem] overflow-auto lg:overflow-hidden'"
       >
-        <div class="min-h-0 flex flex-col">
+        <div v-show="!mobileControls || !reviewing" class="min-h-0 flex flex-col" :class="{ 'flex-1': mobileControls }">
           <div
             class="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary pb-2"
           >
-            <span>{{ t('modal.feed.picker.pageInstruction') }}</span>
+            <span>{{ t(mobileControls ? 'modal.feed.picker.tapInstruction' : 'modal.feed.picker.pageInstruction') }}</span>
             <span>{{ t('modal.feed.picker.highlightLegend') }}</span>
           </div>
           <iframe
@@ -338,10 +348,11 @@ onBeforeUnmount(() => {
             credentialless
             referrerpolicy="no-referrer"
             :title="t('modal.feed.picker.pagePreview')"
-            class="w-full h-[55vh] lg:flex-1 lg:h-auto min-h-64 border border-border rounded-lg bg-white"
+            class="w-full border border-border rounded-lg bg-white"
+            :class="mobileControls ? 'min-h-40 flex-1' : 'h-[55vh] lg:flex-1 lg:h-auto min-h-64'"
           />
         </div>
-        <aside class="space-y-4 text-sm min-w-0 lg:overflow-auto pr-1">
+        <aside v-show="!mobileControls || reviewing" class="space-y-4 text-sm min-w-0 lg:overflow-auto pr-1">
           <section v-if="guidedStart" class="py-1 space-y-3">
             <h3 class="font-semibold">{{ t('modal.feed.picker.startTitle') }}</h3>
             <p class="text-text-secondary">{{ t('modal.feed.picker.startHint') }}</p>
@@ -602,7 +613,10 @@ onBeforeUnmount(() => {
         </aside>
       </div>
       <template #footer>
-        <p class="min-w-0 flex-1 basis-40 text-xs text-text-secondary">
+        <button v-if="mobileControls && tree" type="button" class="min-h-11 text-sm text-accent" @click="reviewing = !reviewing">
+          {{ t(reviewing ? 'modal.feed.picker.pagePreview' : 'modal.feed.picker.review') }}
+        </button>
+        <p v-else class="min-w-0 flex-1 basis-40 text-xs text-text-secondary">
           {{
             t(validSamples.length ? 'modal.feed.picker.applyHint' : 'modal.feed.picker.needFields')
           }}

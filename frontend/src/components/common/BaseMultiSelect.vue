@@ -12,6 +12,7 @@ import {
 import { type SelectOption, flattenOptions } from '@/types/select';
 import { useSelect } from '@/composables/ui/useSelect';
 import './select.css';
+import PickerLayer from './PickerLayer.vue';
 
 const { t } = useI18n();
 
@@ -104,6 +105,9 @@ const {
   selectedIndex,
   triggerRef,
   dropdownRef,
+  sheet,
+  sheetTitle,
+  closeDropdown,
   dropdownPositionStyle,
   widthClass,
   maxWidthStyle,
@@ -171,6 +175,7 @@ function toggleDropdown() {
     setupScrollListener();
     updateDropdownPosition();
     nextTick(updateDropdownPosition);
+    if (sheet.value) return;
     if (props.allowAdd) {
       nextTick(() => {
         addInputRef.value?.focus({ preventScroll: true });
@@ -296,14 +301,21 @@ onUnmounted(() => {
     </button>
 
     <!-- Dropdown menu -->
-    <Teleport :to="teleportTarget" :disabled="!shouldTeleport">
+    <PickerLayer
+      v-if="isOpen"
+      :sheet="sheet"
+      :target="teleportTarget"
+      :disabled="!shouldTeleport"
+      :title="sheetTitle || placeholder || t('common.select.placeholder')"
+      multiple
+      @close="closeDropdown"
+    >
       <div
-        v-if="isOpen"
         :id="dropdownId"
         ref="dropdownRef"
         class="select-dropdown overlay-popover"
-        :style="dropdownStyle"
-        @mouseleave="handleMouseLeave"
+        :style="sheet ? undefined : dropdownStyle"
+        @pointerleave="$event.pointerType === 'mouse' && handleMouseLeave()"
         @keydown="onDropdownKeydown"
       >
         <!-- Search input -->
@@ -328,7 +340,7 @@ onUnmounted(() => {
           :key="option.value"
           :class="getOptionClass(option, index)"
           @click.stop="toggleOption(option)"
-          @mouseenter="selectedIndex = index"
+          @pointerenter="$event.pointerType === 'mouse' && (selectedIndex = index)"
         >
           <span
             v-if="option.color"
@@ -373,7 +385,7 @@ onUnmounted(() => {
           }}
         </div>
       </div>
-    </Teleport>
+    </PickerLayer>
   </div>
 </template>
 

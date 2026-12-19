@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ContextMenuTrigger from '@/components/common/ContextMenuTrigger.vue';
 import { withShortcut } from '@/composables/ui/shortcutBindings';
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -222,6 +223,11 @@ function handleImageError(event: Event) {
             alt="RSSHub"
           />
         </div>
+        <ContextMenuTrigger
+          v-if="!selectionMode"
+          :subject="article.translated_title || article.title"
+          @open="emit('contextmenu', $event)"
+        />
       </div>
 
       <p v-if="rssExcerpt" class="card-excerpt">{{ rssExcerpt }}</p>
@@ -376,35 +382,38 @@ function handleImageError(event: Event) {
   @apply whitespace-nowrap flex-shrink-0 tabular-nums;
 }
 
-@container article-tile (min-width: 15rem) {
-  .article-card-item.has-thumbnail {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(4rem, 28cqi, 6.5rem);
-    align-items: start;
-    gap: 0.75rem;
-    padding: 0.875rem;
-  }
+/* Keep the menu at the trailing edge of touch cards, outside the main tap area. */
+@media (width >= 768px) and (pointer: fine) and (hover: hover) {
+  @container article-tile (min-width: 15rem) {
+    .article-card-item.has-thumbnail {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(4rem, 28cqi, 6.5rem);
+      align-items: start;
+      gap: 0.75rem;
+      padding: 0.875rem;
+    }
 
-  .has-thumbnail .card-thumbnail {
-    grid-area: 1 / 2;
-    aspect-ratio: 1;
-    border: 0;
-    border-radius: var(--ui-radius-control);
-  }
+    .has-thumbnail .card-thumbnail {
+      grid-area: 1 / 2;
+      aspect-ratio: 1;
+      border: 0;
+      border-radius: var(--ui-radius-control);
+    }
 
-  .has-thumbnail .card-content {
-    grid-area: 1 / 1;
-    align-self: stretch;
-    min-width: 0;
-    padding: 0;
-  }
+    .has-thumbnail .card-content {
+      grid-area: 1 / 1;
+      align-self: stretch;
+      min-width: 0;
+      padding: 0;
+    }
 
-  .has-thumbnail .card-excerpt {
-    -webkit-line-clamp: 3;
-  }
+    .has-thumbnail .card-excerpt {
+      -webkit-line-clamp: 3;
+    }
 
-  .has-thumbnail .card-meta .feed-name {
-    flex-basis: 100%;
+    .has-thumbnail .card-meta .feed-name {
+      flex-basis: 100%;
+    }
   }
 }
 </style>
