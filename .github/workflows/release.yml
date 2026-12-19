@@ -7,7 +7,7 @@ on:
         description: 'Release version'
         required: true
         type: string
-        default: 'v1.4.6'
+        default: 'v1.4.7'
       platform:
         description: 'Build targets (all, desktop only or mobile only)'
         required: true
