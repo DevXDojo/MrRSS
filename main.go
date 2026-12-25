@@ -305,6 +305,10 @@ func main() {
 	// Set app instance to handler for browser integration
 	desktopapi.Attach(desktopCapabilities, app)
 	h.SetApp(app)
+	// Windows WebView buffers HTTP replies, so deliver live previews over Wails.
+	h.ChatProgress = func(id string, result ai.ResponseResult) {
+		app.Event.Emit("chat:progress:"+id, result)
+	}
 	h.QuitForUpdate = func() {
 		quitRequested.Store(true)
 		app.Quit()
