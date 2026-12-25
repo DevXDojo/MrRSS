@@ -731,7 +731,8 @@ const zh: TranslationMessages = {
         matches: '匹配 {count} 个容器',
         apply: '应用 XPath',
         retry: '重新加载预览',
-        loadFailed: '无法加载网页，请检查网址、代理和网络。',
+        loadFailed: '无法加载网页。请检查网络连接，并使用默认端口的公网 HTTP 或 HTTPS 网址。',
+        customProxy: '可视化选取不支持订阅源单独设置的代理。可手动填写 XPath，或切换到全局代理后预览。',
         selecting: '正在选择：{field}',
         containerHint:
           '选择包含单篇文章的重复区块。点击父级路径可以扩大选区，请检查示例中是否混入导航或空白行。',

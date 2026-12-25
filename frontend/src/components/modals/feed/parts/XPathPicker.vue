@@ -19,7 +19,7 @@ import {
   type XPathSelection,
 } from '@/utils/xpathPicker';
 
-const props = defineProps<{ url: string; proxyEnabled?: boolean; proxyUrl?: string }>();
+const props = defineProps<{ url: string; proxyEnabled?: boolean }>();
 const emit = defineEmits<{ close: []; apply: [selection: XPathSelection] }>();
 const { t } = useI18n();
 const tree = ref<XPathPreviewNode | null>(null);
@@ -207,7 +207,6 @@ async function load() {
       body: JSON.stringify({
         url: props.url,
         proxy_enabled: props.proxyEnabled,
-        proxy_url: props.proxyUrl,
       }),
     });
     if (!response.ok) throw new Error('Preview failed');

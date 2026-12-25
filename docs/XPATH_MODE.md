@@ -46,8 +46,10 @@ collapsed under Advanced. Apply after checking the results; nothing is saved
 until you submit the feed form. Set the date layout in the form as needed.
 
 The isolated preview retains original styles and images. Source scripts, embedded
-frames, forms and navigation are disabled. The HTML fetch uses the form's proxy;
-styles, images and fonts load through the webview's network configuration. Pages
+frames, forms and navigation are disabled. The picker loads public HTTP and HTTPS
+pages on their default ports, directly or through the application proxy. If the
+feed uses a custom proxy, enter XPath manually or switch to the application proxy
+to use the picker. Styles, images and fonts load through the webview's network configuration. Pages
 that need JavaScript or a login may be incomplete; use a custom script for dynamic
 content. Generated paths describe the current page and may need updating if its
 structure changes.

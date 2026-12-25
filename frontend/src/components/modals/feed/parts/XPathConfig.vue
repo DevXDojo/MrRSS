@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { PhBookOpen, PhCursorClick } from '@phosphor-icons/vue';
 import XPathPicker from './XPathPicker.vue';
+import type { ProxyMode } from '@/composables/feed/useFeedForm';
 import type { XPathSelection } from '@/utils/xpathPicker';
 import BaseSelect from '@/components/common/BaseSelect.vue';
 import { openInBrowser } from '@/utils/browser';
@@ -11,8 +12,7 @@ import type { SelectOption } from '@/types/select';
 interface Props {
   mode: 'add' | 'edit';
   url: string;
-  proxyEnabled?: boolean;
-  proxyUrl?: string;
+  proxyMode: ProxyMode;
   xpathType: 'HTML+XPath' | 'XML+XPath';
   xpathItem: string;
   xpathItemTitle: string;
@@ -127,7 +127,7 @@ const xpathPlaceholders = {
         v-if="props.xpathType === 'HTML+XPath'"
         type="button"
         class="overlay-button overlay-secondary"
-        :disabled="!/^https?:\/\//i.test(props.url)"
+        :disabled="props.proxyMode === 'custom' || !/^https?:\/\//i.test(props.url)"
         @click="showPicker = true"
       >
         <PhCursorClick :size="14" />{{ t('modal.feed.picker.title') }}
@@ -136,6 +136,13 @@ const xpathPlaceholders = {
         <PhBookOpen :size="14" />
         {{ t('modal.feed.xpathDocumentation') }}
       </button>
+      <p
+        v-if="props.xpathType === 'HTML+XPath' && props.proxyMode === 'custom'"
+        class="w-full text-xs text-text-secondary"
+        role="status"
+      >
+        {{ t('modal.feed.picker.customProxy') }}
+      </p>
     </div>
     <div class="mb-3">
       <label class="block mb-1 sm:mb-1.5 font-semibold text-xs sm:text-sm text-text-secondary"
@@ -283,10 +290,9 @@ const xpathPlaceholders = {
       </div>
     </details>
     <XPathPicker
-      v-if="showPicker"
+      v-if="showPicker && props.proxyMode !== 'custom'"
       :url="props.url"
-      :proxy-enabled="props.proxyEnabled"
-      :proxy-url="props.proxyUrl"
+      :proxy-enabled="props.proxyMode === 'global'"
       @close="showPicker = false"
       @apply="applySelection"
     />

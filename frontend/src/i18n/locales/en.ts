@@ -759,7 +759,8 @@ const en: TranslationMessages = {
         matches: '{count} matching containers',
         apply: 'Apply XPath',
         retry: 'Retry preview',
-        loadFailed: 'Could not load this page. Check its URL, proxy and connectivity.',
+        loadFailed: 'Could not load this page. Check your connection and use a public HTTP or HTTPS URL on its default port.',
+        customProxy: 'The picker cannot use a feed-specific proxy. Enter XPath manually or switch to the application proxy to preview the page.',
         selecting: 'Selecting: {field}',
         containerHint:
           'Choose the repeated block containing one article. The ancestor buttons let you expand your selection. Check that the samples contain only articles.',

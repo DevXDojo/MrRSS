@@ -4,7 +4,7 @@ import type { Feed } from '@/types/models';
 import { useAppStore } from '@/stores/app';
 
 type FeedType = 'url' | 'script' | 'xpath' | 'email';
-type ProxyMode = 'global' | 'custom' | 'none';
+export type ProxyMode = 'global' | 'custom' | 'none';
 type RefreshMode = 'global' | 'fixed' | 'intelligent' | 'custom' | 'never';
 
 export function useFeedForm(feed?: Feed) {
