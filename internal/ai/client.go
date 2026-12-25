@@ -212,6 +212,14 @@ func (c *Client) tryFormat(ctx context.Context, handler FormatHandler, config Re
 	if err != nil {
 		return ResponseResult{}, fmt.Errorf("failed to read response body: %w", err)
 	}
+	// Some compatible endpoints reject stream_options or streaming itself.
+	// Retry only an explicit parameter rejection, never a partial generation.
+	if stream && (resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusUnprocessableEntity) &&
+		bytes.Contains(bytes.ToLower(bodyBytes), []byte("stream")) {
+		fallback := *c
+		fallback.config.OnProgress = nil
+		return fallback.tryFormat(ctx, handler, config)
+	}
 	if err := handler.ValidateResponse(resp.StatusCode, bodyBytes); err != nil {
 		return ResponseResult{}, fmt.Errorf("AI API HTTP %d: %w", resp.StatusCode, err)
 	}
@@ -228,12 +236,17 @@ func (c *Client) tryFormat(ctx context.Context, handler FormatHandler, config Re
 
 // Only commit a completed stream. A broken connection must not save a partial reply.
 func (c *Client) readChatStream(ctx context.Context, body io.Reader, config RequestConfig) (ResponseResult, error) {
-	scanner := bufio.NewScanner(body)
+	// Bound both individual events and the cumulative preview payload.
+	scanner := bufio.NewScanner(io.LimitReader(body, 16<<20))
 	scanner.Buffer(nil, 1<<20)
 	var content, thinking strings.Builder
-	var result ResponseResult
+	result := ResponseResult{FormatUsed: FormatType(DetectAPIProvider(c.config.Endpoint))}
 	var usage []byte
+	var lastPreview time.Time
 	for scanner.Scan() {
+		if err := ctx.Err(); err != nil {
+			return ResponseResult{}, err
+		}
 		line, ok := strings.CutPrefix(scanner.Text(), "data:")
 		if !ok {
 			continue
@@ -266,10 +279,18 @@ func (c *Client) readChatStream(ctx context.Context, body io.Reader, config Requ
 		if delta.Content == "" && delta.Reasoning == "" {
 			continue
 		}
+		if content.Len()+thinking.Len()+len(delta.Content)+len(delta.Reasoning) > 1<<20 {
+			return ResponseResult{}, fmt.Errorf("AI response exceeds preview limit")
+		}
 		content.WriteString(delta.Content)
 		thinking.WriteString(delta.Reasoning)
 		result.Content, result.Thinking = content.String(), thinking.String()
-		c.config.OnProgress(result)
+		// Each Wails event contains the entire preview. Send the first
+		// immediately and coalesce bursts until the final HTTP response.
+		if time.Since(lastPreview) >= 50*time.Millisecond {
+			c.config.OnProgress(result)
+			lastPreview = time.Now()
+		}
 	}
 	if err := scanner.Err(); err != nil {
 		return ResponseResult{}, err

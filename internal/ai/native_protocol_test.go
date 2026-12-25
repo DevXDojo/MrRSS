@@ -380,3 +380,25 @@ func TestRequestCancellationWhileReadingResponseBody(t *testing.T) {
 		t.Fatalf("cancelled body read retried: transport calls=%d provider calls=%d", transportCalls.Load(), providerCalls.Load())
 	}
 }
+
+func TestChatStreamRejectedBeforeGeneration(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		var body struct{ Stream bool }
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		if body.Stream {
+			http.Error(w, "unsupported parameter: stream_options", http.StatusBadRequest)
+			return
+		}
+		io.WriteString(w, `{"choices":[{"message":{"content":"answer"}}]}`)
+	}))
+	defer server.Close()
+	client := NewClient(ClientConfig{Endpoint: server.URL + "/v1/chat/completions", OnProgress: func(ResponseResult) { t.Error("unexpected preview") }})
+	result, err := client.RequestWithMessages([]map[string]string{{"role": "user", "content": "hello"}})
+	if err != nil || result.Content != "answer" || requests.Load() != 2 {
+		t.Fatalf("result=%+v requests=%d err=%v", result, requests.Load(), err)
+	}
+}
