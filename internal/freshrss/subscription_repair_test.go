@@ -94,8 +94,8 @@ func TestFreshRSSSyncRemapsExistingSubscriptionAndFetchesReadState(t *testing.T)
 	if err != nil || preservedArticle.ID != oldArticle.ID {
 		t.Errorf("existing article was not preserved: %+v, %v", preservedArticle, err)
 	}
-	if got := readPages.Load(); got != 4 {
-		t.Errorf("read-state pages = %d, want 4 across pull and push", got)
+	if got := readPages.Load(); got != 2 {
+		t.Errorf("read-state pages = %d, want 2 with snapshot reuse", got)
 	}
 }
 
@@ -131,8 +131,40 @@ func TestFreshRSSRetriesAnArticlePageAfterBodyTimeout(t *testing.T) {
 	service := NewBidirectionalSyncService(server.URL, "reader", "test-password", nil)
 	service.client.authToken = "test-token"
 	service.client.httpClient.Timeout = 200 * time.Millisecond
-	articles, err := service.fetchAllArticles(t.Context(), "feed/42", 10000)
+	var articles []Article
+	err := service.eachPage(t.Context(), "feed/42", 10000, func(items []Article) error { articles = append(articles, items...); return nil })
 	if err != nil || len(articles) != 1 || requests.Load() != 3 {
 		t.Fatalf("expected all pages after a retry: articles=%d requests=%d error=%v", len(articles), requests.Load(), err)
+	}
+}
+
+func TestFreshRSSBoundedParallelPull(t *testing.T) {
+	var active, requests atomic.Int32
+	ready := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := active.Add(1)
+		defer active.Add(-1)
+		if n > 3 || r.URL.Query().Get("n") != "250" {
+			t.Errorf("unbounded pull: active=%d query=%s", n, r.URL.RawQuery)
+		}
+		if requests.Add(1) == 3 {
+			close(ready)
+		}
+		select {
+		case <-ready:
+		case <-time.After(2 * time.Second):
+			t.Error("streams blocked each other")
+		}
+		fmt.Fprintln(w, "{\"items\":[]}")
+	}))
+	defer server.Close()
+	service := NewBidirectionalSyncService(server.URL, "", "", nil)
+	service.client.authToken = "token"
+	feeds := make([]Subscription, 8)
+	for i := range feeds {
+		feeds[i].ID = fmt.Sprintf("feed/%d", i)
+	}
+	if _, err := service.pullFeeds(t.Context(), feeds); err != nil || requests.Load() != 8 {
+		t.Fatalf("requests=%d err=%v", requests.Load(), err)
 	}
 }
