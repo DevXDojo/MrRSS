@@ -8,8 +8,8 @@ require (
 	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/abadojack/whatlanggo v1.0.1
 	github.com/andybalholm/cascadia v1.3.5
-	github.com/antchfx/htmlquery v1.3.7
-	github.com/antchfx/xmlquery v1.5.2
+	github.com/antchfx/htmlquery v1.4.0
+	github.com/antchfx/xmlquery v1.6.0
 	github.com/chromedp/chromedp v0.24.8
 	github.com/emersion/go-imap v1.2.1
 	github.com/emersion/go-imap-id v0.0.0-20190926060100-f94a56b9ecde
@@ -21,8 +21,8 @@ require (
 	github.com/mmcdole/gofeed v1.7.0
 	github.com/swaggo/http-swagger v1.3.4
 	github.com/wailsapp/wails/v3 v3.1.0
-	golang.org/x/crypto v0.61.0
-	golang.org/x/net v0.64.0
+	golang.org/x/crypto v0.62.0
+	golang.org/x/net v0.65.0
 	golang.org/x/sys v0.51.0
 	golang.org/x/text v0.45.0
 	modernc.org/sqlite v1.64.0
@@ -30,7 +30,7 @@ require (
 
 require (
 	github.com/KyleBanks/depth v1.2.1 // indirect
-	github.com/antchfx/xpath v1.3.9 // indirect
+	github.com/antchfx/xpath v1.4.0 // indirect
 	github.com/chromedp/cdproto v0.161.4 // indirect
 	github.com/coder/websocket v1.8.14 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect

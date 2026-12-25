@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { Events, System } from '@wailsio/runtime';
 import { readFileSync } from 'node:fs';
 import { nextTick } from 'vue';
 import { mount, shallowMount, flushPromises } from '@vue/test-utils';
@@ -498,6 +499,39 @@ describe('Chat generation cancellation', () => {
       },
     });
   }
+
+  it('shows desktop progress before replacing it with the final reply', async () => {
+    const reply = deferred<Response>();
+    const desktop = vi.spyOn(System, 'IsDesktop').mockReturnValue(true);
+    const off = vi.fn();
+    const on = vi.spyOn(Events, 'On').mockReturnValue(off);
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url === '/api/ai-chat') return reply.promise;
+      return Response.json(url.endsWith('/create') ? { id: 55, article_id: 12 } : []);
+    });
+    const wrapper = mountChat();
+    try {
+      await flushPromises();
+      await wrapper.get('input').setValue('question');
+      await wrapper.get('[data-testid="chat-send-message"]').trigger('click');
+      await flushPromises();
+      const [name, update] = on.mock.calls.at(-1)!;
+      expect(name).toMatch(/^chat:progress:/);
+      update({ name, data: { Content: 'partial', Thinking: '' } });
+      await nextTick();
+      expect(wrapper.text()).toContain('partial');
+      reply.resolve(Response.json({ response: 'complete' }));
+      await flushPromises();
+      expect(wrapper.text()).not.toContain('partial');
+      expect(wrapper.text()).toContain('complete');
+      expect(off).toHaveBeenCalledOnce();
+    } finally {
+      wrapper.unmount();
+      on.mockRestore();
+      desktop.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
 
   it.each([false, true])('reuses stopped creation (%s)', async (resolvedBeforeRetry) => {
     const creation = deferred<Response>();

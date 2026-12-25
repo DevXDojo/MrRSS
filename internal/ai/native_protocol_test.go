@@ -17,6 +17,38 @@ import (
 
 type protocolTransport func(*http.Request) (*http.Response, error)
 
+func TestChatProgressBeforeCompletion(t *testing.T) {
+	first := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ Stream bool }
+		if json.NewDecoder(r.Body).Decode(&req) != nil || !req.Stream {
+			t.Error("expected streaming request")
+		}
+		w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+		io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"content\":\"你\"}}]}\n\n")
+		w.(http.Flusher).Flush()
+		select {
+		case <-first:
+		case <-time.After(3 * time.Second):
+			t.Error("first chunk was buffered")
+		}
+		io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"content\":\"好\"}}]}\n\ndata: [DONE]\n\n")
+	}))
+	defer server.Close()
+	client := NewClient(ClientConfig{Endpoint: server.URL + "/v1/chat/completions", OnProgress: func(r ResponseResult) {
+		if r.Content == "你" {
+			close(first)
+		}
+	}})
+	result, err := client.RequestWithMessages([]map[string]string{{"role": "user", "content": "hi"}})
+	if err != nil || result.Content != "你好" {
+		t.Fatalf("reply %q: %v", result.Content, err)
+	}
+	if _, err := client.readChatStream(t.Context(), strings.NewReader("data: {}\n"), RequestConfig{}); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("truncated stream: %v", err)
+	}
+}
+
 func (f protocolTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func TestNativeProtocolsThroughClient(t *testing.T) {
@@ -346,5 +378,27 @@ func TestRequestCancellationWhileReadingResponseBody(t *testing.T) {
 	}
 	if transportCalls.Load() != 1 || providerCalls.Load() != 1 {
 		t.Fatalf("cancelled body read retried: transport calls=%d provider calls=%d", transportCalls.Load(), providerCalls.Load())
+	}
+}
+
+func TestChatStreamRejectedBeforeGeneration(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		var body struct{ Stream bool }
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		if body.Stream {
+			http.Error(w, "unsupported parameter: stream_options", http.StatusBadRequest)
+			return
+		}
+		io.WriteString(w, `{"choices":[{"message":{"content":"answer"}}]}`)
+	}))
+	defer server.Close()
+	client := NewClient(ClientConfig{Endpoint: server.URL + "/v1/chat/completions", OnProgress: func(ResponseResult) { t.Error("unexpected preview") }})
+	result, err := client.RequestWithMessages([]map[string]string{{"role": "user", "content": "hello"}})
+	if err != nil || result.Content != "answer" || requests.Load() != 2 {
+		t.Fatalf("result=%+v requests=%d err=%v", result, requests.Load(), err)
 	}
 }

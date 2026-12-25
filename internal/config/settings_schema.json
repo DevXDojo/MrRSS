@@ -802,6 +802,13 @@
       "encrypted": false,
       "frontend_key": "imageGalleryEnabled"
     },
+    "reader_subscription_target": {
+      "type": "string",
+      "default": "local",
+      "category": "integrations",
+      "encrypted": false,
+      "frontend_key": "reader_subscription_target"
+    },
     "freshrss_enabled": {
       "type": "bool",
       "default": false,

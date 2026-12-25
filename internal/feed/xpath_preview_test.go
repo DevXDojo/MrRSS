@@ -59,16 +59,21 @@ func TestXPathPreviewBoundsAndCancellation(t *testing.T) {
 			t.Fatalf("accepted %s", address)
 		}
 	}
+	for _, source := range []models.Feed{{URL: "http://127.0.0.1/"}, {URL: "https://example.org", ProxyEnabled: true, ProxyURL: "http://localhost"}} {
+		if _, err := f.PreviewXPathPage(t.Context(), &source); err == nil {
+			t.Fatal("accepted invalid preview destination")
+		}
+	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(strings.Repeat("x", (2<<20)+1)))
 	}))
 	defer server.Close()
-	if _, err := f.PreviewXPathPage(context.Background(), &models.Feed{URL: server.URL}); err == nil {
+	if _, err := loadXPathPreview(t.Context(), server.Client(), server.URL); err == nil {
 		t.Fatal("accepted oversized preview")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := f.PreviewXPathPage(ctx, &models.Feed{URL: server.URL}); err == nil {
+	if _, err := loadXPathPreview(ctx, server.Client(), server.URL); err == nil {
 		t.Fatal("ignored cancellation")
 	}
 	if _, err := buildXPathPreview(strings.Repeat("<div>", 90), "https://example.com"); err == nil {

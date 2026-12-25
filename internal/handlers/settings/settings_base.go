@@ -111,6 +111,7 @@ var AllSettings = []SettingDef{
 	{Key: "proxy_port", Encrypted: false},
 	{Key: "proxy_type", Encrypted: false},
 	{Key: "proxy_username", Encrypted: true},
+	{Key: "reader_subscription_target", Encrypted: false},
 	{Key: "refresh_mode", Encrypted: false},
 	{Key: "related_articles_enabled", Encrypted: false},
 	{Key: "relative_time", Encrypted: false},

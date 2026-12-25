@@ -230,12 +230,23 @@ func (db *DB) CleanupReaderData(provider string) error {
 		return fmt.Errorf("invalid reader provider")
 	}
 	db.WaitForReady()
+	ctx := context.Background()
+	links, err := db.LocalReaderLinks(ctx, provider)
+	if err != nil {
+		return err
+	}
 	tx, err := db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+	for id := range links {
+		if err := detachReaderFeed(ctx, tx, id, provider); err != nil {
+			return err
+		}
+	}
 	for _, query := range []string{
+		"DELETE FROM reader_local_subscriptions WHERE provider=?",
 		"DELETE FROM freshrss_sync_queue WHERE article_id IN (SELECT id FROM articles WHERE feed_id IN (SELECT id FROM feeds WHERE is_freshrss_source = 1 AND sync_provider = ?))",
 		"DELETE FROM article_contents WHERE article_id IN (SELECT id FROM articles WHERE feed_id IN (SELECT id FROM feeds WHERE is_freshrss_source = 1 AND sync_provider = ?))",
 		"DELETE FROM articles WHERE feed_id IN (SELECT id FROM feeds WHERE is_freshrss_source = 1 AND sync_provider = ?)",

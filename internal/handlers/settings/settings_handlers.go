@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"MrRSS/internal/database"
 	"MrRSS/internal/handlers/core"
 	"MrRSS/internal/handlers/response"
 	"MrRSS/internal/utils/fileutil"
@@ -65,6 +66,8 @@ func HandleSettings(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 
 		// Bootstrap storage is changed only by the explicit migration endpoint.
 		delete(req, "data_directory")
+		// Only the CSS upload and removal handlers own the stylesheet marker.
+		delete(req, "custom_css_file")
 		// The usage tracker owns this counter. A stale settings snapshot must not overwrite it.
 		delete(req, "ai_usage_tokens")
 		// Ignore retired settings sent by older clients.
@@ -83,6 +86,18 @@ func HandleSettings(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 			req["ai_usage_limit"] = strconv.FormatInt(limit, 10)
 		}
 
+		target, changingTarget := req["reader_subscription_target"]
+		if changingTarget && target != "local" && !database.ValidReaderProvider(target) {
+			response.Error(w, fmt.Errorf("invalid subscription target"), http.StatusBadRequest)
+			return
+		}
+		if !changingTarget {
+			target, _ = h.DB.GetSetting("reader_subscription_target")
+		}
+		if database.ValidReaderProvider(target) && req[target+"_enabled"] == "false" {
+			target, changingTarget = "local", true
+			req["reader_subscription_target"] = target
+		}
 		wasEnabled := map[string]bool{}
 		for _, provider := range []string{"freshrss", "miniflux"} {
 			delete(req, provider+"_last_sync_time")
@@ -115,6 +130,12 @@ func HandleSettings(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 			log.Printf("Failed to save settings: %v", err)
 			response.Error(w, err, http.StatusInternalServerError)
 			return
+		}
+		if changingTarget {
+			if err := h.DB.CancelReaderUploads(r.Context(), target); err != nil {
+				response.Error(w, fmt.Errorf("could not update reader queue"), http.StatusInternalServerError)
+				return
+			}
 		}
 		// Providers retain clients and credentials. Rebuild them after relevant
 		// settings change so fixing a proxy or key takes effect without a restart.

@@ -58,6 +58,7 @@ type Handler struct {
 	Translator          translation.Translator
 	AIProfileProvider   *ai.ProfileProvider    // AI profile provider for feature-specific configurations
 	ChatRequests        ai.ChatRequestRegistry // Cancels only the identified chat request
+	ChatProgress        func(string, ai.ResponseResult)
 	AITracker           *ai.UsageTracker
 	DiscoveryService    *discovery.Service
 	App                 interface{}         // Wails app instance for browser integration (interface{} to avoid import in server mode)

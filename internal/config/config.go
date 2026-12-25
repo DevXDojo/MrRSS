@@ -112,6 +112,7 @@ type Defaults struct {
 	ProxyPort string                    `json:"proxy_port"`
 	ProxyType string                    `json:"proxy_type"`
 	ProxyUsername string                `json:"proxy_username"`
+	ReaderSubscriptionTarget string     `json:"reader_subscription_target"`
 	RefreshMode string                  `json:"refresh_mode"`
 	RelatedArticlesEnabled bool         `json:"related_articles_enabled"`
 	RelativeTime bool                   `json:"relative_time"`
@@ -392,6 +393,8 @@ func GetString(key string) string {
 		return defaults.ProxyType
 	case "proxy_username":
 		return defaults.ProxyUsername
+	case "reader_subscription_target":
+		return defaults.ReaderSubscriptionTarget
 	case "refresh_mode":
 		return defaults.RefreshMode
 	case "related_articles_enabled":

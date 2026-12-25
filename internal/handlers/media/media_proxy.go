@@ -35,8 +35,8 @@ func validateMediaURL(urlStr string) error {
 		return errors.New("invalid URL format")
 	}
 
-	if u.Scheme != "http" && u.Scheme != "https" {
-		return errors.New("URL must use HTTP or HTTPS")
+	if !httputil.IsPublicWebURL(u) {
+		return errors.New("expected public web URL")
 	}
 
 	return nil
@@ -235,7 +235,10 @@ func HandleMediaProxy(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	client, err := httputil.CreateHTTPClientWithProxySettings(h.DB, 30*time.Second)
+	if referer != "" && validateMediaURL(referer) != nil {
+		referer = ""
+	}
+	client, err := httputil.PublicClient(h.DB, 30*time.Second)
 	if err != nil {
 		response.Error(w, fmt.Errorf("failed to configure media HTTP client"), http.StatusInternalServerError)
 		return
@@ -280,7 +283,6 @@ func HandleMediaProxy(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 					response.Error(w, fmt.Errorf("failed to fetch media"), http.StatusInternalServerError)
 					return
 				}
-				log.Printf("Cache failed for %s: %v, trying fallback", mediaURL, err)
 			}
 		}
 	}
@@ -291,7 +293,6 @@ func HandleMediaProxy(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			return // Success
 		}
-		log.Printf("Direct proxy failed for %s: %v", mediaURL, err)
 	}
 
 	// All methods failed
@@ -421,35 +422,13 @@ func HandleWebpageProxy(h *core.Handler, w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// Create HTTP client with proxy settings if enabled
-	client := &http.Client{
-		Timeout: 30 * time.Second,
+	client, err := httputil.PublicClient(h.DB, 30*time.Second)
+	if err != nil {
+		response.Error(w, fmt.Errorf("failed to configure media HTTP client"), http.StatusInternalServerError)
+		return
 	}
+	defer client.CloseIdleConnections()
 
-	// Check if proxy is enabled and configure client
-	proxyEnabled, _ := h.DB.GetSetting("proxy_enabled")
-	if proxyEnabled == "true" {
-		proxyType, _ := h.DB.GetSetting("proxy_type")
-		proxyHost, _ := h.DB.GetSetting("proxy_host")
-		proxyPort, _ := h.DB.GetSetting("proxy_port")
-		proxyUsername, _ := h.DB.GetSetting("proxy_username")
-		proxyPassword, _ := h.DB.GetSetting("proxy_password")
-
-		proxyURLStr := httputil.BuildProxyURL(proxyType, proxyHost, proxyPort, proxyUsername, proxyPassword)
-		if proxyURLStr != "" {
-			proxyURL, err := url.Parse(proxyURLStr)
-			if err != nil {
-				log.Printf("Failed to parse proxy URL: %v", err)
-			} else {
-				transport := &http.Transport{
-					Proxy: http.ProxyURL(proxyURL),
-				}
-				client.Transport = transport
-			}
-		}
-	}
-
-	// Create request to the target URL
 	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, webpageURL, nil)
 	if err != nil {
 		log.Printf("Failed to create request: %v", err)
@@ -461,15 +440,14 @@ func HandleWebpageProxy(h *core.Handler, w http.ResponseWriter, r *http.Request)
 	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
 
 	// Forward some headers from the original request
-	if referer := r.Header.Get("Referer"); referer != "" {
-		req.Header.Set("Referer", referer)
+	if referer := r.Header.Get("Referer"); validateMediaURL(referer) == nil {
+		req.Header.Set("Referer", getSmartReferer(webpageURL, referer))
 	}
 
 	// Execute the request
 	resp, err := client.Do(req)
 	if err != nil {
-		log.Printf("Failed to fetch webpage %s: %v", webpageURL, err)
-		response.Error(w, err, http.StatusInternalServerError)
+		response.Error(w, fmt.Errorf("failed to fetch webpage"), http.StatusBadGateway)
 		return
 	}
 	defer resp.Body.Close()
@@ -488,7 +466,11 @@ func HandleWebpageProxy(h *core.Handler, w http.ResponseWriter, r *http.Request)
 	}
 
 	// Read the entire response body
-	bodyBytes, err := io.ReadAll(resp.Body)
+	bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, (16<<20)+1))
+	if len(bodyBytes) > 16<<20 {
+		response.Error(w, fmt.Errorf("preview too large"), http.StatusBadGateway)
+		return
+	}
 	if err != nil {
 		log.Printf("Failed to read response body: %v", err)
 		response.Error(w, err, http.StatusInternalServerError)
@@ -1061,43 +1043,20 @@ func HandleWebpageResource(h *core.Handler, w http.ResponseWriter, r *http.Reque
 
 	// Validate URLs
 	if err := validateMediaURL(resourceURL); err != nil {
-		log.Printf("Invalid URL validation failed for %s: %v", resourceURL, err)
 		response.Error(w, err, http.StatusBadRequest)
 		return
 	}
 	if err := validateMediaURL(referer); err != nil {
-		log.Printf("Invalid referer validation failed for %s: %v", referer, err)
 		response.Error(w, err, http.StatusBadRequest)
 		return
 	}
 
-	// Create HTTP client with proxy settings if enabled
-	client := &http.Client{
-		Timeout: 30 * time.Second,
+	client, err := httputil.PublicClient(h.DB, 30*time.Second)
+	if err != nil {
+		response.Error(w, fmt.Errorf("failed to configure media HTTP client"), http.StatusInternalServerError)
+		return
 	}
-
-	// Check if proxy is enabled and configure client
-	proxyEnabled, _ := h.DB.GetSetting("proxy_enabled")
-	if proxyEnabled == "true" {
-		proxyType, _ := h.DB.GetSetting("proxy_type")
-		proxyHost, _ := h.DB.GetSetting("proxy_host")
-		proxyPort, _ := h.DB.GetSetting("proxy_port")
-		proxyUsername, _ := h.DB.GetSetting("proxy_username")
-		proxyPassword, _ := h.DB.GetSetting("proxy_password")
-
-		proxyURLStr := httputil.BuildProxyURL(proxyType, proxyHost, proxyPort, proxyUsername, proxyPassword)
-		if proxyURLStr != "" {
-			proxyURL, err := url.Parse(proxyURLStr)
-			if err != nil {
-				log.Printf("Failed to parse proxy URL: %v", err)
-			} else {
-				transport := &http.Transport{
-					Proxy: http.ProxyURL(proxyURL),
-				}
-				client.Transport = transport
-			}
-		}
-	}
+	defer client.CloseIdleConnections()
 
 	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, resourceURL, nil)
 	if err != nil {
@@ -1107,7 +1066,7 @@ func HandleWebpageResource(h *core.Handler, w http.ResponseWriter, r *http.Reque
 
 	// Set headers to mimic a browser
 	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-	req.Header.Set("Referer", referer)
+	req.Header.Set("Referer", getSmartReferer(resourceURL, referer))
 	req.Header.Set("Accept", "*/*")
 	if value := r.Header.Get("Range"); value != "" {
 		req.Header.Set("Range", value)
@@ -1116,8 +1075,7 @@ func HandleWebpageResource(h *core.Handler, w http.ResponseWriter, r *http.Reque
 	// Execute the request
 	resp, err := client.Do(req)
 	if err != nil {
-		log.Printf("Failed to fetch resource %s: %v", resourceURL, err)
-		response.Error(w, err, http.StatusInternalServerError)
+		response.Error(w, fmt.Errorf("failed to fetch resource"), http.StatusBadGateway)
 		return
 	}
 	defer resp.Body.Close()
@@ -1167,7 +1125,11 @@ func HandleWebpageResource(h *core.Handler, w http.ResponseWriter, r *http.Reque
 	// If this is a CSS file, rewrite URLs in it
 	if strings.Contains(strings.ToLower(contentType), "text/css") {
 		// Read the CSS content
-		bodyBytes, err := io.ReadAll(resp.Body)
+		bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, (16<<20)+1))
+		if len(bodyBytes) > 16<<20 {
+			response.Error(w, fmt.Errorf("preview too large"), http.StatusBadGateway)
+			return
+		}
 		if err != nil {
 			log.Printf("Failed to read CSS content: %v", err)
 			response.Error(w, err, http.StatusInternalServerError)

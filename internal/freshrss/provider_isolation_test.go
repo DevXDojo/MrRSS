@@ -65,7 +65,7 @@ func TestMinifluxSharedURLsKeepRemoteIDsContentAndState(t *testing.T) {
 			t.Fatalf("item %d mixed with another: %+v, body=%q, err=%v", i, a, body, err)
 		}
 	}
-	if n, err := s.pushToServer(ctx, true); n != 0 || err != nil {
+	if n, err := s.pushToServer(ctx, true, nil); n != 0 || err != nil {
 		t.Fatalf("unexpected reconciliation: %d %v", n, err)
 	}
 }

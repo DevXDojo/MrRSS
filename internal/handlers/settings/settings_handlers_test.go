@@ -365,3 +365,39 @@ func TestHandleSettings_POSTDisablingFreshRSSCleansSyncedData(t *testing.T) {
 		t.Fatalf("expected freshrss_enabled false, got %q", enabled)
 	}
 }
+
+func TestSettingsCannotSelectCSSFile(t *testing.T) {
+	h := setupHandlerWithDB(t)
+	defer h.DB.Close()
+	if err := h.DB.SetSetting("custom_css_file", "custom_article.css"); err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	body, _ := json.Marshal(map[string]string{"custom_css_file": "../other"})
+	HandleSettings(h, w, httptest.NewRequest(http.MethodPost, "/api/settings", bytes.NewReader(body)))
+	if name, err := h.DB.GetSetting("custom_css_file"); err != nil || name != "custom_article.css" {
+		t.Fatalf("stylesheet marker changed: %q, %v", name, err)
+	}
+}
+
+func TestReaderSubscriptionTarget(t *testing.T) {
+	h := setupHandlerWithDB(t)
+	defer h.DB.Close()
+	if got, _ := h.DB.GetSetting("reader_subscription_target"); got != "local" {
+		t.Fatal(got)
+	}
+	for _, tc := range []struct {
+		target string
+		status int
+	}{{"freshrss", 200}, {"miniflux", 200}, {"both", 400}, {"local", 200}} {
+		body, _ := json.Marshal(map[string]string{"reader_subscription_target": tc.target})
+		w := httptest.NewRecorder()
+		HandleSettings(h, w, httptest.NewRequest(http.MethodPost, "/api/settings", bytes.NewReader(body)))
+		if w.Code != tc.status {
+			t.Fatalf("unexpected status for %s: %d", tc.target, w.Code)
+		}
+		if got, _ := h.DB.GetSetting("reader_subscription_target"); tc.status == 200 && got != tc.target {
+			t.Fatal(got)
+		}
+	}
+}

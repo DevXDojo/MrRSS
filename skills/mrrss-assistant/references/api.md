@@ -6,7 +6,7 @@ Generated from `docs/SERVER_MODE/swagger.json`. Regenerate with:
 python skills/mrrss-assistant/scripts/generate_api_reference.py docs/SERVER_MODE/swagger.json skills/mrrss-assistant/references/api.md
 ```
 
-- API version: `1.4.6`
+- API version: `1.4.7`
 - API root: `{base_url}/api`
 - Endpoint paths below are relative to the API root unless they already start with `/api/`.
 
@@ -777,6 +777,15 @@ Parameters:
 
 Get reader sync status
 
+### `POST /freshrss/subscription`
+
+Change a reader subscription
+
+Parameters:
+  - `request` (body, required):
+
+Request body: see the Swagger schema for full field details.
+
 ### `POST /freshrss/sync`
 
 Sync subscriptions and article state
@@ -827,6 +836,15 @@ Parameters:
 ### `GET /miniflux/status`
 
 Get reader sync status
+
+### `POST /miniflux/subscription`
+
+Change a reader subscription
+
+Parameters:
+  - `request` (body, required):
+
+Request body: see the Swagger schema for full field details.
 
 ### `POST /miniflux/sync`
 

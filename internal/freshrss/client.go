@@ -249,6 +249,14 @@ func (c *Client) GetSubscriptions(ctx context.Context) ([]Subscription, error) {
 		return nil, fmt.Errorf("decode subscriptions response: %w", err)
 	}
 
+	if result.Subscriptions == nil {
+		return nil, errors.New("missing reader subscriptions")
+	}
+	for _, sub := range result.Subscriptions {
+		if sub.ID == "" || sub.URL == "" {
+			return nil, errors.New("incomplete reader subscription")
+		}
+	}
 	return result.Subscriptions, nil
 }
 
@@ -642,49 +650,39 @@ func (c *Client) UnstarBatch(ctx context.Context, itemIDs []string) error {
 	return c.editTag(ctx, itemIDs, "", TagStarred)
 }
 
-// SubscribeToFeed subscribes to a new feed
+// SubscribeToFeed creates a Google Reader subscription on either provider.
 func (c *Client) SubscribeToFeed(ctx context.Context, feedURL, title string) error {
-	if c.authToken == "" {
-		return fmt.Errorf("not authenticated")
-	}
+	return c.editSubscription(ctx, "subscribe", "feed/"+feedURL, title)
+}
 
+func (c *Client) editSubscription(ctx context.Context, action, stream, title string) error {
+	if !strings.HasPrefix(stream, "feed/") || len(stream) <= 5 || (action != "subscribe" && action != "unsubscribe") {
+		return errors.New("invalid subscription change")
+	}
 	token, err := c.GetToken(ctx)
 	if err != nil {
-		return fmt.Errorf("get token: %w", err)
+		return fmt.Errorf("get subscription write token: %w", err)
 	}
-
-	data := url.Values{}
-	data.Set("T", token)
-	data.Set("s", "feed/"+feedURL)
+	data := url.Values{"T": {strings.TrimSpace(token)}, "ac": {action}, "s": {stream}}
 	if title != "" {
 		data.Set("t", title)
 	}
-
-	req, err := http.NewRequestWithContext(ctx, "POST",
-		c.baseURL+"/reader/api/0/subscription/edit",
-		strings.NewReader(data.Encode()))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/reader/api/0/subscription/edit", strings.NewReader(data.Encode()))
 	if err != nil {
-		return fmt.Errorf("create subscribe request: %w", err)
+		return err
 	}
-
 	req.Header.Set("Authorization", "GoogleLogin auth="+c.authToken)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-
-	// Add subscription
-	data.Set("ac", "subscribe")
-	req.Body = io.NopCloser(strings.NewReader(data.Encode()))
-
-	resp, err := c.httpClient.Do(req)
+	client := *c.httpClient
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("subscribe request: %w", err)
+		return fmt.Errorf("send subscription change: %w", err)
 	}
 	defer resp.Body.Close()
-
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("subscribe failed with status %d: %s", resp.StatusCode, string(body))
+		return fmt.Errorf("subscription change returned HTTP %d", resp.StatusCode)
 	}
-
 	return nil
 }
 
