@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Restrict custom stylesheet storage to the managed CSS file.
 - Limit media, webpage and XPath previews to public web destinations, including redirects. XPath previews can use the application proxy only.
+- Update `domutils` in the Cypress test toolchain to address excessive CPU and memory use and stack overflows when parsing complex documents.
 
 ## [1.4.6] - 2026-12-19
 
