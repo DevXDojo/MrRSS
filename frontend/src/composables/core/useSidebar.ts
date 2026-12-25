@@ -438,7 +438,8 @@ export function useSidebar() {
         if ((feed.sync_provider || 'freshrss') !== provider || !feed.freshrss_stream_id) continue;
       } else if (
         !/^https?:\/\//i.test(feed.url) || feed.script_path || feed.xpath_item ||
-        feed.email_address || feed.proxy_enabled || feed.proxy_url || (feed.type && feed.type !== 'rss')
+        feed.email_address || (feed.proxy_enabled && settings.value.proxy_enabled) ||
+        feed.proxy_url || (feed.type && feed.type !== 'rss')
       ) continue;
       const name = provider === 'miniflux' ? 'Miniflux' : 'FreshRSS';
       items.push({

@@ -80,7 +80,7 @@ func TestSubscriptionRoundTrip(t *testing.T) {
 			if err := db.SetEncryptedSetting(provider+"_api_password", "test"); err != nil {
 				t.Fatal(err)
 			}
-			f := &models.Feed{URL: link, Title: "Local", Category: "Personal"}
+			f := &models.Feed{URL: link, Title: "Local", Category: "Personal", ProxyEnabled: true}
 			f.ID, err = db.AddFeed(f)
 			if err != nil {
 				t.Fatal(err)
@@ -111,6 +111,15 @@ func TestSubscriptionRoundTrip(t *testing.T) {
 			}
 			if ids, err := db.PendingReaderSubscriptions(ctx, provider, "another account"); err != nil || len(ids) != 0 {
 				t.Fatal("cross-account upload")
+			}
+			if err := db.SetSetting("proxy_enabled", "true"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := service.uploadPending(ctx, nil); err != nil || edits.Load() != 0 {
+				t.Fatal("uploaded a queued feed after enabling the application proxy")
+			}
+			if err := db.SetSetting("proxy_enabled", "false"); err != nil {
+				t.Fatal(err)
 			}
 			offline.Store(true)
 			if _, err := service.uploadPending(ctx, nil); err == nil {
@@ -175,17 +184,30 @@ func TestSubscriptionRoundTrip(t *testing.T) {
 }
 
 func TestSubscriptionEligibility(t *testing.T) {
+	db, err := database.NewDB(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := db.Init(); err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	if err := db.SetSetting("proxy_enabled", "true"); err != nil {
+		t.Fatal(err)
+	}
 	for _, feed := range []models.Feed{
 		{URL: "http://127.0.0.1/rss"}, {URL: "https://user@example.org"},
 		{URL: "https://example.org", ScriptPath: "script"}, {URL: "https://example.org", ProxyEnabled: true},
+		{URL: "https://example.org", ProxyURL: "http://proxy.example.org"},
 		{URL: "https://example.org", XPathItem: "//item"}, {URL: "https://example.org", IsFreshRSSSource: true},
 	} {
-		if shareable(&feed, false) {
+		if shareable(ctx, db, &feed, false) {
 			t.Fatalf("accepted unsupported feed %+v", feed)
 		}
 	}
 	private := &models.Feed{URL: "https://example.org/rss?token=example"}
-	if shareable(private, true) || !shareable(private, false) {
+	if shareable(ctx, db, private, true) || !shareable(ctx, db, private, false) {
 		t.Fatal("query-bearing URL must require confirmation")
 	}
 }

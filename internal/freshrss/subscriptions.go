@@ -19,12 +19,20 @@ func (c *Client) accountID() string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(c.baseURL+"\x00"+c.username)))
 }
 
-func shareable(f *models.Feed, automatic bool) bool {
+func shareable(ctx context.Context, db *database.DB, f *models.Feed, automatic bool) bool {
 	u, err := url.Parse(f.URL)
 	if err != nil || !httputil.IsPublicWebURL(u) || u.Fragment != "" || f.IsFreshRSSSource ||
-		f.ScriptPath != "" || f.XPathItem != "" || f.EmailAddress != "" || f.ProxyEnabled || f.ProxyURL != "" ||
+		f.ScriptPath != "" || f.XPathItem != "" || f.EmailAddress != "" || f.ProxyURL != "" ||
 		(f.Type != "" && f.Type != "rss") {
 		return false
+	}
+	// The default form selection follows the application proxy, even while
+	// it is off. Recheck the effective setting before every queued upload.
+	if f.ProxyEnabled {
+		enabled, err := db.GetSettingContext(ctx, "proxy_enabled")
+		if err != nil || enabled != "false" {
+			return false
+		}
 	}
 	// Query strings often include private tokens. Require an individual decision.
 	return !automatic || (u.RawQuery == "" && !f.HideFromTimeline)
@@ -33,7 +41,7 @@ func shareable(f *models.Feed, automatic bool) bool {
 // QueueNewSubscription is called only by interactive URL addition, never
 // during imports, background refreshes, or a remote subscription pull.
 func QueueNewSubscription(ctx context.Context, db *database.DB, feed *models.Feed) error {
-	if !shareable(feed, true) {
+	if !shareable(ctx, db, feed, true) {
 		return nil
 	}
 	provider, err := db.GetSettingContext(ctx, "reader_subscription_target")
@@ -73,7 +81,7 @@ func ChangeSubscription(ctx context.Context, db *database.DB, provider string, i
 	}
 	s := NewBidirectionalSyncServiceForProvider(server, user, password, provider, db)
 	f, err := db.GetFeedByID(id)
-	if err != nil || (remove && (!f.IsFreshRSSSource || f.SyncProvider != provider || f.FreshRSSStreamID == "")) || (!remove && !shareable(f, false)) {
+	if err != nil || (remove && (!f.IsFreshRSSSource || f.SyncProvider != provider || f.FreshRSSStreamID == "")) || (!remove && !shareable(ctx, db, f, false)) {
 		return ErrUnsupportedSubscription
 	}
 	conflict, err := db.ReaderSubscriptionConflict(ctx, f, provider, !remove)
@@ -174,7 +182,7 @@ func (s *BidirectionalSyncService) uploadPending(ctx context.Context, subs []Sub
 			return subs, err
 		}
 		f, err := s.db.GetFeedByID(id)
-		if err != nil || !shareable(f, true) {
+		if err != nil || !shareable(ctx, s.db, f, true) {
 			continue
 		}
 		conflict, err := s.db.ReaderSubscriptionConflict(ctx, f, s.provider, true)
