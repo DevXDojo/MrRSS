@@ -7,7 +7,25 @@ All notable changes to MrRSS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.4.7] - 2026-12-25
+
+### Added
+
+- Read desktop article chat replies as they arrive from compatible OpenAI Chat Completions and DeepSeek endpoints. (#1361) (@shouzhuoshouzhuo)
+- Send individual local subscriptions to FreshRSS or Miniflux, or choose one server to receive newly added public feeds on sync. Confirm server unsubscriptions from the feed menu and keep the local articles. (#1355)
+
+### Changed
+
+- Remember the reading voice on each device. Online and Windows SAPI voices still require confirmation for each reading session. (#1347, #1354)
+
+### Fixed
+
+- Reduce FreshRSS timeouts on large libraries by saving smaller pages as they arrive, fetching up to three feeds at once and reusing read and favorite state within a sync. (#1359)
+
+### Security
+
+- Restrict custom stylesheet storage to the managed CSS file.
+- Limit media, webpage and XPath previews to public web destinations, including redirects. XPath previews can use the application proxy only.
 
 ## [1.4.6] - 2026-12-19
 
