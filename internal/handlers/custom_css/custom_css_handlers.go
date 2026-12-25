@@ -3,7 +3,6 @@
 package custom_css
 
 import (
-	"fmt"
 	"log"
 	"net/http"
 	"os"
