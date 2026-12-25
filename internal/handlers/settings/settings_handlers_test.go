@@ -365,3 +365,17 @@ func TestHandleSettings_POSTDisablingFreshRSSCleansSyncedData(t *testing.T) {
 		t.Fatalf("expected freshrss_enabled false, got %q", enabled)
 	}
 }
+
+func TestSettingsCannotSelectCSSFile(t *testing.T) {
+	h := setupHandlerWithDB(t)
+	defer h.DB.Close()
+	if err := h.DB.SetSetting("custom_css_file", "custom_article.css"); err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	body, _ := json.Marshal(map[string]string{"custom_css_file": "../other"})
+	HandleSettings(h, w, httptest.NewRequest(http.MethodPost, "/api/settings", bytes.NewReader(body)))
+	if name, err := h.DB.GetSetting("custom_css_file"); err != nil || name != "custom_article.css" {
+		t.Fatalf("stylesheet marker changed: %q, %v", name, err)
+	}
+}

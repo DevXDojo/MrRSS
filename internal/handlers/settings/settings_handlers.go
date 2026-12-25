@@ -65,6 +65,8 @@ func HandleSettings(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 
 		// Bootstrap storage is changed only by the explicit migration endpoint.
 		delete(req, "data_directory")
+		// Only the CSS upload and removal handlers own the stylesheet marker.
+		delete(req, "custom_css_file")
 		// The usage tracker owns this counter. A stale settings snapshot must not overwrite it.
 		delete(req, "ai_usage_tokens")
 		// Ignore retired settings sent by older clients.
