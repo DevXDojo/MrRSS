@@ -217,6 +217,9 @@ func HandleAIChat(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 		CustomHeaders: customHeaders,
 		Timeout:       60 * time.Second,
 	}
+	if id := r.Header.Get("X-Chat-Stream"); h.ChatProgress != nil && validChatRequestID(id) {
+		clientConfig.OnProgress = func(result ai.ResponseResult) { h.ChatProgress(id, result) }
+	}
 	client := ai.NewClientWithHTTPClient(clientConfig, httpClient)
 
 	// Send chat request using universal client

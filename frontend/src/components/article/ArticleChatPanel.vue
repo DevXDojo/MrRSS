@@ -4,6 +4,7 @@ import { useDialogFocus } from '@/composables/ui/useDialogFocus';
 import { useModalClose, LARGE_MODAL_Z_INDEX } from '@/composables/ui/useModalClose';
 import { ref, nextTick, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { Events, System } from '@wailsio/runtime';
 import {
   PhChatCircleText,
   PhCheck,
@@ -68,6 +69,10 @@ const compact = ref(window.innerWidth < 768);
 const isLoading = ref(false);
 const inputMessage = ref('');
 const messages = ref<ChatMessage[]>([]);
+const preview = ref<ChatMessage>();
+const visibleMessages = computed(() =>
+  preview.value ? messages.value.concat(preview.value) : messages.value
+);
 const chatContainer = ref<HTMLElement | null>(null);
 const isFirstMessage = ref(true);
 const currentSessionId = ref<number | null>(null);
@@ -137,6 +142,7 @@ async function stopGeneration() {
   const run = activeRequest;
   if (!run) return;
   run.stopped = true;
+  preview.value = undefined;
   activeRequest = null;
   isLoading.value = false;
   const version = ++viewVersion;
@@ -518,6 +524,7 @@ async function sendMessage() {
   ++viewVersion;
   const article = { ...boundArticle.value };
   const articleContent = boundArticleContent.value;
+  let unsubscribe: (() => void) | undefined;
   isLoading.value = true;
 
   try {
@@ -549,9 +556,20 @@ async function sendMessage() {
     await nextTick();
     if (!isCurrentRequest(run)) return;
     scrollToBottom();
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (System.IsDesktop()) {
+      headers['X-Chat-Stream'] = run.id;
+      unsubscribe = Events.On(`chat:progress:${run.id}`, ({ data }) => {
+        if (!isCurrentRequest(run)) return;
+        const { Content: content, Thinking: thinking } = data;
+        if (preview.value && content.length < preview.value.content.length) return;
+        preview.value = { id: 0, role: 'assistant', content, thinking, created_at: '' };
+        void nextTick(scrollToBottom);
+      });
+    }
     const response = await fetch('/api/ai-chat', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       signal: run.controller.signal,
       body: JSON.stringify({
         request_id: saveHistory.value ? run.id : undefined,
@@ -570,6 +588,9 @@ async function sendMessage() {
     if (response.ok) {
       const data = await response.json();
       if (!isCurrentRequest(run)) return;
+      unsubscribe?.();
+      unsubscribe = undefined;
+      preview.value = undefined;
       messages.value.push({
         id: 0,
         role: 'assistant',
@@ -609,7 +630,9 @@ async function sendMessage() {
       window.showToast(t('article.chat.aiChatError'), 'error');
     }
   } finally {
+    unsubscribe?.();
     if (isCurrentRequest(run)) {
+      preview.value = undefined;
       activeRequest = null;
       isLoading.value = false;
       await nextTick();
@@ -909,7 +932,7 @@ const currentSessionTitle = computed(() => {
             </section>
           </div>
           <div
-            v-for="(msg, index) in messages"
+            v-for="(msg, index) in visibleMessages"
             :key="index"
             class="flex group"
             :class="msg.role === 'user' ? 'justify-end' : 'justify-start'"
@@ -954,7 +977,7 @@ const currentSessionTitle = computed(() => {
               </button>
             </div>
           </div>
-          <div v-if="isLoading" class="flex justify-start">
+          <div v-if="isLoading && !preview" class="flex justify-start">
             <div class="py-2 text-sm text-accent">
               <PhSpinner :size="16" class="animate-spin" />
             </div>
