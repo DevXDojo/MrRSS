@@ -10,7 +10,58 @@ import (
 	"net/url"
 	"sync/atomic"
 	"testing"
+
+	"MrRSS/internal/handlers/core"
 )
+
+// Terminate the pinned tunnel locally. No DNS or external service is involved.
+func mockPublicSite(t *testing.T, h *core.Handler, serve http.Handler, auth string) string {
+	t.Helper()
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodConnect || r.Host != "1.1.1.1:80" || r.Header.Get("Proxy-Authorization") != auth {
+			t.Errorf("unexpected tunnel %s %s", r.Method, r.Host)
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		conn, rw, err := w.(http.Hijacker).Hijack()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer conn.Close()
+		fmt.Fprint(rw, "HTTP/1.1 200 OK\r\n\r\n")
+		if err := rw.Flush(); err != nil {
+			t.Error(err)
+			return
+		}
+		req, err := http.ReadRequest(rw.Reader)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer req.Body.Close()
+		if req.Header.Get("Proxy-Authorization") != "" {
+			t.Error("origin received proxy credentials")
+		}
+		rec := httptest.NewRecorder()
+		serve.ServeHTTP(rec, req)
+		result := rec.Result()
+		defer result.Body.Close()
+		result.Close = true
+		if err := result.Write(conn); err != nil {
+			t.Error(err)
+		}
+	}))
+	t.Cleanup(proxy.Close)
+	parsed, _ := url.Parse(proxy.URL)
+	host, port, _ := net.SplitHostPort(parsed.Host)
+	for k, v := range map[string]string{"proxy_enabled": "true", "proxy_type": "http", "proxy_host": host, "proxy_port": port} {
+		if err := h.DB.SetSetting(k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return "http://1.1.1.1"
+}
 
 func TestMediaProxyUsesApplicationProxy(t *testing.T) {
 	for _, cacheEnabled := range []bool{false, true} {
@@ -26,26 +77,16 @@ func TestMediaProxyUsesApplicationProxy(t *testing.T) {
 			h := setupHandler(t)
 			defer h.DB.Close()
 			var requests atomic.Int32
-			proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			wantAuth := "Basic " + base64.StdEncoding.EncodeToString([]byte("test-user:test-password"))
+			site := mockPublicSite(t, h, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				requests.Add(1)
-				if r.URL.String() != "http://media.invalid/photo.png" {
-					t.Errorf("unexpected proxy target: %s", r.URL)
-				}
-				wantAuth := "Basic " + base64.StdEncoding.EncodeToString([]byte("test-user:test-password"))
-				if r.Header.Get("Proxy-Authorization") != wantAuth {
-					t.Error("proxy did not receive configured credentials")
+				if r.URL.Path != "/photo.png" {
+					t.Error("incorrect target")
 				}
 				w.Header().Set("Content-Type", "image/png")
 				_, _ = w.Write([]byte("image data"))
-			}))
-			defer proxy.Close()
-			proxyURL, _ := url.Parse(proxy.URL)
-			host, port, err := net.SplitHostPort(proxyURL.Host)
-			if err != nil {
-				t.Fatal(err)
-			}
+			}), wantAuth)
 			settings := map[string]string{
-				"proxy_enabled": "true", "proxy_type": "http", "proxy_host": host, "proxy_port": port,
 				"media_cache_enabled": "false", "media_proxy_fallback": "true",
 			}
 			if cacheEnabled {
@@ -63,7 +104,7 @@ func TestMediaProxyUsesApplicationProxy(t *testing.T) {
 				}
 			}
 			for i := 0; i < 2; i++ {
-				req := httptest.NewRequest(http.MethodGet, "/api/media/proxy?url="+url.QueryEscape("http://media.invalid/photo.png"), nil)
+				req := httptest.NewRequest(http.MethodGet, "/api/media/proxy?url="+url.QueryEscape(site+"/photo.png"), nil)
 				rr := httptest.NewRecorder()
 				HandleMediaProxy(h, rr, req)
 				if rr.Code != http.StatusOK || rr.Body.String() != "image data" || rr.Header().Get("Content-Type") != "image/png" {
@@ -108,7 +149,7 @@ func TestMediaProxyDisabledApplicationProxy(t *testing.T) {
 	}
 	rr := httptest.NewRecorder()
 	HandleMediaProxy(h, rr, httptest.NewRequest(http.MethodGet, "/api/media/proxy?url="+url.QueryEscape(server.URL), nil))
-	if rr.Code != http.StatusOK || rr.Body.String() != "direct image" {
+	if rr.Code != http.StatusBadRequest {
 		t.Fatalf("unexpected direct response: %d %s", rr.Code, rr.Body.String())
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -137,7 +178,7 @@ func TestMediaProxyRefererFallbackAndExhaustion(t *testing.T) {
 					t.Fatal(err)
 				}
 				var requests atomic.Int32
-				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				site := mockPublicSite(t, h, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					n := requests.Add(1)
 					if n == 1 && r.Header.Get("Referer") == "" {
 						t.Error("first request lost original referer")
@@ -148,9 +189,8 @@ func TestMediaProxyRefererFallbackAndExhaustion(t *testing.T) {
 					}
 					w.Header().Set("Content-Type", "image/png")
 					_, _ = w.Write([]byte("image data"))
-				}))
-				defer server.Close()
-				address := "/api/media/proxy?url=" + url.QueryEscape(server.URL+"/photo.png") + "&referer=" + url.QueryEscape(server.URL+"/article")
+				}), "")
+				address := "/api/media/proxy?url=" + url.QueryEscape(site+"/photo.png") + "&referer=" + url.QueryEscape(site+"/article")
 				rec := httptest.NewRecorder()
 				HandleMediaProxy(h, rec, httptest.NewRequest(http.MethodGet, address, nil))
 				wantStatus := http.StatusOK

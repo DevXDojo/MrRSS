@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 
+	"MrRSS/internal/utils/httputil"
 	"github.com/PuerkitoBio/goquery"
 	"github.com/mmcdole/gofeed"
 )
@@ -27,7 +28,7 @@ func (s *Service) discoverArticleLinkRSS(ctx context.Context, link string) (Disc
 	}
 
 	page, err := url.Parse(pageURL)
-	if err != nil || !isPublicWebURL(page) {
+	if err != nil || !httputil.IsPublicWebURL(page) {
 		return DiscoveredBlog{}, errRSSFeedNotFound
 	}
 	origin := page.Scheme + "://" + page.Host
@@ -70,7 +71,7 @@ func (s *Service) discoverArticleLinkRSS(ctx context.Context, link string) (Disc
 
 func (s *Service) linkedFeedHomepage(feed *gofeed.Feed, base string) string {
 	if link := s.resolveURL(base, feed.Link); link != "" {
-		if parsed, err := url.Parse(link); err == nil && isPublicWebURL(parsed) {
+		if parsed, err := url.Parse(link); err == nil && httputil.IsPublicWebURL(parsed) {
 			return link
 		}
 	}
@@ -100,7 +101,7 @@ func (s *Service) readArticleLink(ctx context.Context, link string) ([]byte, str
 	if err != nil {
 		return nil, "", err
 	}
-	if !isPublicWebURL(req.URL) {
+	if !httputil.IsPublicWebURL(req.URL) {
 		return nil, "", fmt.Errorf("invalid public article link")
 	}
 	req.Header.Set("User-Agent", "MrRSS (Blog Discovery Bot)")

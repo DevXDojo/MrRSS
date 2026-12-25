@@ -52,18 +52,17 @@ func TestForumStylesheetURLsAndInlineStyles(t *testing.T) {
 }
 
 func TestStylesheetProxyUsesItsOwnBaseAndMIMEWithVersionQuery(t *testing.T) {
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	h := setupHandler(t)
+	defer h.DB.Close()
+	site := mockPublicSite(t, h, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/assets/redirect.css" {
 			http.Redirect(w, r, "/static/css/forum.css?v=2", http.StatusFound)
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain")
 		fmt.Fprint(w, `@import "./mobile.css" screen; @font-face { src: url('../fonts/forum.woff2'); } .post { background: URL(../../images/bg.png); mask: url(#mask); cursor: url(data:image/png;base64,AAAA); }`)
-	}))
-	defer upstream.Close()
-	h := setupHandler(t)
-	defer h.DB.Close()
-	query := url.Values{"url": {upstream.URL + "/assets/redirect.css?v=1"}, "referer": {upstream.URL + "/forum.php?mod=viewthread"}}
+	}), "")
+	query := url.Values{"url": {site + "/assets/redirect.css?v=1"}, "referer": {site + "/forum.php?mod=viewthread"}}
 	req := httptest.NewRequest(http.MethodGet, "/api/webpage/resource?"+query.Encode(), nil)
 	w := httptest.NewRecorder()
 	HandleWebpageResource(h, w, req)
@@ -75,7 +74,7 @@ func TestStylesheetProxyUsesItsOwnBaseAndMIMEWithVersionQuery(t *testing.T) {
 	}
 	resources := strings.Join(decodedWebpageResources(t, w.Body.String()), "\n")
 	for _, path := range []string{"/static/css/mobile.css", "/static/fonts/forum.woff2", "/images/bg.png"} {
-		if !strings.Contains(resources, upstream.URL+path) {
+		if !strings.Contains(resources, site+path) {
 			t.Errorf("incorrect stylesheet-relative path %s in %s", path, resources)
 		}
 	}
@@ -87,17 +86,16 @@ func TestStylesheetProxyUsesItsOwnBaseAndMIMEWithVersionQuery(t *testing.T) {
 }
 
 func TestWebpageProxyIsolatesActiveContent(t *testing.T) {
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	h := setupHandler(t)
+	defer h.DB.Close()
+	site := mockPublicSite(t, h, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
 		w.Header().Set("Content-Security-Policy", "script-src *")
 		w.Header().Set("Refresh", "0; url=/api/settings")
 		w.Header().Set("Set-Cookie", "injected=yes")
 		fmt.Fprint(w, `<meta http-equiv="refresh" content="0;url=/api/settings"><script src="evil.js"></script><img src="/pic.png" onerror="evil()"><iframe srcdoc="evil"></iframe><a href="javascript:evil()">unsafe</a><a href="../news?a=1&amp;b=2">news</a>`)
-	}))
-	defer upstream.Close()
-	h := setupHandler(t)
-	defer h.DB.Close()
-	query := url.Values{"url": {upstream.URL + "/articles/original"}, "referer": {upstream.URL}}
+	}), "")
+	query := url.Values{"url": {site + "/articles/original"}, "referer": {site}}
 	for _, endpoint := range []struct {
 		path   string
 		handle http.HandlerFunc
@@ -127,10 +125,10 @@ func TestWebpageProxyIsolatesActiveContent(t *testing.T) {
 					t.Errorf("preview retained %q", active)
 				}
 			}
-			if !strings.Contains(body, `href="`+upstream.URL+`/news?a=1&amp;b=2" target="_blank" rel="noopener noreferrer"`) {
+			if !strings.Contains(body, `href="`+site+`/news?a=1&amp;b=2" target="_blank" rel="noopener noreferrer"`) {
 				t.Errorf("outbound link was lost: %s", body)
 			}
-			if got := decodedWebpageResources(t, body); len(got) != 1 || got[0] != upstream.URL+"/pic.png" {
+			if got := decodedWebpageResources(t, body); len(got) != 1 || got[0] != site+"/pic.png" {
 				t.Errorf("wrong preview resources: %v", got)
 			}
 		})

@@ -9,8 +9,10 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"MrRSS/internal/models"
+	"MrRSS/internal/utils/httputil"
 	"golang.org/x/net/html"
 )
 
@@ -33,24 +35,31 @@ type XPathPreviewNode struct {
 
 func (f *Fetcher) PreviewXPathPage(ctx context.Context, source *models.Feed) (*XPathPreviewNode, error) {
 	parsed, err := url.Parse(source.URL)
-	if err != nil || parsed.Host == "" || parsed.User != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+	if err != nil || !httputil.IsPublicWebURL(parsed) {
 		return nil, fmt.Errorf("invalid page URL")
 	}
-	client, err := f.getHTTPClient(*source)
+	// Never let an untrusted preview request choose the proxy server.
+	var settings httputil.ProxySettingsProvider
+	if source.ProxyEnabled {
+		if source.ProxyURL != "" || f.db == nil {
+			return nil, fmt.Errorf("preview requires the configured application proxy")
+		}
+		settings = f.db
+	}
+	client, err := httputil.PublicClient(settings, 30*time.Second)
 	if err != nil {
 		return nil, err
 	}
 	defer client.CloseIdleConnections()
-	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-		if len(via) >= 10 || req.URL.User != nil || (req.URL.Scheme != "http" && req.URL.Scheme != "https") {
-			return fmt.Errorf("invalid redirect")
-		}
-		return nil
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, source.URL, nil)
+	return loadXPathPreview(ctx, client, source.URL)
+}
+
+func loadXPathPreview(ctx context.Context, client *http.Client, address string) (*XPathPreviewNode, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return nil, err
 	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err

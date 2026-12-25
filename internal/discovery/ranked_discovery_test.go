@@ -83,7 +83,7 @@ func TestCachedArticleCandidatesAreBounded(t *testing.T) {
 
 func TestArticleProbeRejectsLocalDestinations(t *testing.T) {
 	for _, literal := range []string{"127.0.0.1", "192.168.1.5", "100.64.0.1", "169.254.169.254", "::1", "::ffff:10.0.0.1", "64:ff9b::a00:1"} {
-		if isPublicIP(netip.MustParseAddr(literal)) {
+		if httputil.IsPublicIP(netip.MustParseAddr(literal)) {
 			t.Errorf("accepted non-public IP %s", literal)
 		}
 	}
