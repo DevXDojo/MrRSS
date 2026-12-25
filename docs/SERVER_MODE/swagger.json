@@ -4175,6 +4175,70 @@
                 }
             }
         },
+        "/freshrss/subscription": {
+            "post": {
+                "description": "Send the selected local feed URL and title to the configured reader, or unsubscribe on that server and retain a local copy. Requires explicit confirmation.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "freshrss",
+                    "miniflux"
+                ],
+                "summary": "Change a reader subscription",
+                "parameters": [
+                    {
+                        "in": "body",
+                        "name": "request",
+                        "required": true,
+                        "schema": {
+                            "type": "object",
+                            "required": [
+                                "action",
+                                "feed_id",
+                                "confirmed"
+                            ],
+                            "properties": {
+                                "action": {
+                                    "type": "string",
+                                    "enum": [
+                                        "subscribe",
+                                        "unsubscribe"
+                                    ]
+                                },
+                                "feed_id": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                },
+                                "confirmed": {
+                                    "type": "boolean",
+                                    "enum": [
+                                        true
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Subscription updated"
+                    },
+                    "400": {
+                        "description": "Unsupported feed or missing confirmation"
+                    },
+                    "409": {
+                        "description": "Sync busy or conflicting subscription"
+                    },
+                    "502": {
+                        "description": "Server did not confirm the change"
+                    }
+                }
+            }
+        },
         "/freshrss/sync": {
             "post": {
                 "description": "Pull and push changes with the reader service selected by the URL.",
@@ -4506,6 +4570,70 @@
                             "type": "object",
                             "additionalProperties": true
                         }
+                    }
+                }
+            }
+        },
+        "/miniflux/subscription": {
+            "post": {
+                "description": "Send the selected local feed URL and title to the configured reader, or unsubscribe on that server and retain a local copy. Requires explicit confirmation.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "freshrss",
+                    "miniflux"
+                ],
+                "summary": "Change a reader subscription",
+                "parameters": [
+                    {
+                        "in": "body",
+                        "name": "request",
+                        "required": true,
+                        "schema": {
+                            "type": "object",
+                            "required": [
+                                "action",
+                                "feed_id",
+                                "confirmed"
+                            ],
+                            "properties": {
+                                "action": {
+                                    "type": "string",
+                                    "enum": [
+                                        "subscribe",
+                                        "unsubscribe"
+                                    ]
+                                },
+                                "feed_id": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                },
+                                "confirmed": {
+                                    "type": "boolean",
+                                    "enum": [
+                                        true
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Subscription updated"
+                    },
+                    "400": {
+                        "description": "Unsupported feed or missing confirmation"
+                    },
+                    "409": {
+                        "description": "Sync busy or conflicting subscription"
+                    },
+                    "502": {
+                        "description": "Server did not confirm the change"
                     }
                 }
             }

@@ -1,6 +1,8 @@
 package freshrss
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -8,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"MrRSS/internal/database"
 	"MrRSS/internal/freshrss"
 	"MrRSS/internal/handlers/core"
 	"MrRSS/internal/handlers/response"
@@ -144,4 +147,42 @@ func HandleSyncStatus(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 		"last_error":      lastError,
 		"is_syncing":      freshrss.IsSyncRunning(h.DB, provider),
 	})
+}
+
+// HandleSubscription pushes a local feed or unsubscribes while retaining a local copy.
+// @Summary Change a reader subscription
+// @Tags freshrss,miniflux
+// @Accept json
+// @Produce json
+// @Router /freshrss/subscription [post]
+// @Router /miniflux/subscription [post]
+func HandleSubscription(h *core.Handler, w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		response.Error(w, nil, http.StatusMethodNotAllowed)
+		return
+	}
+	var input struct {
+		FeedID    int64  `json:"feed_id"`
+		Action    string `json:"action"`
+		Confirmed bool   `json:"confirmed"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&input); err != nil || input.FeedID <= 0 || !input.Confirmed || (input.Action != "subscribe" && input.Action != "unsubscribe") {
+		response.Error(w, fmt.Errorf("invalid or unconfirmed subscription change"), http.StatusBadRequest)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	defer cancel()
+	err := freshrss.ChangeSubscription(ctx, h.DB, requestProvider(r), input.FeedID, input.Action == "unsubscribe")
+	if err != nil {
+		status := http.StatusBadGateway
+		switch {
+		case errors.Is(err, freshrss.ErrSyncRunning), errors.Is(err, database.ErrSubscriptionConflict):
+			status = http.StatusConflict
+		case errors.Is(err, freshrss.ErrUnsupportedSubscription):
+			status = http.StatusBadRequest
+		}
+		response.Error(w, fmt.Errorf("reader subscription could not be confirmed"), status)
+		return
+	}
+	response.JSON(w, map[string]string{"status": "success"})
 }

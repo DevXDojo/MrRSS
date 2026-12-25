@@ -99,6 +99,7 @@ export interface SettingsData {
   proxy_port: string;
   proxy_type: string;
   proxy_username: string;
+  reader_subscription_target: string;
   refresh_mode: string;
   related_articles_enabled: boolean;
   relative_time: boolean;

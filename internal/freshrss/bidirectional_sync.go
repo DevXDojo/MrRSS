@@ -201,6 +201,7 @@ func (s *BidirectionalSyncService) pullFromServer(ctx context.Context, snapshot 
 	if err != nil {
 		return 0, fmt.Errorf("get subscriptions: %w", err)
 	}
+	subscriptions, uploadErr := s.uploadPending(ctx, subscriptions)
 	total, err := s.createFeedsFromSubscriptions(ctx, subscriptions)
 	if err != nil {
 		return total, fmt.Errorf("save subscriptions: %w", err)
@@ -231,7 +232,7 @@ func (s *BidirectionalSyncService) pullFromServer(ctx context.Context, snapshot 
 			firstErr = fmt.Errorf("fetch %s: %w", state.column, err)
 		}
 	}
-	return total, firstErr
+	return total, errors.Join(firstErr, uploadErr)
 }
 
 // Fetch independent FreshRSS streams concurrently, but serialize SQLite writes.
@@ -318,9 +319,10 @@ func (s *BidirectionalSyncService) eachPage(ctx context.Context, stream string, 
 func (s *BidirectionalSyncService) applyServerStatus(ctx context.Context, remote Article, status bool, column string) (int, error) {
 	var article *database.Article
 	var err error
-	if s.client.provider == ProviderMiniflux {
+	if s.client.provider == ProviderMiniflux || (remote.ID != "" && remote.OriginStreamID != "") {
 		article, err = s.db.ReaderItemByStream(ctx, s.provider, remote.OriginStreamID, remote.ID)
-	} else {
+	}
+	if s.client.provider != ProviderMiniflux && (errors.Is(err, sql.ErrNoRows) || (err == nil && article == nil)) {
 		article, err = s.db.GetArticleByURL(remote.URL, s.provider)
 	}
 	if errors.Is(err, sql.ErrNoRows) {
@@ -335,7 +337,23 @@ func (s *BidirectionalSyncService) applyServerStatus(ctx context.Context, remote
 // createFeedsFromSubscriptions creates local feeds from FreshRSS subscriptions
 func (s *BidirectionalSyncService) createFeedsFromSubscriptions(ctx context.Context, subscriptions []Subscription) (int, error) {
 	feedsCreated := 0
-	if len(subscriptions) == 0 {
+	links, err := s.db.LocalReaderLinks(ctx, s.provider)
+	if err != nil {
+		return 0, err
+	}
+	for id, account := range links {
+		if account != s.client.accountID() {
+			f, err := s.db.GetFeedByID(id)
+			if err != nil {
+				return 0, err
+			}
+			if err := s.db.DetachReaderSubscription(ctx, f); err != nil {
+				return 0, err
+			}
+			delete(links, id)
+		}
+	}
+	if len(subscriptions) == 0 && len(links) == 0 {
 		return 0, nil
 	}
 
@@ -463,6 +481,10 @@ func (s *BidirectionalSyncService) createFeedsFromSubscriptions(ctx context.Cont
 			if sub.ID != "" && existingFeed.FreshRSSStreamID != sub.ID {
 				streamIDUpdates[existingFeed.ID] = sub.ID
 			}
+			// Locally originated subscriptions keep their name and folder.
+			if _, linked := links[existingFeed.ID]; linked {
+				continue
+			}
 			needsUpdate := false
 
 			if existingFeed.Title != feedTitle {
@@ -565,6 +587,17 @@ func (s *BidirectionalSyncService) createFeedsFromSubscriptions(ctx context.Cont
 	for _, feed := range existingFeeds {
 		if feed.IsFreshRSSSource && feed.SyncProvider == s.provider {
 			if !remoteFeedURLs[feed.URL] {
+				if _, linked := links[feed.ID]; linked {
+					if err := s.db.DetachReaderSubscription(ctx, &feed); err != nil {
+						return feedsCreated, err
+					}
+					feedsCreated++
+					continue
+				}
+				// An empty server response is not evidence for mass deletion.
+				if len(subscriptions) == 0 {
+					continue
+				}
 				log.Printf("Deleting local FreshRSS feed '%s' (removed from server)", feed.Title)
 				err := s.db.DeleteFeed(feed.ID)
 				if err != nil {
@@ -597,6 +630,10 @@ func (s *BidirectionalSyncService) saveArticlesFromServer(ctx context.Context, a
 		return 0, fmt.Errorf("get existing feeds: %w", err)
 	}
 
+	links, err := s.db.LocalReaderLinks(ctx, s.provider)
+	if err != nil {
+		return 0, err
+	}
 	feedStreamIDMap := make(map[string]int64)
 	feedURLMap := make(map[string]int64)
 	for i := range existingFeeds {
@@ -668,7 +705,12 @@ func (s *BidirectionalSyncService) saveArticlesFromServer(ctx context.Context, a
 
 		var existingArticle *database.Article
 		var err error
-		if s.client.provider == ProviderMiniflux {
+		if _, linked := links[feedID]; linked {
+			existingArticle, err = s.db.ReaderItem(ctx, feedID, article.ID)
+			if errors.Is(err, sql.ErrNoRows) {
+				existingArticle, err = s.db.AdoptReaderItem(ctx, feedID, article.ID, article.URL, article.Title)
+			}
+		} else if s.client.provider == ProviderMiniflux {
 			existingArticle, err = s.db.ReaderItem(ctx, feedID, article.ID)
 		} else {
 			existingArticle, err = s.db.GetArticleByURL(article.URL, s.provider)
@@ -879,64 +921,43 @@ func (s *BidirectionalSyncService) pushToServer(ctx context.Context, reconcile b
 	unstarIDs := make([]string, 0)
 
 	for _, feed := range freshRSSFeeds {
-		// Get all articles for this feed (increased limit from 1000 to 10000)
-		// Use pagination to get ALL articles if needed
-		allArticles := make([]models.Article, 0)
-		offset := 0
-		limit := 10000
-
-		for {
+		for offset := 0; ; offset += readerPageSize {
 			if err := ctx.Err(); err != nil {
 				return totalChanges, err
 			}
-			articles, err := s.db.GetArticles("all", feed.ID, "", false, limit, offset)
+			articles, err := s.db.GetArticles("all", feed.ID, "", false, readerPageSize, offset)
 			if err != nil {
 				return totalChanges, fmt.Errorf("get local articles: %w", err)
 			}
+			for _, article := range articles {
+				// Local history from before subscription linking has no remote ID.
+				if article.FreshRSSItemID == "" {
+					continue
+				}
+				identifier := article.FreshRSSItemID
 
-			if len(articles) == 0 {
+				// Check read status differences
+				remoteIsRead := remoteReadArticles[article.URL]
+				if article.IsRead && !remoteIsRead {
+					// Local is read, remote is not - push read status
+					readIDs = append(readIDs, identifier)
+				} else if !article.IsRead && remoteIsRead {
+					// Local is unread, remote is read - push unread status
+					unreadIDs = append(unreadIDs, identifier)
+				}
+
+				// Check starred status differences
+				remoteIsStarred := remoteStarredArticles[article.URL]
+				if article.IsFavorite && !remoteIsStarred {
+					// Local is starred, remote is not - push star status
+					starIDs = append(starIDs, identifier)
+				} else if !article.IsFavorite && remoteIsStarred {
+					// Local is unstarred, remote is starred - push unstar status
+					unstarIDs = append(unstarIDs, identifier)
+				}
+			}
+			if len(articles) < readerPageSize {
 				break
-			}
-
-			allArticles = append(allArticles, articles...)
-
-			// If we got fewer articles than the limit, we've reached the end
-			if len(articles) < limit {
-				break
-			}
-
-			offset += limit
-			log.Printf("[Push] Fetched batch of %d articles for feed %s (total: %d)",
-				len(articles), feed.Title, len(allArticles))
-		}
-
-		log.Printf("[Push] Total %d articles to check for feed %s", len(allArticles), feed.Title)
-
-		for _, article := range allArticles {
-			// Use FreshRSS Item ID if available, otherwise fall back to URL
-			identifier := article.URL
-			if article.FreshRSSItemID != "" {
-				identifier = article.FreshRSSItemID
-			}
-
-			// Check read status differences
-			remoteIsRead := remoteReadArticles[article.URL]
-			if article.IsRead && !remoteIsRead {
-				// Local is read, remote is not - push read status
-				readIDs = append(readIDs, identifier)
-			} else if !article.IsRead && remoteIsRead {
-				// Local is unread, remote is read - push unread status
-				unreadIDs = append(unreadIDs, identifier)
-			}
-
-			// Check starred status differences
-			remoteIsStarred := remoteStarredArticles[article.URL]
-			if article.IsFavorite && !remoteIsStarred {
-				// Local is starred, remote is not - push star status
-				starIDs = append(starIDs, identifier)
-			} else if !article.IsFavorite && remoteIsStarred {
-				// Local is unstarred, remote is starred - push unstar status
-				unstarIDs = append(unstarIDs, identifier)
 			}
 		}
 	}

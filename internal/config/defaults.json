@@ -93,6 +93,7 @@
   "proxy_port": "7890",
   "proxy_type": "https",
   "proxy_username": "",
+  "reader_subscription_target": "local",
   "refresh_mode": "fixed",
   "related_articles_enabled": true,
   "relative_time": true,

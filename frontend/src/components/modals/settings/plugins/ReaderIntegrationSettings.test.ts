@@ -8,8 +8,34 @@ vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({ theme: 'light', startFreshRSSStatusPolling: vi.fn() }),
 }));
-afterEach(() => vi.unstubAllGlobals());
+const originalConfirm = window.showConfirm;
+afterEach(() => {
+  window.showConfirm = originalConfirm;
+  vi.unstubAllGlobals();
+});
 describe('independent reader settings', () => {
+  it('requires consent and selects just one target for new subscriptions', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ last_sync_time: null })));
+    window.showConfirm = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const settings = {
+      ...settingsDefaults,
+      miniflux_enabled: true,
+      freshrss_enabled: true,
+      reader_subscription_target: 'freshrss',
+    } as SettingsData;
+    const wrapper = mount(ReaderIntegrationSettings, { props: { settings, provider: 'miniflux' } });
+    const input = wrapper.get<HTMLInputElement>('input[aria-label="setting.freshrss.sendNew"]');
+    await input.setValue(true);
+    expect(input.element.checked).toBe(false);
+    expect(wrapper.emitted('update:settings')).toBeUndefined();
+    await input.setValue(true);
+    expect(wrapper.emitted('update:settings')?.[0][0]).toMatchObject({
+      reader_subscription_target: 'miniflux',
+      freshrss_enabled: true,
+    });
+    wrapper.unmount();
+  });
+
   it('edits Miniflux credentials without overwriting the configured FreshRSS account', async () => {
     vi.stubGlobal(
       'fetch',

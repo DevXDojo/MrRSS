@@ -31,6 +31,19 @@ type SyncQueueItem struct {
 // InitFreshRSSSyncTable creates the freshrss_sync_queue table if it doesn't exist
 func InitFreshRSSSyncTable(db *sql.DB) error {
 	query := `
+	CREATE TABLE IF NOT EXISTS reader_local_subscriptions (
+		feed_id INTEGER PRIMARY KEY REFERENCES feeds(id) ON DELETE CASCADE,
+		provider TEXT NOT NULL,
+		account TEXT NOT NULL,
+		feed_url TEXT NOT NULL,
+		linked INTEGER NOT NULL DEFAULT 0
+	);
+
+	CREATE TABLE IF NOT EXISTS reader_local_article_keys (
+		article_id INTEGER PRIMARY KEY REFERENCES articles(id) ON DELETE CASCADE,
+		local_key TEXT NOT NULL
+	);
+
 	CREATE TABLE IF NOT EXISTS freshrss_sync_queue (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		article_id INTEGER NOT NULL,
@@ -87,7 +100,9 @@ func (db *DB) GetPendingSyncChanges(limit int, providers ...string) ([]SyncQueue
 	query := `
 	SELECT id, article_id, article_url, sync_action, created_at, synced_at, sync_error
 	FROM freshrss_sync_queue
-	WHERE synced_at IS NULL AND (? = '' OR article_id IN (SELECT a.id FROM articles a JOIN feeds f ON f.id = a.feed_id WHERE f.is_freshrss_source = 1 AND f.sync_provider = ?))
+	WHERE synced_at IS NULL AND (? = '' OR article_id IN (SELECT a.id FROM articles a JOIN feeds f ON f.id = a.feed_id WHERE f.is_freshrss_source = 1 AND f.sync_provider = ?
+		AND (COALESCE(a.freshrss_item_id,'') <> '' OR NOT EXISTS (
+			SELECT 1 FROM reader_local_subscriptions l WHERE l.feed_id=f.id AND l.linked=1))))
 	ORDER BY created_at ASC
 	LIMIT ?
 	`

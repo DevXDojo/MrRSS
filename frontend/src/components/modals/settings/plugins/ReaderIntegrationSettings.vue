@@ -20,7 +20,14 @@ function key(field: Field) {
 }
 const enabled = computed(() => props.settings[`${props.provider}_enabled`]);
 function update(field: Field, value: string | boolean | number) {
-  emit('update:settings', { ...props.settings, [key(field)]: value });
+  const changingAccount = field === 'server_url' || field === 'username';
+  emit('update:settings', {
+    ...props.settings,
+    [key(field)]: value,
+    ...(changingAccount && props.settings.reader_subscription_target === props.provider
+      ? { reader_subscription_target: 'local' }
+      : {}),
+  });
 }
 async function toggle(event: Event) {
   const target = event.target as HTMLInputElement;
@@ -35,7 +42,27 @@ async function toggle(event: Event) {
     target.checked = true;
     return;
   }
-  update('enabled', target.checked);
+  emit('update:settings', {
+    ...props.settings,
+    [key('enabled')]: target.checked,
+    ...(!target.checked && props.settings.reader_subscription_target === props.provider
+      ? { reader_subscription_target: 'local' }
+      : {}),
+  });
+}
+async function toggleUploads(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const checked = input.checked;
+  input.checked = !checked;
+  if (checked && !(await window.showConfirm({
+    title: t('setting.freshrss.sendNew', { name: name.value }),
+    message: t('setting.freshrss.sendNewConfirm', { name: name.value }),
+  }))) return;
+  if (controller.signal.aborted || !enabled.value) return;
+  emit('update:settings', {
+    ...props.settings,
+    reader_subscription_target: checked ? props.provider : 'local',
+  });
 }
 const requestingSync = ref(false);
 const statusSyncing = ref(false);
@@ -73,6 +100,7 @@ async function syncNow() {
         String(props.settings[key(field)]),
       ])
     );
+    body.reader_subscription_target = props.settings.reader_subscription_target;
     const saved = await fetch('/api/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -155,6 +183,17 @@ onBeforeUnmount(() => {
           :placeholder="t('setting.freshrss.apiPasswordPlaceholder')"
           width="md"
           @update:model-value="update('api_password', $event)"
+        />
+      </SubSettingItem>
+      <SubSettingItem
+        :data-setting-id="provider + '.sendNew'"
+        :title="t('setting.freshrss.sendNew', { name })"
+        :description="t('setting.freshrss.sendNewDesc')"
+      >
+        <ToggleControl
+          :model-value="settings.reader_subscription_target === provider"
+          :aria-label="t('setting.freshrss.sendNew', { name })"
+          @change="toggleUploads"
         />
       </SubSettingItem>
       <SubSettingItem :data-setting-id="provider + '.syncNow'" :title="t('setting.freshrss.syncNow')" :description="t('setting.freshrss.syncNowDesc')">

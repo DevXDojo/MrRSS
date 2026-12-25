@@ -379,3 +379,25 @@ func TestSettingsCannotSelectCSSFile(t *testing.T) {
 		t.Fatalf("stylesheet marker changed: %q, %v", name, err)
 	}
 }
+
+func TestReaderSubscriptionTarget(t *testing.T) {
+	h := setupHandlerWithDB(t)
+	defer h.DB.Close()
+	if got, _ := h.DB.GetSetting("reader_subscription_target"); got != "local" {
+		t.Fatal(got)
+	}
+	for _, tc := range []struct {
+		target string
+		status int
+	}{{"freshrss", 200}, {"miniflux", 200}, {"both", 400}, {"local", 200}} {
+		body, _ := json.Marshal(map[string]string{"reader_subscription_target": tc.target})
+		w := httptest.NewRecorder()
+		HandleSettings(h, w, httptest.NewRequest(http.MethodPost, "/api/settings", bytes.NewReader(body)))
+		if w.Code != tc.status {
+			t.Fatalf("unexpected status for %s: %d", tc.target, w.Code)
+		}
+		if got, _ := h.DB.GetSetting("reader_subscription_target"); tc.status == 200 && got != tc.target {
+			t.Fatal(got)
+		}
+	}
+}

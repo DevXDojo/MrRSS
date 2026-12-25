@@ -222,6 +222,42 @@ export function useSidebar() {
 
   // Feed actions
   async function handleFeedAction(action: string, feed: Feed): Promise<void> {
+    if (action === 'reader:freshrss' || action === 'reader:miniflux') {
+      const provider = action === 'reader:miniflux' ? 'miniflux' : 'freshrss';
+      const name = provider === 'miniflux' ? 'Miniflux' : 'FreshRSS';
+      const remove = !!feed.is_freshrss_source;
+      const accepted = await window.showConfirm({
+        title: t(remove ? 'setting.freshrss.removeRemote' : 'setting.freshrss.sendFeed', { name }),
+        message: t(remove ? 'setting.freshrss.removeConfirm' : 'setting.freshrss.sendConfirm', {
+          name,
+          title: feed.title,
+        }),
+        isDanger: remove,
+      });
+      if (!accepted) return;
+      try {
+        const result = await fetch(`/api/${provider}/subscription`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            feed_id: feed.id,
+            action: remove ? 'unsubscribe' : 'subscribe',
+            confirmed: true,
+          }),
+          signal: AbortSignal.timeout(65000),
+        });
+        if (!result.ok) {
+          const reason = result.status === 409 ? 'readerConflict' : result.status === 400 ? 'readerUnsupported' : 'syncFailed';
+          window.showToast(t(`setting.freshrss.${reason}`), 'error');
+          return;
+        }
+        await store.fetchFeeds();
+        window.showToast(t(remove ? 'setting.freshrss.removed' : 'setting.freshrss.sent', { name }), 'success');
+      } catch {
+        window.showToast(t('setting.freshrss.syncFailed'), 'error');
+      }
+      return;
+    }
     if (action === 'contentOptions') {
       contentOptionsFeed.value = feed;
       return;
@@ -395,6 +431,23 @@ export function useSidebar() {
       action: 'contentOptions',
       icon: 'PhArticle',
     });
+
+    for (const provider of ['freshrss', 'miniflux'] as const) {
+      if (!settings.value[`${provider}_enabled`]) continue;
+      if (feed.is_freshrss_source) {
+        if ((feed.sync_provider || 'freshrss') !== provider || !feed.freshrss_stream_id) continue;
+      } else if (
+        !/^https?:\/\//i.test(feed.url) || feed.script_path || feed.xpath_item ||
+        feed.email_address || feed.proxy_enabled || feed.proxy_url || (feed.type && feed.type !== 'rss')
+      ) continue;
+      const name = provider === 'miniflux' ? 'Miniflux' : 'FreshRSS';
+      items.push({
+        label: t(feed.is_freshrss_source ? 'setting.freshrss.removeRemote' : 'setting.freshrss.sendFeed', { name }),
+        action: `reader:${provider}`,
+        icon: feed.is_freshrss_source ? 'PhTrash' : 'PhArrowsClockwise',
+        danger: !!feed.is_freshrss_source,
+      });
+    }
 
     // Only add edit and delete options for non-FreshRSS feeds
     if (!feed.is_freshrss_source) {

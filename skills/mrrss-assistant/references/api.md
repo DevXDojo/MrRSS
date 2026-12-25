@@ -777,6 +777,15 @@ Parameters:
 
 Get reader sync status
 
+### `POST /freshrss/subscription`
+
+Change a reader subscription
+
+Parameters:
+  - `request` (body, required):
+
+Request body: see the Swagger schema for full field details.
+
 ### `POST /freshrss/sync`
 
 Sync subscriptions and article state
@@ -827,6 +836,15 @@ Parameters:
 ### `GET /miniflux/status`
 
 Get reader sync status
+
+### `POST /miniflux/subscription`
+
+Change a reader subscription
+
+Parameters:
+  - `request` (body, required):
+
+Request body: see the Swagger schema for full field details.
 
 ### `POST /miniflux/sync`
 

@@ -3,10 +3,12 @@ package feed
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
 
+	"MrRSS/internal/freshrss"
 	"MrRSS/internal/handlers/core"
 	"MrRSS/internal/handlers/response"
 	"MrRSS/internal/models"
@@ -172,6 +174,13 @@ func HandleAddFeed(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 		if err := h.DB.SetFeedTags(feedID, req.Tags); err != nil {
 			// Log error but don't fail - feed was created successfully
 			// Tags can be set later via edit
+		}
+	}
+
+	if !rsshub.IsRSSHubURL(req.URL) && !req.HideFromTimeline {
+		if err := freshrss.QueueNewSubscription(r.Context(), h.DB, feed); err != nil {
+			response.Error(w, fmt.Errorf("feed saved locally but could not queue reader subscription"), http.StatusInternalServerError)
+			return
 		}
 	}
 
