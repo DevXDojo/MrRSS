@@ -24,7 +24,20 @@ const hasVoices = computed(() => voices.value.length || online.value.length || n
 const desktopAPI = 'MrRSS/internal/desktopapi.DesktopCapabilities.';
 let nativeSpeech: ReturnType<typeof Call.ByName> | undefined;
 let voiceRequest: ReturnType<typeof Call.ByName> | undefined;
+// Voice identifiers belong to this device and browser, even in server mode.
+const voiceKey = 'articleSpeechVoice';
 const voiceURI = ref('');
+let preferred = '';
+let waitingForNative = false;
+let choosing = false;
+
+function savedVoice() {
+  try {
+    return localStorage.getItem(voiceKey) ?? '';
+  } catch {
+    return '';
+  }
+}
 const rate = ref(1);
 const paused = ref(false);
 const playbackFailed = ref(false);
@@ -71,6 +84,9 @@ function stop() {
   online.value = [];
   native.value = [];
   voiceURI.value = '';
+  preferred = '';
+  waitingForNative = false;
+  choosing = false;
   chunks = [];
 }
 
@@ -88,21 +104,57 @@ function playbackError() {
   window.showToast(t('article.speech.failed'), 'error');
 }
 
-async function changeVoice(event: Event) {
+function changeVoice(event: Event) {
   const select = event.target as HTMLSelectElement;
   const requested = select.value;
-  const reading = article.value;
   select.value = voiceURI.value;
+  preferred = '';
+  waitingForNative = false;
+  void selectVoice(requested, false);
+}
+
+async function selectVoice(requested: string, restoring: boolean) {
+  const reading = article.value;
+  if (!reading || choosing) return;
   if (requested.startsWith('sapi:') || requested.startsWith('online:')) {
+    choosing = true;
     const accepted = await window.showConfirm({
       title: t('article.speech.externalVoice'),
       message: t('article.speech.externalWarning'),
     });
-    if (!accepted || article.value !== reading) return;
+    if (article.value !== reading) return;
+    choosing = false;
+    if (!accepted) {
+      if (restoring) paused.value = true;
+      return;
+    }
   }
-  if (playbackFailed.value || (!voiceURI.value && !voices.value.length)) paused.value = false;
+  if (restoring || playbackFailed.value || (!voiceURI.value && !voices.value.length)) {
+    paused.value = false;
+  }
   voiceURI.value = requested;
+  if (!restoring) {
+    try {
+      if (requested) localStorage.setItem(voiceKey, requested);
+      else localStorage.removeItem(voiceKey);
+    } catch {
+      // Storage can be disabled. Keep playback available for this session.
+    }
+  }
   playChunk();
+}
+
+function beginPlayback() {
+  if (!article.value || !hasVoices.value || waitingForNative) return;
+  window.clearTimeout(voiceTimer);
+  const requested = preferred;
+  preferred = '';
+  const available = voices.value.some((v) => v.voiceURI === requested) ||
+    online.value.some((v) => 'online:' + v.voiceURI === requested) ||
+    native.value.some((v) => 'sapi:' + v.id === requested);
+  if (requested && available) void selectVoice(requested, true);
+  else if (voices.value.length) playChunk();
+  else paused.value = true;
 }
 
 function seek(index: number) {
@@ -128,7 +180,7 @@ function advance() {
 
 function playChunk() {
   cancelCurrent();
-  if (!article.value || paused.value) return;
+  if (!article.value || paused.value || waitingForNative || choosing) return;
   playbackFailed.value = false;
 
   const text = chunks[position];
@@ -187,11 +239,9 @@ function loadVoices() {
     online.value = available.filter((v) => !v.localService);
     voices.value = available.filter((v) => v.localService);
     if (!hasVoices.value && starting) return;
-    window.clearTimeout(voiceTimer);
     if (!hasVoices.value) return fail(t('article.speech.noVoices'));
     if (starting) {
-      if (voices.value.length) playChunk();
-      else paused.value = true;
+      beginPlayback();
     } else if (!voiceURI.value.startsWith('sapi:') && voiceURI.value &&
       !available.some((v) => (v.localService ? '' : 'online:') + v.voiceURI === voiceURI.value)) {
       playbackError();
@@ -208,10 +258,16 @@ function start(root: HTMLElement, translationOnly = false) {
     return fail(t('article.speech.unsupported'));
   article.value = prepareArticleSpeech(root, translationOnly, seek);
   if (!article.value.sentences.length) return fail(t('article.speech.empty'));
+  preferred = savedVoice();
+  waitingForNative = windows && preferred.startsWith('sapi:');
   seek(0);
   // Voice enumeration may finish asynchronously, especially on first use.
   window.speechSynthesis?.addEventListener?.('voiceschanged', loadVoices);
-  voiceTimer = window.setTimeout(() => fail(t('article.speech.noVoices')), 2500);
+  voiceTimer = window.setTimeout(() => {
+    waitingForNative = false;
+    if (hasVoices.value) beginPlayback();
+    else fail(t('article.speech.noVoices'));
+  }, 2500);
   loadVoices();
   if (windows && article.value) {
     const request = Call.ByName(desktopAPI + 'WindowsVoices');
@@ -220,12 +276,14 @@ function start(root: HTMLElement, translationOnly = false) {
       if (request !== voiceRequest || !Array.isArray(result)) return;
       const starting = !hasVoices.value;
       native.value = result.filter((v) => typeof v?.id === 'string' && typeof v?.name === 'string');
-      if (starting && native.value.length) {
-        window.clearTimeout(voiceTimer);
-        paused.value = true;
-      }
+      if (starting && native.value.length) beginPlayback();
     }).catch(() => {}).finally(() => {
-      if (request === voiceRequest) voiceRequest = undefined;
+      if (request !== voiceRequest) return;
+      voiceRequest = undefined;
+      if (waitingForNative) {
+        waitingForNative = false;
+        beginPlayback();
+      }
     });
   }
 }

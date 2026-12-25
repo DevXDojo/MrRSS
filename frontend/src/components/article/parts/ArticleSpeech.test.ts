@@ -59,6 +59,7 @@ function highlighted(root: HTMLElement) {
 const originalToast = window.showToast;
 const originalConfirm = window.showConfirm;
 beforeEach(() => {
+  localStorage.removeItem('articleSpeechVoice');
   vi.useFakeTimers();
   window.showToast = vi.fn();
 });
@@ -306,6 +307,35 @@ describe('article speech', () => {
     expect(Call.ByName).toHaveBeenLastCalledWith(expect.stringMatching(/PauseWindowsSpeech$/), true);
     await view.setProps({ articleId: 2 });
     expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it('remembers a local choice across articles and lets automatic mode clear it', async () => {
+    const { view, engine } = setup();
+    view.vm.start(body('Hello.'));
+    await view.vm.$nextTick();
+    await view.get('select').setValue('local-zh');
+    await view.setProps({ articleId: 2 });
+    view.vm.start(body('Next.'));
+    expect(engine.speak.mock.lastCall?.[0].voice).toBe(chinese);
+    await view.vm.$nextTick();
+    await view.get('select').setValue('');
+    view.vm.stop();
+    view.vm.start(body('Next.'));
+    expect(engine.speak.mock.lastCall?.[0].voice).toBe(english);
+  });
+
+  it('waits for a saved SAPI voice and asks again before sending text', async () => {
+    localStorage.setItem('articleSpeechVoice', 'sapi:one');
+    vi.mocked(System.IsDesktop).mockReturnValueOnce(true);
+    vi.mocked(Call.ByName).mockResolvedValueOnce([{ id: 'one', name: 'Voice' }]);
+    window.showConfirm = vi.fn().mockResolvedValue(false);
+    const { view, engine } = setup();
+    view.vm.start(body('Hello.'));
+    await vi.runAllTimersAsync();
+    expect(window.showConfirm).toHaveBeenCalledOnce();
+    expect(engine.speak).not.toHaveBeenCalled();
+    expect(Call.ByName).toHaveBeenCalledOnce();
+    expect(localStorage.getItem('articleSpeechVoice')).toBe('sapi:one');
   });
 
   it('reports missing voices or an unavailable API', async () => {
