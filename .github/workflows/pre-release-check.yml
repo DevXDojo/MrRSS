@@ -3,51 +3,106 @@ name: Pre-release Check
 on:
   workflow_dispatch:
     inputs:
-      platform:
-        description: 'Build targets (all, desktop only or mobile only)'
-        required: true
-        type: choice
-        default: all
-        options:
-          - all
-          - desktop
-          - mobile
-  # Release reuses the exact same packages that pass these checks.
+      windows:
+        description: 'Windows'
+        type: boolean
+        default: true
+      macos:
+        description: 'macOS'
+        type: boolean
+        default: true
+      linux:
+        description: 'Linux'
+        type: boolean
+        default: true
+      android:
+        description: 'Android'
+        type: boolean
+        default: true
+      ios:
+        description: 'iOS'
+        type: boolean
+        default: true
+      skill:
+        description: 'Skill'
+        type: boolean
+        default: true
   workflow_call:
     inputs:
-      platform:
-        required: true
-        type: string
       source:
         required: true
         type: string
+      version:
+        required: true
+        type: string
+      windows:
+        required: true
+        type: boolean
+      macos:
+        required: true
+        type: boolean
+      linux:
+        required: true
+        type: boolean
+      android:
+        required: true
+        type: boolean
+      ios:
+        required: true
+        type: boolean
+      skill:
+        required: true
+        type: boolean
     secrets:
       ANDROID_KEYSTORE_BASE64:
-        required: true
+        required: false
       ANDROID_KEYSTORE_PASSWORD:
-        required: true
+        required: false
       ANDROID_KEY_ALIAS:
-        required: true
+        required: false
       ANDROID_KEY_PASSWORD:
-        required: true
+        required: false
+    outputs:
+      files:
+        description: 'Expected release filenames for every selected target'
+        value: ${{ jobs.plan.outputs.files }}
+
+permissions:
+  contents: read
 
 jobs:
-  mobile:
-    name: Package ${{ matrix.platform }}-arm64
-    if: inputs.platform == 'all' || inputs.platform == 'mobile'
+  plan:
+    name: Select packages
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      version: ${{ steps.plan.outputs.version }}
+      files: ${{ steps.plan.outputs.files }}
+    steps:
+      # Use the workflow revision for planning, even when rebuilding an older tag.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - id: plan
+        env:
+          INPUTS: ${{ toJSON(inputs) }}
+        run: node scripts/release-packages.mjs
+
+  package:
+    name: Package ${{ matrix.name }}
+    needs: plan
     runs-on: ${{ matrix.os }}
-    permissions:
-      contents: read
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - platform: android
-            os: ubuntu-24.04
-            artifact: build/bin/MrRSS-arm64-v8a-release.apk
-          - platform: ios
-            os: macos-latest
-            artifact: build/bin/ios/MrRSS-jailbreak.ipa
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      PACKAGE: ${{ matrix.files.primary }}
+      PORTABLE: ${{ matrix.files.portable }}
+      TARBALL: ${{ matrix.files.tarball }}
     steps:
       - name: Check Android signing configuration
         if: matrix.platform == 'android'
@@ -67,17 +122,25 @@ jobs:
         with:
           ref: ${{ inputs.source || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-go@v7
+      - if: matrix.platform != 'skill'
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - uses: actions/setup-node@v7
+      - if: matrix.platform != 'skill'
+        uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - uses: arduino/setup-task@v3
+      - if: matrix.platform != 'skill'
+        uses: arduino/setup-task@v3
         with:
           version: 3.x
+
+      - name: Prepare package directory
+        shell: bash
+        run: mkdir -p build/packages
+
       - name: Prepare Android toolchain
         if: matrix.platform == 'android'
         run: |
@@ -104,7 +167,7 @@ jobs:
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_FILE"
           unset ANDROID_KEYSTORE_BASE64
           tools="$ANDROID_HOME/build-tools/36.0.0"
-          apk="${{ matrix.artifact }}"
+          apk=build/bin/MrRSS-arm64-v8a-release.apk
           "$tools/apksigner" sign --ks "$ANDROID_KEYSTORE_FILE" --ks-key-alias "$ANDROID_KEY_ALIAS" \
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
             --out "$apk" build/bin/MrRSS-arm64-v8a-unsigned.apk
@@ -115,275 +178,146 @@ jobs:
             echo "::error::Debuggable APK cannot be published"
             exit 1
           fi
+          mv "$apk" "build/packages/$PACKAGE"
+
       - name: Package iOS device IPA for jailbroken devices
         if: matrix.platform == 'ios'
-        run: task ios:package:jailbreak
-      - uses: actions/upload-artifact@v7
-        with:
-          name: MrRSS-${{ matrix.platform }}-arm64
-          path: ${{ matrix.artifact }}
-          if-no-files-found: error
-
-  build-check:
-    if: inputs.platform == 'all' || inputs.platform == 'desktop'
-    name: Build Check ${{ matrix.platform }}-${{ matrix.arch }}
-    runs-on: ${{ matrix.os }}
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Linux AMD64 build
-          - os: ubuntu-24.04
-            platform: linux
-            arch: amd64
-            ext: ''
-          # Linux ARM64 build - using native ARM64 runner
-          - os: ubuntu-24.04-arm
-            platform: linux
-            arch: arm64
-            ext: ''
-          # Windows AMD64 build
-          - os: windows-latest
-            platform: windows
-            arch: amd64
-            ext: '.exe'
-          # Windows ARM64 build - using native ARM64 runner
-          - os: windows-11-arm
-            platform: windows
-            arch: arm64
-            ext: '.exe'
-          # macOS Universal build (includes both Intel and Apple Silicon)
-          - os: macos-latest
-            platform: darwin
-            arch: universal
-            ext: '.app'
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version: '1.27'
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-
-      - name: Install Task (task runner)
-        uses: arduino/setup-task@v3
-        with:
-          version: 3.x
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Install Linux dependencies (AMD64)
-        if: matrix.platform == 'linux' && matrix.arch == 'amd64'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libgtk-4-dev \
-            libwebkitgtk-6.0-dev \
-            libsoup-3.0-dev \
-            gcc \
-            pkg-config \
-            wget \
-            file
+          task ios:package:jailbreak
+          mv build/bin/ios/MrRSS-jailbreak.ipa "build/packages/$PACKAGE"
 
-          # Verify GTK4/WebKitGTK 6.0 are available for current Wails v3
-          pkg-config --modversion gtk4 || exit 1
-          pkg-config --modversion webkitgtk-6.0 || exit 1
-          echo "GTK4 and WebKitGTK 6.0 installed successfully for Wails v3"
-
-      - name: Install Linux dependencies (ARM64)
-        if: matrix.platform == 'linux' && matrix.arch == 'arm64'
+      - name: Validate and package Skill
+        if: matrix.platform == 'skill'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libgtk-4-dev \
-            libwebkitgtk-6.0-dev \
-            libsoup-3.0-dev \
-            gcc \
-            pkg-config \
-            wget \
-            file
+          python skills/mrrss-assistant/scripts/generate_api_reference.py docs/SERVER_MODE/swagger.json skills/mrrss-assistant/references/api.md
+          git diff --exit-code skills/mrrss-assistant/references/api.md
+          (cd skills && zip -r "../build/packages/$PACKAGE" mrrss-assistant)
+          unzip -t "build/packages/$PACKAGE"
 
-          # Verify GTK4/WebKitGTK 6.0 are available for current Wails v3
-          pkg-config --modversion gtk4 || exit 1
-          pkg-config --modversion webkitgtk-6.0 || exit 1
-          echo "GTK4 and WebKitGTK 6.0 installed successfully for Wails v3 ARM64"
-
-      - name: Install Windows dependencies (AMD64)
-        if: matrix.platform == 'windows' && matrix.arch == 'amd64'
-        run: |
-          choco install mingw nsis -y
-        shell: pwsh
-
-      - name: Install Windows dependencies (ARM64)
-        if: matrix.platform == 'windows' && matrix.arch == 'arm64'
-        run: |
-          choco install mingw nsis -y
-          # MinGW is required for CGO
-        shell: pwsh
-
-      - name: Install Wails CLI
-        shell: bash
-        run: |
-          WAILS_VERSION=$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)
-          echo "Installing Wails CLI ${WAILS_VERSION}"
-          go install github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}
-
-      - name: Install frontend dependencies
-        working-directory: ./frontend
-        run: npm ci
-
-      - name: Build application (Linux)
+      - name: Install Linux dependencies
         if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev libsoup-3.0-dev gcc pkg-config wget file
+          pkg-config --modversion gtk4 webkitgtk-6.0
+
+      - name: Install Windows dependencies
+        if: matrix.platform == 'windows'
+        run: choco install mingw nsis -y
+
+      - name: Build desktop application
+        if: matrix.platform == 'windows' || matrix.platform == 'macos' || matrix.platform == 'linux'
         env:
           CGO_ENABLED: 1
-        run: |
-          # wails3 build automatically handles frontend build via Taskfile
-          wails3 build
+        run: task ${{ matrix.platform == 'macos' && 'darwin' || matrix.platform }}:build ARCH=${{ matrix.arch }}
 
-          # Verify the build
-          if [ ! -f "build/bin/MrRSS" ]; then
-            echo "Error: Binary not found"
-            exit 1
-          fi
-
-          # Check architecture
-          file build/bin/MrRSS
-          echo "Binary built successfully for ${{ matrix.arch }}"
-
-      - name: Build application (Windows)
+      - name: Create Windows installer and portable package
         if: matrix.platform == 'windows'
         shell: pwsh
         env:
-          CGO_ENABLED: 1
+          VERSION: ${{ needs.plan.outputs.version }}
         run: |
-          # wails3 build automatically handles frontend build via Taskfile
-          wails3 build
-
-          # Verify the build
-          if (-not (Test-Path "build/bin/MrRSS.exe")) {
-            Write-Error "Binary not created"
-            exit 1
-          }
-
-          Write-Host "Binary built successfully for ${{ matrix.arch }}"
-
-
-
-      - name: Build application (macOS)
-        if: matrix.platform == 'darwin'
-        run: |
-          # macOS runners can build universal binaries natively
-          # wails3 build automatically handles frontend build via Taskfile
-          wails3 build
-
-      - name: Create installer (Windows)
-        if: matrix.platform == 'windows'
-        run: |
-          # Find NSIS installation
-          $nsisPath = Get-Command makensis -ErrorAction SilentlyContinue
-          if (-not $nsisPath) {
-            # Try common installation paths
-            $possiblePaths = @(
+          $nsis = (Get-Command makensis -ErrorAction SilentlyContinue).Source
+          if (-not $nsis) {
+            $nsis = @(
               "C:\Program Files (x86)\NSIS\makensis.exe",
               "C:\Program Files\NSIS\makensis.exe"
-            )
-            foreach ($path in $possiblePaths) {
-              if (Test-Path $path) {
-                $nsisPath = $path
-                break
-              }
-            }
-          } else {
-            $nsisPath = $nsisPath.Source
+            ) | Where-Object { Test-Path $_ } | Select-Object -First 1
           }
+          if (-not $nsis) { throw "NSIS not found" }
 
-          if (-not $nsisPath) {
-            Write-Error "NSIS not found"
-            exit 1
-          }
+          $installer = "build/windows/installer.nsi"
+          $content = Get-Content $installer -Raw
+          $content = $content -replace '!define APP_VERSION ".*"', "!define APP_VERSION `"$env:VERSION`""
+          $content = $content -replace 'OutFile ".*"', "OutFile `"..\packages\$env:PACKAGE`""
+          Set-Content $installer $content
+          & $nsis $installer
+          if ($LASTEXITCODE -ne 0) { throw "NSIS build failed with exit code $LASTEXITCODE" }
 
-          Write-Host "Using NSIS at: $nsisPath"
+          $portableDir = "build/portable-temp"
+          New-Item -ItemType Directory -Force -Path $portableDir | Out-Null
+          Copy-Item "build/bin/MrRSS.exe" -Destination $portableDir
+          New-Item -ItemType File -Path "$portableDir/portable.txt" | Out-Null
+          @"
+          MrRSS Portable Edition
 
-          # Get version from package.json
-          $packageJson = Get-Content "frontend/package.json" -Raw | ConvertFrom-Json
-          $version = $packageJson.version
-          $arch = "${{ matrix.arch }}"
-          $installerPath = "build/windows/installer.nsi"
+          This is the portable version of MrRSS. All data will be stored in the 'data' folder
+          next to this executable.
 
-          if (Test-Path $installerPath) {
-            $content = Get-Content $installerPath -Raw
-            $content = $content -replace '!define APP_VERSION ".*"', "!define APP_VERSION `"$version`""
-            $content = $content -replace 'OutFile ".*"', "OutFile `"..\bin\MrRSS-$version-windows-$arch-installer.exe`""
-            Set-Content $installerPath $content
+          To run: Double-click MrRSS.exe
 
-            # Build NSIS installer
-            & $nsisPath $installerPath
+          For more information, visit: https://github.com/DevXDojo/MrRSS
+          "@ | Out-File -FilePath "$portableDir/README.txt" -Encoding UTF8
 
-            if ($LASTEXITCODE -ne 0) {
-              Write-Error "NSIS build failed with exit code $LASTEXITCODE"
-              exit 1
-            }
-          } else {
-            Write-Warning "Installer script not found at $installerPath"
-            exit 1
-          }
-        shell: pwsh
-        continue-on-error: true
+          Compress-Archive -Path "$portableDir/*" -DestinationPath "build/packages/$env:PORTABLE"
 
-      - name: Create installer (Linux)
+      - name: Create Linux AppImage and tarball
         if: matrix.platform == 'linux'
+        env:
+          ARCH: ${{ matrix.arch }}
         run: |
-          # Clean up any cached appimagetool to ensure correct architecture is downloaded
-          rm -f build/appimagetool-*.AppImage
+          bash build/linux/create-appimage.sh
+          # A fallback tarball means appimagetool failed, even if it left a partial image.
+          if compgen -G "build/bin/MrRSS-*-linux-$ARCH.tar.gz" > /dev/null; then
+            echo "::error::AppImage creation fell back to a tarball"
+            exit 1
+          fi
+          mv build/bin/MrRSS-*-linux-"$ARCH".AppImage "build/packages/$PACKAGE"
+          tar -czf "build/packages/$TARBALL" -C build/bin MrRSS
 
-          # Debug: Show system architecture info
-          echo "System architecture: $(uname -m)"
-          echo "Target architecture: ${{ matrix.arch }}"
-
-          # Debug: Verify binary architecture
-          echo "Binary architecture check:"
-          file build/bin/MrRSS || true
-
-          chmod +x build/linux/create-appimage.sh
-          ARCH=${{ matrix.arch }} ./build/linux/create-appimage.sh || echo "AppImage creation failed, will use tar.gz"
-        continue-on-error: true
-
-      - name: Create installer (macOS)
-        if: matrix.platform == 'darwin'
+      - name: Sign macOS application and create DMG
+        if: matrix.platform == 'macos'
         run: |
           codesign --deep --force --verify --verbose \
             --sign - \
             --entitlements build/darwin/entitlements.plist \
             build/bin/MrRSS.app
           codesign --verify --deep --strict --verbose=2 build/bin/MrRSS.app
-          chmod +x build/darwin/create-dmg.sh
-          ./build/darwin/create-dmg.sh
+          bash build/darwin/create-dmg.sh
+          mv build/bin/MrRSS-*-darwin-universal.dmg "build/packages/$PACKAGE"
 
-      - name: Package application (Linux - tar.gz fallback)
-        if: matrix.platform == 'linux'
+      - name: Create portable package for Linux or macOS
+        if: matrix.platform == 'linux' || matrix.platform == 'macos'
         run: |
-          cd build/bin
-          if [ -f "MrRSS" ]; then
-            # Get version from package.json
-            VERSION=$(jq -r '.version' ../../frontend/package.json)
-            tar -czf MrRSS-${VERSION}-linux-${{ matrix.arch }}.tar.gz MrRSS
-            echo "Created tar.gz package"
+          mkdir -p build/portable-temp
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            cp -R build/bin/MrRSS.app build/portable-temp/
+            launch="Double-click MrRSS.app"
           else
-            echo "Error: MrRSS binary not found"
-            exit 1
+            cp build/bin/MrRSS build/portable-temp/
+            chmod +x build/portable-temp/MrRSS
+            launch="./MrRSS"
+          fi
+          cd build/portable-temp
+          touch portable.txt
+          cat > README.txt << EOF
+          MrRSS Portable Edition
+
+          This is the portable version of MrRSS. All data will be stored in the 'data' folder
+          next to the application.
+
+          To run: $launch
+
+          For more information, visit: https://github.com/DevXDojo/MrRSS
+          EOF
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            zip -r "../packages/$PORTABLE" *
+          else
+            tar -czf "../packages/$PORTABLE" *
           fi
 
-      - name: Verify build artifacts
+      - name: Verify package files
         shell: bash
         run: |
-          echo "Build verification for ${{ matrix.platform }}-${{ matrix.arch }}"
-          echo "Checking build/bin directory..."
-          ls -lh build/bin/ || echo "No artifacts found"
-          echo "Build check completed successfully"
+          for file in "$PACKAGE" "$PORTABLE" "$TARBALL"; do
+            if [[ -n "$file" && ( ! -f "build/packages/$file" || ! -s "build/packages/$file" ) ]]; then
+              echo "::error::Missing or empty package: $file"
+              exit 1
+            fi
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: MrRSS-${{ matrix.name }}
+          path: build/packages/
+          if-no-files-found: error

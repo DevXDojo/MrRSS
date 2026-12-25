@@ -124,8 +124,7 @@ task darwin:build ARCH=universal  # Intel + Apple Silicon
 Run these tasks from the repository root with Go, Node.js, npm and Task.
 They use the Wails CLI pinned by the root Taskfile, build the reader assets,
 and embed a private SQLite database backend with FTS5. No server is needed.
-Select `mobile` or `all` in [Release or Pre-release Check](#release-and-pre-release-check).
-Both produce a signed Android release APK and an arm64 iOS device IPA for jailbroken devices.
+Select **Android**, **iOS** or both in [Release or Pre-release Check](#release-and-pre-release-check).
 
 | Task | Output |
 | --- | --- |
@@ -307,26 +306,33 @@ The project includes automated workflows:
 ### Release and Pre-release Check
 
 Open **Actions → Release** or **Actions → Pre-release Check** and choose
-**Run workflow**. Both have the same platform selector.
+**Run workflow**. Both workflows start with all six packages checked.
+Select any combination of at least one package.
 
 | Selection | Targets |
 | --- | --- |
-| `all` (default) | Desktop and mobile |
-| `desktop` | Windows and Linux (AMD64 and ARM64), macOS (Universal) |
-| `mobile` | Android ARM64 release APK and iOS ARM64 jailbreak IPA |
+| Windows | AMD64 and ARM64 installers and portable ZIPs |
+| macOS | Universal DMG and portable ZIP |
+| Linux | AMD64 and ARM64 AppImages, tarballs and portable tarballs |
+| Android | Signed ARM64 release APK |
+| iOS | ARM64 IPA for jailbroken devices |
+| Skill | MrRSS assistant ZIP with the verified API reference |
 
-**Pre-release Check** runs the selected checks and makes mobile packages
-available in the run's artifacts. **Release** pre-fills the version from the
-last version bump. You can edit it before running the workflow.
+**Pre-release Check** builds the selected packages using the version in
+`frontend/package.json` and saves them as workflow artifacts. It never creates
+a tag or a GitHub Release.
+
+**Release** pre-fills the version from the last version bump. You can edit it
+before running the workflow.
 Check **Force pre-release** to mark any version as a pre-release. Leaving it
 unchecked keeps automatic detection for alpha and beta versions.
-It reuses the mobile packaging jobs for the selected commit
-(the existing tag if present) and publishes the verified packages as
-`MrRSS-<version>-android-arm64.apk` and `MrRSS-<version>-ios-arm64-jailbreak.ipa`.
-Mobile-only runs skip the desktop and skills jobs. Desktop-only runs need no
-mobile signing configuration.
+Release runs the same packaging jobs on the selected commit, using the tagged
+commit if the tag already exists. It waits for every selected build and checks
+the downloaded files before creating or verifying the tag. It then publishes
+those files together in one GitHub Release. A failed build or a missing or
+empty file stops publication.
 
-Configure these repository **Actions secrets** before building mobile packages.
+Only **Android** requires these repository **Actions secrets**.
 
 | Secret | Value |
 | --- | --- |

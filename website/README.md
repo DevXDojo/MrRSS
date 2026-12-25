@@ -28,5 +28,5 @@ The page tests read the production files in `dist/`. The animation tests cover t
 
 - [Feature content](src/featureContent.ts) supplies the five chapters for the interactive page and the static HTML. [SEO rendering](seo.js) adds localized metadata, alternate language links, structured data and a reading view for browsers without JavaScript. If the domain changes, update [CNAME](CNAME), [robots.txt](public/robots.txt) and [sitemap.xml](public/sitemap.xml) together.
 - [Scroll scenes](src/scrollScenes.ts) connects the hero, chapters and download area. [Particle models](src/particleModels.ts) defines the shapes rendered by [the canvas renderer](src/signal.ts).
-- [Download controls](src/components/DownloadSection.vue) check GitHub release assets on request. Match the filenames in the [release workflow](../.github/workflows/release.yml).
+- [Download controls](src/components/DownloadSection.vue) check GitHub release assets on request. Match the filenames in the [release packaging script](../scripts/release-packages.mjs).
 - The project is licensed under [GPL-3.0](../LICENSE). Font licenses are included with the [local font files](public/fonts).
