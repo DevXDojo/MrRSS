@@ -14,6 +14,19 @@ import (
 	"MrRSS/internal/models"
 )
 
+// normalizeArticleFilter maps the filter names documented for the API to the
+// ones the frontend and the database layer use.
+func normalizeArticleFilter(filter string) string {
+	switch filter {
+	case "favorite":
+		return "favorites"
+	case "read_later":
+		return "readLater"
+	default:
+		return filter
+	}
+}
+
 // HandleArticles returns articles with filtering and pagination.
 // @Summary      Get articles with filtering
 // @Description  Retrieve articles with optional filtering by feed, category, status, and pagination
@@ -59,7 +72,7 @@ func HandleArticles(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 		response.JSON(w, []models.Article{*item})
 		return
 	}
-	filter := r.URL.Query().Get("filter")
+	filter := normalizeArticleFilter(r.URL.Query().Get("filter"))
 	feedIDStr := r.URL.Query().Get("feed_id")
 	pageStr := r.URL.Query().Get("page")
 	limitStr := r.URL.Query().Get("limit")
