@@ -529,14 +529,14 @@ func generateTitleFromContent(content string) string {
 
 	// Remove HTML tags
 	htmlTagRegex := regexp.MustCompile(`<[^>]+>`)
-	plainText := htmlTagRegex.ReplaceAllString(content, "")
+	plainText := html.UnescapeString(htmlTagRegex.ReplaceAllString(content, ""))
 
 	// Trim whitespace
 	plainText = strings.TrimSpace(plainText)
 
-	// Limit to 100 characters
-	if len(plainText) > 100 {
-		plainText = plainText[:100] + "..."
+	// Limit to 100 characters, not bytes: a cut inside a Chinese character left a broken one
+	if runes := []rune(plainText); len(runes) > 100 {
+		plainText = string(runes[:100]) + "..."
 	}
 
 	// If still empty after cleaning, use default
