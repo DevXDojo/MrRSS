@@ -11,7 +11,7 @@
 - **Docker 或网络部署升级前**请设置强密码 `MRRSS_SERVER_PASSWORD`。浏览器使用用户名 `mrrss` 登录，API 也支持将密码作为 Bearer 令牌。服务默认仅监听本机，网络访问请使用 HTTPS。详见[部署指南](https://github.com/DevXDojo/MrRSS/blob/v1.4.8/docs/SERVER_MODE/README.md)。
 - 服务端需通过 `MRRSS_OBSIDIAN_VAULT` 指定已有仓库才能导出。导出时保留已有笔记，同名文件自动添加序号。
 - 服务端自定义翻译仅可访问公网网页服务。自定义翻译请直接填写最终地址，避免重定向。
-- 更新前端开发工具中的 `glob` 和 `minimatch`，修复相关安全问题。
+- 更新前端开发工具中的 `glob`、`minimatch` 和 `ws`，修复相关安全问题。
 
 ### 修复
 

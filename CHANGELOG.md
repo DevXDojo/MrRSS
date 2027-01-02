@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Before upgrading Docker or a network server**, set a strong `MRRSS_SERVER_PASSWORD`. Sign in as `mrrss` in the browser or use the password as a Bearer token. The server now listens on loopback by default. Use HTTPS for network access. [Deployment guide](https://github.com/DevXDojo/MrRSS/blob/v1.4.8/docs/SERVER_MODE/README.md)
 - Set `MRRSS_OBSIDIAN_VAULT` on the server to enable exports to an existing vault. Exports now keep existing notes and number new files with the same title.
 - Limit server custom translation requests to public web endpoints. Use the final URL directly for custom translators.
-- Update `glob` and `minimatch` in the frontend development tools.
+- Update `glob`, `minimatch` and `ws` in the frontend development tools.
 
 ### Fixed
 
