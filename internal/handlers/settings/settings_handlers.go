@@ -80,6 +80,8 @@ func HandleSettings(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 		delete(req, "custom_css_file")
 		// The usage tracker owns this counter. A stale settings snapshot must not overwrite it.
 		delete(req, "ai_usage_tokens")
+		// A stale settings autosave must not rewind the scheduler.
+		delete(req, "last_global_refresh")
 		// Ignore retired settings sent by older clients.
 		delete(req, "ai_search_enabled")
 		delete(req, "ai_search_profile_id")

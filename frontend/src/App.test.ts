@@ -18,12 +18,7 @@ import { useArticleActions } from './composables/article/useArticleActions';
 import type { Article } from './types/models';
 import { setSettingsFromRawData } from './composables/core/useSettings';
 import { getRecommendedFonts } from './utils/fontDetector';
-import {
-  useAppStore,
-  createAutoRefreshScheduler,
-  getAutoRefreshInterval,
-  preserveSelectedArticle,
-} from './stores/app';
+import { useAppStore, preserveSelectedArticle } from './stores/app';
 
 // Create stub components for complex child components
 const createStub = (name: string) => ({
@@ -32,87 +27,26 @@ const createStub = (name: string) => ({
 });
 
 describe('App', () => {
-  it('schedules normal and very long automatic refresh intervals without overflowing', async () => {
+  it('observes background progress without requesting a manual refresh on startup or a fixed timer', async () => {
     vi.useFakeTimers();
-    const refresh = vi.fn();
-    const scheduler = createAutoRefreshScheduler(refresh);
-
-    scheduler.start(30);
-    await vi.advanceTimersByTimeAsync(30 * 60 * 1000 - 1);
-    expect(refresh).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1);
-    expect(refresh).toHaveBeenCalledTimes(1);
-
-    refresh.mockClear();
-    scheduler.start(46_080);
-    await vi.advanceTimersByTimeAsync(46_080 * 60 * 1000 - 1);
-    expect(refresh).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1);
-    expect(refresh).toHaveBeenCalledTimes(1);
-
-    scheduler.stop();
-    vi.useRealTimers();
-  });
-
-  it('replaces or disables an existing automatic refresh schedule', async () => {
-    vi.useFakeTimers();
-    const refresh = vi.fn();
-    const scheduler = createAutoRefreshScheduler(refresh);
-
-    scheduler.start(30);
-    await vi.advanceTimersByTimeAsync(15 * 60 * 1000);
-    scheduler.start(60);
-    await vi.advanceTimersByTimeAsync(45 * 60 * 1000);
-    expect(refresh).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(15 * 60 * 1000);
-    expect(refresh).toHaveBeenCalledTimes(1);
-
-    refresh.mockClear();
-    scheduler.start(30);
-    scheduler.start(0);
-    await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
-    expect(refresh).not.toHaveBeenCalled();
-
-    scheduler.stop();
-    vi.useRealTimers();
-  });
-
-  it('disables the frontend timer outside fixed refresh mode', () => {
-    expect(getAutoRefreshInterval('fixed', 30)).toBe(30);
-    expect(getAutoRefreshInterval('intelligent', 30)).toBe(0);
-    expect(getAutoRefreshInterval('never', 30)).toBe(0);
-  });
-
-  it('skips overlapping refreshes and catches up only once after sleep', async () => {
-    vi.useFakeTimers();
-    const refresh = vi.fn();
-    let refreshing = true;
-    let currentTime = 0;
-    const scheduler = createAutoRefreshScheduler(
-      refresh,
-      () => !refreshing,
-      () => currentTime
-    );
-
-    scheduler.start(30);
-    currentTime = 30 * 60 * 1000;
-    await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
-    expect(refresh).not.toHaveBeenCalled();
-
-    refreshing = false;
-    currentTime = 4 * 30 * 60 * 1000;
-    await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
-    expect(refresh).toHaveBeenCalledTimes(1);
-
-    await vi.advanceTimersByTimeAsync(1);
-    expect(refresh).toHaveBeenCalledTimes(1);
-
-    currentTime = 5 * 30 * 60 * 1000;
-    await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
-    expect(refresh).toHaveBeenCalledTimes(2);
-
-    scheduler.stop();
-    vi.useRealTimers();
+    const pinia = createPinia();
+    const store = useAppStore(pinia);
+    const refresh = vi.spyOn(store, 'refreshFeeds').mockResolvedValue();
+    const poll = vi.spyOn(store, 'pollProgress').mockImplementation(() => {});
+    vi.spyOn(store, 'fetchFeeds').mockResolvedValue();
+    vi.spyOn(store, 'fetchArticles').mockResolvedValue();
+    vi.spyOn(store, 'startFreshRSSStatusPolling').mockResolvedValue();
+    const wrapper = shallowMount(App, {
+      global: { plugins: [pinia, createI18n({ legacy: false, locale: 'en', messages: { en } })] },
+    });
+    try {
+      await vi.advanceTimersByTimeAsync(31 * 60 * 1000);
+      expect(poll).toHaveBeenCalled();
+      expect(refresh).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+      vi.useRealTimers();
+    }
   });
 
   it('preserves the selected article during a background refresh', () => {

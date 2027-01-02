@@ -1,12 +1,41 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"time"
 
 	"MrRSS/internal/models"
 )
+
+// ScheduledFeeds loads only the fields needed to decide what to enqueue.
+// Workers load the current feed by ID. Avoid the sidebar's per-feed statistics
+// and credential decryption on every scheduler tick.
+func (db *DB) ScheduledFeeds(ctx context.Context) ([]models.Feed, error) {
+	select {
+	case <-db.ready:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	rows, err := db.QueryContext(ctx, `SELECT id,title,COALESCE(refresh_interval,0),last_updated
+        FROM feeds WHERE COALESCE(is_freshrss_source,0)=0 AND COALESCE(refresh_interval,0)>=-1`)
+	if err != nil {
+		return nil, fmt.Errorf("list scheduled feeds: %w", err)
+	}
+	defer rows.Close()
+	var feeds []models.Feed
+	for rows.Next() {
+		var f models.Feed
+		var updated sql.NullTime
+		if err := rows.Scan(&f.ID, &f.Title, &f.RefreshInterval, &updated); err != nil {
+			return nil, fmt.Errorf("read feed schedule: %w", err)
+		}
+		f.LastUpdated = updated.Time
+		feeds = append(feeds, f)
+	}
+	return feeds, rows.Err()
+}
 
 // FeedUpdateOptions contains optional fields for updating a feed.
 // Only non-nil fields will be updated in the database.

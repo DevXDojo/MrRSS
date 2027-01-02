@@ -2,6 +2,8 @@ package core
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"log"
 	"strconv"
 	"time"
@@ -39,21 +41,7 @@ func (h *Handler) StartBackgroundScheduler(ctx context.Context) {
 		}
 	}()
 
-	// Start the scheduler based on refresh mode
-	refreshMode, _ := h.DB.GetSetting("refresh_mode")
-
-	switch refreshMode {
-	case "never":
-		// Never auto-refresh - only allow manual refresh
-		log.Println("Auto-refresh disabled (never mode)")
-		return
-	case "intelligent":
-		// Use intelligent refresh mode
-		h.startScheduler(ctx, true)
-	default:
-		// Use fixed interval mode (default)
-		h.startScheduler(ctx, false)
-	}
+	h.startScheduler(ctx)
 }
 
 func (h *Handler) startAutoMarkReadScheduler(ctx context.Context) {
@@ -90,220 +78,119 @@ func (h *Handler) startAutoMarkReadScheduler(ctx context.Context) {
 	}
 }
 
-// startScheduler is the unified scheduler that handles both fixed and intelligent modes
-// Logic:
-// 1. Individual feeds with custom intervals (RefreshInterval != 0) are scheduled individually
-// 2. Global refresh is triggered at the global interval for feeds using global setting (RefreshInterval == 0)
-func (h *Handler) startScheduler(ctx context.Context, intelligentMode bool) {
-	modeName := "fixed"
-	if intelligentMode {
-		modeName = "intelligent"
-	}
-	log.Printf("Starting %s interval scheduler", modeName)
-
-	// Track last global refresh time
-	// Try to load from settings, or initialize to current time if not exists
-	lastGlobalRefreshStr, err := h.DB.GetSetting("last_global_refresh")
-	var lastGlobalRefresh time.Time
-	if err != nil {
-		// First time running - set to current time and save
-		lastGlobalRefresh = time.Now()
-		lastGlobalRefreshStr = lastGlobalRefresh.Format(time.RFC3339)
-		h.DB.SetSetting("last_global_refresh", lastGlobalRefreshStr)
-		log.Printf("First run - initialized last_global_refresh to %v", lastGlobalRefresh)
-		// Trigger initial global refresh for first-time users
-		go h.triggerGlobalRefresh(ctx, intelligentMode, &lastGlobalRefresh)
-	} else {
-		// Parse stored time
-		lastGlobalRefresh, err = time.Parse(time.RFC3339, lastGlobalRefreshStr)
-		if err != nil {
-			log.Printf("Failed to parse last_global_refresh (%s): %v, resetting to now", lastGlobalRefreshStr, err)
-			lastGlobalRefresh = time.Now()
-		} else {
-			log.Printf("Loaded last_global_refresh from settings: %v", lastGlobalRefresh)
-		}
-	}
-
-	// Get global interval
-	getGlobalInterval := func() time.Duration {
-		intervalStr, _ := h.DB.GetSetting("update_interval")
-		interval := 30
-		if i, err := strconv.Atoi(intervalStr); err == nil && i > 0 {
-			interval = i
-		}
-		return time.Duration(interval) * time.Minute
-	}
-
-	globalInterval := getGlobalInterval()
-	log.Printf("Global refresh interval: %v", globalInterval)
-
-	// Use a ticker to check every minute
-	ticker := time.NewTicker(1 * time.Minute)
-	defer ticker.Stop()
-
+// A single owner scans and queues work synchronously. The task manager runs
+// the actual fetches. A slow scan cannot schedule another copy of itself.
+func (h *Handler) startScheduler(ctx context.Context) {
+	timer := time.NewTimer(0)
+	defer timer.Stop()
+	var schedules feedSchedules
+	lastCleanup := time.Now()
 	for {
 		select {
 		case <-ctx.Done():
-			log.Println("Stopping scheduler")
 			return
-		case <-ticker.C:
-			// Check if we need to trigger global refresh
-			timeSinceLastGlobal := time.Since(lastGlobalRefresh)
-			if timeSinceLastGlobal >= globalInterval {
-				log.Printf("Time since last global refresh (%v) >= global interval (%v), triggering global refresh",
-					timeSinceLastGlobal, globalInterval)
-				// Trigger global refresh for feeds using global setting
-				// Note: lastGlobalRefresh will be updated inside triggerGlobalRefresh
-				go h.triggerGlobalRefresh(ctx, intelligentMode, &lastGlobalRefresh)
+		case <-timer.C:
+			if !h.Fetcher.GetTaskManager().IsRunning() {
+				due, global, err := h.dueFeeds(ctx, time.Now(), &schedules)
+				if err != nil && ctx.Err() == nil {
+					log.Printf("Cannot schedule feed refresh: %v", err)
+				} else if len(due) > 0 && ctx.Err() == nil && !h.Fetcher.GetTaskManager().IsRunning() {
+					h.Fetcher.QueueScheduledFeeds(ctx, due, global)
+					if global || time.Since(lastCleanup) >= 30*time.Minute {
+						if enabled, _ := h.DB.GetSettingContext(ctx, "media_cache_enabled"); enabled == "true" {
+							h.cleanupMediaCache()
+						}
+						lastCleanup = time.Now()
+					}
+				}
 			}
-
-			// Schedule individual feeds with custom intervals
-			go h.scheduleIndividualFeeds(ctx, intelligentMode)
+			timer.Reset(time.Minute)
 		}
 	}
 }
 
-// triggerGlobalRefresh triggers a global refresh for all feeds with RefreshInterval == 0
-// In intelligent mode, this calculates intervals per feed
-// In fixed mode, all feeds refresh together at the global interval
-func (h *Handler) triggerGlobalRefresh(ctx context.Context, intelligentMode bool, lastGlobalRefresh *time.Time) {
-	feeds, err := h.DB.GetFeeds()
+// Reuse each deadline until the feed is refreshed or its settings change.
+// A manual refresh changes LastUpdated and invalidates the cached result.
+type feedSchedule struct {
+	updated time.Time
+	next    time.Time
+	setting int
+}
+type feedSchedules map[int64]feedSchedule
+
+func (h *Handler) dueFeeds(ctx context.Context, now time.Time, schedules *feedSchedules) ([]models.Feed, bool, error) {
+	mode, err := h.DB.GetSettingContext(ctx, "refresh_mode")
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, false, err
+	}
+	if mode == "never" {
+		*schedules = nil
+		return nil, false, nil
+	}
+	fixedDue := false
+	if mode != "intelligent" {
+		interval, err := h.DB.GetSettingContext(ctx, "update_interval")
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, false, err
+		}
+		last, err := h.DB.GetSettingContext(ctx, "last_global_refresh")
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, false, err
+		}
+		fixedDue = fixedRefreshDue(now, last, interval)
+	}
+	feeds, err := h.DB.ScheduledFeeds(ctx)
 	if err != nil {
-		log.Printf("Error getting feeds for global refresh: %v", err)
-		return
+		return nil, false, err
 	}
-
-	// Filter feeds that use global setting (RefreshInterval == 0)
-	// Skip feeds with RefreshInterval == -2 (never refresh)
-	globalFeeds := make([]models.Feed, 0)
-	for _, feed := range feeds {
-		if feed.RefreshInterval == 0 {
-			globalFeeds = append(globalFeeds, feed)
+	next := make(feedSchedules, len(feeds))
+	var due []models.Feed
+	global := false
+	for _, f := range feeds {
+		if err := ctx.Err(); err != nil {
+			return nil, false, err
 		}
-	}
-
-	// Check if there are any refreshable feeds (excluding FreshRSS feeds)
-	refreshableFeeds := make([]models.Feed, 0)
-	for _, feed := range globalFeeds {
-		if !feed.IsFreshRSSSource {
-			refreshableFeeds = append(refreshableFeeds, feed)
+		if f.RefreshInterval == 0 && mode != "intelligent" {
+			if fixedDue {
+				global = true
+				due = append(due, f)
+			}
+			continue
 		}
-	}
-
-	// If no refreshable feeds, skip updating last_global_refresh
-	// This allows the next refresh to be triggered when feeds are added
-	if len(refreshableFeeds) == 0 {
-		log.Printf("No refreshable feeds found (all %d feeds are FreshRSS sources), skipping global refresh", len(globalFeeds))
-		return
-	}
-
-	// Update in-memory timestamp and database setting
-	*lastGlobalRefresh = time.Now()
-	log.Printf("Global refresh triggered at %v", *lastGlobalRefresh)
-
-	// Save to settings for persistence across restarts
-	lastGlobalRefreshStr := lastGlobalRefresh.Format(time.RFC3339)
-	if err := h.DB.SetSetting("last_global_refresh", lastGlobalRefreshStr); err != nil {
-		log.Printf("Failed to save last_global_refresh to settings: %v", err)
-	}
-
-	log.Printf("Triggering global refresh for %d refreshable feeds (skipped %d FreshRSS feeds, intelligent mode: %v)",
-		len(refreshableFeeds), len(globalFeeds)-len(refreshableFeeds), intelligentMode)
-
-	if intelligentMode {
-		// In intelligent mode, schedule each feed individually with calculated intervals
-		calculator := h.Fetcher.GetIntelligentRefreshCalculator()
-		for _, feed := range refreshableFeeds {
-			interval := calculator.CalculateInterval(feed)
-			staggerDelay := h.Fetcher.GetStaggeredDelay(feed.ID, len(refreshableFeeds))
-
-			go func(f models.Feed, delay time.Duration, calculatedInterval time.Duration) {
-				time.Sleep(delay)
-				select {
-				case <-ctx.Done():
-					return
-				default:
-					log.Printf("Auto-refreshing feed %s (intelligent mode, interval: %v)", f.Title, calculatedInterval)
-					h.Fetcher.FetchSingleFeed(ctx, f, false)
-				}
-			}(feed, staggerDelay, interval)
+		entry, ok := (*schedules)[f.ID]
+		if !ok || !entry.updated.Equal(f.LastUpdated) || entry.setting != f.RefreshInterval {
+			const maxMinutes = (1<<63 - 1) / int64(time.Minute)
+			if int64(f.RefreshInterval) > maxMinutes {
+				continue
+			}
+			interval := time.Duration(f.RefreshInterval) * time.Minute
+			if f.RefreshInterval <= 0 {
+				interval = h.Fetcher.GetIntelligentRefreshCalculator().CalculateIntervalContext(ctx, f)
+			}
+			entry = feedSchedule{updated: f.LastUpdated, setting: f.RefreshInterval, next: f.LastUpdated.Add(interval)}
+			// Spread an overdue startup backlog without spawning sleeping
+			// goroutines. Normal refreshes are due at their exact interval.
+			if !ok && now.Sub(entry.next) > time.Minute {
+				delay := min(h.Fetcher.GetStaggeredDelay(f.ID, len(feeds)), interval)
+				entry.next = now.Add(delay)
+			}
 		}
-	} else {
-		// In fixed mode, refresh all feeds together
-		h.Fetcher.FetchAll(ctx)
+		if !now.Before(entry.next) {
+			due = append(due, f)
+		}
+		next[f.ID] = entry
 	}
-
-	// Run media cache cleanup if enabled
-	mediaCacheEnabled, _ := h.DB.GetSetting("media_cache_enabled")
-	if mediaCacheEnabled == "true" {
-		h.cleanupMediaCache()
-	}
+	*schedules = next
+	return due, global, ctx.Err()
 }
 
-// scheduleIndividualFeeds schedules feeds with custom intervals (RefreshInterval != 0)
-// These feeds are refreshed independently of the global refresh cycle
-func (h *Handler) scheduleIndividualFeeds(ctx context.Context, intelligentMode bool) {
-	feeds, err := h.DB.GetFeeds()
-	if err != nil {
-		log.Printf("Error getting feeds for individual scheduling: %v", err)
-		return
+func fixedRefreshDue(now time.Time, last, interval string) bool {
+	minutes, err := strconv.Atoi(interval)
+	if err != nil || minutes < 1 {
+		minutes = 30
 	}
-
-	calculator := h.Fetcher.GetIntelligentRefreshCalculator()
-
-	for _, feed := range feeds {
-		// Skip feeds using global setting (RefreshInterval == 0)
-		if feed.RefreshInterval == 0 {
-			continue
-		}
-
-		// Skip feeds with never refresh mode (RefreshInterval == -2)
-		if feed.RefreshInterval == -2 {
-			continue
-		}
-
-		// Skip FreshRSS feeds - they are refreshed via sync, not standard refresh
-		if feed.IsFreshRSSSource {
-			continue
-		}
-
-		// Check if context is cancelled
-		select {
-		case <-ctx.Done():
-			return
-		default:
-		}
-
-		// Determine refresh interval
-		var refreshInterval time.Duration
-		if feed.RefreshInterval > 0 {
-			// Use custom fixed interval
-			refreshInterval = time.Duration(feed.RefreshInterval) * time.Minute
-		} else if feed.RefreshInterval == -1 {
-			// Use intelligent interval
-			refreshInterval = calculator.CalculateInterval(feed)
-		}
-
-		// Check if feed needs refresh based on last_updated time
-		timeSinceUpdate := time.Since(feed.LastUpdated)
-		if timeSinceUpdate >= refreshInterval {
-			// Apply staggered delay
-			staggerDelay := h.Fetcher.GetStaggeredDelay(feed.ID, len(feeds))
-
-			// Schedule feed refresh
-			feedCopy := feed
-			go func(f models.Feed, delay time.Duration, interval time.Duration) {
-				time.Sleep(delay)
-				select {
-				case <-ctx.Done():
-					return
-				default:
-					log.Printf("Auto-refreshing feed %s (custom interval: %v)", f.Title, interval)
-					h.Fetcher.FetchSingleFeed(ctx, f, false)
-				}
-			}(feedCopy, staggerDelay, refreshInterval)
-		}
-	}
+	updated, err := time.Parse(time.RFC3339, last)
+	return err != nil || updated.After(now) || int64(now.Sub(updated)/time.Minute) >= int64(minutes)
 }
 
 // cleanupMediaCache performs media cache cleanup based on settings

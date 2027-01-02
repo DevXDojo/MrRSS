@@ -55,93 +55,6 @@ export type ThemePreference = 'light' | 'dark' | 'auto';
 export type Theme = 'light' | 'dark';
 export type ArticleSortOrder = 'newest' | 'oldest';
 
-const MAX_TIMER_DELAY_MS = 2_147_483_647;
-const MINUTE_MS = 60_000;
-
-interface AutoRefreshScheduler {
-  start: (minutes: number) => void;
-  stop: () => void;
-}
-
-export function getAutoRefreshInterval(refreshMode: string, minutes: number): number {
-  return refreshMode === 'fixed' ? minutes : 0;
-}
-
-export function createAutoRefreshScheduler(
-  onRefresh: () => void | Promise<void>,
-  canRefresh: () => boolean = () => true,
-  now: () => number = Date.now
-): AutoRefreshScheduler {
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  let intervalMs = 0;
-  let nextRefreshAt = 0;
-  let generation = 0;
-
-  const clearTimer = () => {
-    if (timer !== null) {
-      clearTimeout(timer);
-      timer = null;
-    }
-  };
-
-  const schedule = (currentGeneration: number) => {
-    if (currentGeneration !== generation || intervalMs <= 0) {
-      return;
-    }
-
-    const remaining = Math.max(0, nextRefreshAt - now());
-    timer = setTimeout(
-      () => {
-        timer = null;
-        if (currentGeneration !== generation || intervalMs <= 0) {
-          return;
-        }
-
-        const currentTime = now();
-        if (currentTime < nextRefreshAt) {
-          schedule(currentGeneration);
-          return;
-        }
-
-        // Advance directly to the next future deadline. If the computer slept
-        // across several intervals, this triggers one catch-up refresh instead
-        // of replaying every missed interval.
-        const missedIntervals = Math.floor((currentTime - nextRefreshAt) / intervalMs);
-        nextRefreshAt += (missedIntervals + 1) * intervalMs;
-        schedule(currentGeneration);
-
-        if (canRefresh()) {
-          void onRefresh();
-        }
-      },
-      Math.min(remaining, MAX_TIMER_DELAY_MS)
-    );
-  };
-
-  const stop = () => {
-    generation += 1;
-    intervalMs = 0;
-    nextRefreshAt = 0;
-    clearTimer();
-  };
-
-  return {
-    start(minutes: number) {
-      stop();
-
-      const requestedInterval = minutes * MINUTE_MS;
-      if (!Number.isFinite(requestedInterval) || requestedInterval <= 0) {
-        return;
-      }
-
-      intervalMs = requestedInterval;
-      nextRefreshAt = now() + intervalMs;
-      schedule(generation);
-    },
-    stop,
-  };
-}
-
 // Temporary selection state for feed drawer selections
 export interface TempSelection {
   feedId: number | null;
@@ -193,7 +106,6 @@ export interface AppActions {
   refreshFeeds: () => Promise<void>;
   pollProgress: () => void;
   checkForAppUpdates: () => Promise<void>;
-  startAutoRefresh: (minutes: number) => void;
   toggleShowOnlyUnread: () => void;
   setArticleSortOrder: (order: ArticleSortOrder) => void;
   setArticleGroupBy: (groupBy: ArticleGroupBy) => void;
@@ -694,22 +606,20 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
-  // Auto Refresh
-  async function refreshFeeds(syncReaders = true): Promise<void> {
-    if (syncReaders) {
-      // Manual refresh includes readers even when a source/category is selected.
-      await startFreshRSSStatusPolling();
-      for (const provider of ['freshrss', 'miniflux'] as const) {
-        if (!settingsRef.value[`${provider}_enabled`]) continue;
-        try {
-          const syncRes = await fetch(`/api/${provider}/sync`, { method: 'POST' });
-          if (!syncRes.ok && syncRes.status !== 409) {
-            throw new Error(`${provider} sync API returned ${syncRes.status}`);
-          }
-        } catch (e) {
-          console.error(`${provider} sync failed:`, e);
-          window.showToast?.(t('setting.freshrss.syncFailed'), 'error');
+  // Manual refresh
+  async function refreshFeeds(): Promise<void> {
+    // Manual refresh includes readers even when a source/category is selected.
+    await startFreshRSSStatusPolling();
+    for (const provider of ['freshrss', 'miniflux'] as const) {
+      if (!settingsRef.value[`${provider}_enabled`]) continue;
+      try {
+        const syncRes = await fetch(`/api/${provider}/sync`, { method: 'POST' });
+        if (!syncRes.ok && syncRes.status !== 409) {
+          throw new Error(`${provider} sync API returned ${syncRes.status}`);
         }
+      } catch (e) {
+        console.error(`${provider} sync failed:`, e);
+        window.showToast?.(t('setting.freshrss.syncFailed'), 'error');
       }
     }
     if (await refreshSelectedFeeds()) {
@@ -1001,15 +911,6 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
-  const autoRefreshScheduler = createAutoRefreshScheduler(
-    () => refreshFeeds(false),
-    () => !refreshProgress.value.isRunning
-  );
-
-  function startAutoRefresh(minutes: number): void {
-    autoRefreshScheduler.start(minutes);
-  }
-
   function toggleShowOnlyUnread(): void {
     showOnlyUnread.value = !showOnlyUnread.value;
     localStorage.setItem('showOnlyUnread', String(showOnlyUnread.value));
@@ -1106,7 +1007,6 @@ export const useAppStore = defineStore('app', () => {
     startFreshRSSStatusPolling,
     stopFreshRSSStatusPolling,
     checkForAppUpdates,
-    startAutoRefresh,
     toggleShowOnlyUnread,
     setArticleSortOrder,
     setArticleGroupBy,

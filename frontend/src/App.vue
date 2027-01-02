@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { getAutoRefreshInterval, useAppStore } from './stores/app';
+import { useAppStore } from './stores/app';
 import { useI18n } from 'vue-i18n';
 import Sidebar from './components/sidebar/Sidebar.vue';
 import ArticleList from './components/article/ArticleList.vue';
@@ -76,7 +76,6 @@ watchEffect(() => {
 
 onUnmounted(() => {
   advertisements.stop();
-  store.startAutoRefresh(0);
   store.stopProgressPolling();
   store.stopFreshRSSStatusPolling();
   delete document.documentElement.dataset.themeColor;
@@ -191,13 +190,11 @@ onMounted(async () => {
 
   // Initialize theme system immediately (lightweight)
   store.initTheme();
+  // The backend owns scheduling. Every open reader observes the same queue.
   store.pollProgress();
   void store.startFreshRSSStatusPolling();
 
   // Load remaining settings (theme and other settings are already loaded in main.ts)
-  let updateInterval = 10;
-  let refreshMode = 'fixed';
-  let lastGlobalRefresh = '';
   let updateCheckEnabled = true;
 
   try {
@@ -218,17 +215,6 @@ onMounted(async () => {
     // Apply saved theme preference (already applied in main.ts, but ensure it's set)
     if (data.theme) {
       store.setTheme(data.theme);
-    }
-
-    // Apply other settings
-    refreshMode = data.refresh_mode || 'fixed';
-    if (data.update_interval) {
-      updateInterval = parseInt(data.update_interval);
-    }
-    store.startAutoRefresh(getAutoRefreshInterval(refreshMode, updateInterval));
-
-    if (data.last_global_refresh) {
-      lastGlobalRefresh = data.last_global_refresh;
     }
 
     updateCheckEnabled = data.update_check_enabled !== 'false';
@@ -270,52 +256,6 @@ onMounted(async () => {
     // Load feeds and articles in background
     store.fetchFeeds();
     store.fetchArticles();
-
-    // Check if backend is already refreshing (e.g., from auto-refresh on startup)
-    // and start polling progress if so
-    setTimeout(async () => {
-      try {
-        const progressRes = await fetch('/api/progress');
-        const progressData = await progressRes.json();
-
-        if (progressData.is_running) {
-          // Backend is already refreshing, start polling
-          store.refreshProgress = {
-            ...store.refreshProgress,
-            isRunning: true,
-            pool_task_count: progressData.pool_task_count,
-            article_click_count: progressData.article_click_count,
-            queue_task_count: progressData.queue_task_count,
-          };
-          store.pollProgress();
-          return; // Don't trigger another refresh
-        }
-      } catch (e) {
-        console.error('Error checking initial refresh progress:', e);
-      }
-
-      // Only trigger feed refresh if enough time has passed since last update
-      // and backend is not already refreshing
-
-      // Re-fetch the latest last_global_refresh from backend to ensure we have
-      // the most recent value (in case a previous update just completed)
-      let latestLastGlobalRefresh = lastGlobalRefresh;
-      try {
-        const settingsRes = await fetch('/api/settings');
-        const settingsData = await settingsRes.json();
-        if (settingsData.last_global_refresh) {
-          latestLastGlobalRefresh = settingsData.last_global_refresh;
-        }
-      } catch (e) {
-        console.error('Error fetching latest last_global_refresh:', e);
-      }
-
-      const shouldRefresh =
-        refreshMode === 'fixed' && shouldTriggerRefresh(latestLastGlobalRefresh, updateInterval);
-      if (shouldRefresh) {
-        store.refreshFeeds();
-      }
-    }, 500);
   }, 100);
 });
 
@@ -353,24 +293,6 @@ window.addEventListener('layout-mode-changed', (e) => {
 window.addEventListener('open-context-menu', (e) => {
   openContextMenu(e as CustomEvent<any>);
 });
-
-// Check if we should trigger refresh based on last update time and interval
-function shouldTriggerRefresh(lastUpdate: string, intervalMinutes: number): boolean {
-  if (!lastUpdate) {
-    return true; // Never updated, should refresh
-  }
-
-  try {
-    const lastUpdateTime = new Date(lastUpdate).getTime();
-    const now = Date.now();
-    const intervalMs = intervalMinutes * 60 * 1000;
-
-    // Refresh if more than interval time has passed since last update
-    return now - lastUpdateTime >= intervalMs;
-  } catch {
-    return true; // Invalid date, should refresh
-  }
-}
 
 async function onFeedAdded(feedId?: number): Promise<void> {
   await store.fetchFeeds();
