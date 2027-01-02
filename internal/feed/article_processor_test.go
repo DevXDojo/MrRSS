@@ -612,3 +612,19 @@ func TestProcessArticlesWithBilibiliFeed(t *testing.T) {
 		t.Error("Content should still contain iframe tag")
 	}
 }
+
+func TestGenerateTitleFromContent(t *testing.T) {
+	tests := []struct{ name, content, want string }{
+		{"short post", "<p>今天天气很好</p>", "今天天气很好"},
+		{"long post", "<p>" + strings.Repeat("天", 120) + "</p>", strings.Repeat("天", 100) + "..."},
+		{"entities", "<p>AT&amp;T&#8217;s new plan&nbsp;</p>", "AT&T’s new plan"},
+		{"only a space", "<p>&nbsp;</p>", "Untitled Article"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := generateTitleFromContent(tt.content); got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
