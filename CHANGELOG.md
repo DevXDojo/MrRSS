@@ -7,6 +7,24 @@ All notable changes to MrRSS will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.8] - 2027-01-02
+
+### Security
+
+- **Before upgrading Docker or a network server**, set a strong `MRRSS_SERVER_PASSWORD`. Sign in as `mrrss` in the browser or use the password as a Bearer token. The server now listens on loopback by default. Use HTTPS for network access. [Deployment guide](https://github.com/DevXDojo/MrRSS/blob/v1.4.8/docs/SERVER_MODE/README.md)
+- Set `MRRSS_OBSIDIAN_VAULT` on the server to enable exports to an existing vault. Exports now keep existing notes and number new files with the same title.
+- Limit server custom translation requests to public web endpoints. Use the final URL directly for custom translators.
+- Update `glob`, `minimatch` and `ws` in the frontend development tools.
+
+### Fixed
+
+- Refresh each feed at its calculated interval in intelligent mode. A single scheduler handles automatic refreshes across open readers and applies mode changes without a restart. (#1371)
+- Decode legacy Chinese pages before preparing the in-app webpage preview. (#1368)
+- Honor the documented `favorite` and `read_later` article filters and reject unknown filters with HTTP 400. (#1366, #1367) (@FilipNowakowicz)
+- Restore Microsoft Edge translation after the authorization endpoint was removed. (#1370) (@Claniel)
+- Decode HTML entities and count Unicode characters when generating titles for untitled posts. (#1376) (@juno-kyojin)
+- Fix Linux ARM64 AppImage packaging, authenticate Task setup and offer Intel build machines for macOS and iOS when Apple Silicon capacity is limited. (#1365)
+
 ## [1.4.7] - 2026-12-25
 
 ### Added

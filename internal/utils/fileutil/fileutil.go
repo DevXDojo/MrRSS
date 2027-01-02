@@ -26,6 +26,15 @@ func IsServerMode() bool {
 	return isServerMode
 }
 
+// ServerObsidianVault is controlled by the operator, never by API settings.
+func ServerObsidianVault() string {
+	vault := os.Getenv("MRRSS_OBSIDIAN_VAULT")
+	if !filepath.IsAbs(vault) {
+		return ""
+	}
+	return filepath.Clean(vault)
+}
+
 // IsPortableMode checks if the application is running in portable mode.
 func IsPortableMode() bool {
 	portableModeOnce.Do(func() {

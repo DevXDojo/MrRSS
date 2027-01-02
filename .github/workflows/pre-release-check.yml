@@ -27,6 +27,10 @@ on:
         description: 'Skill'
         type: boolean
         default: true
+      intel_macos:
+        description: 'Use Intel runners for macOS and iOS when Apple Silicon runners are busy'
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       source:
@@ -53,6 +57,9 @@ on:
       skill:
         required: true
         type: boolean
+      intel_macos:
+        type: boolean
+        default: false
     secrets:
       ANDROID_KEYSTORE_BASE64:
         required: false
@@ -136,6 +143,7 @@ jobs:
         uses: arduino/setup-task@v3
         with:
           version: 3.x
+          repo-token: ${{ github.token }}
 
       - name: Prepare package directory
         shell: bash
@@ -263,6 +271,14 @@ jobs:
             exit 1
           fi
           mv build/bin/MrRSS-*-linux-"$ARCH".AppImage "build/packages/$PACKAGE"
+          # Check the packaged launcher and payload without FUSE or a display.
+          image="$PWD/build/packages/$PACKAGE"
+          (
+            cd "$RUNNER_TEMP"
+            "$image" --appimage-extract > /dev/null
+            test -x squashfs-root/AppRun
+            cmp squashfs-root/usr/bin/MrRSS "$GITHUB_WORKSPACE/build/bin/MrRSS"
+          )
           tar -czf "build/packages/$TARBALL" -C build/bin MrRSS
 
       - name: Sign macOS application and create DMG

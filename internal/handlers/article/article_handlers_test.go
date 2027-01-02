@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +17,7 @@ import (
 	"MrRSS/internal/handlers/article"
 	"MrRSS/internal/handlers/core"
 	"MrRSS/internal/models"
+	"MrRSS/internal/utils/fileutil"
 )
 
 func setupHandler(t *testing.T) *core.Handler {
@@ -55,6 +58,57 @@ func TestHandleArticlesFiltersMultipleFeedsBeforePagination(t *testing.T) {
 	article.HandleArticles(h, w, httptest.NewRequest(http.MethodGet, "/api/articles?feed_ids=1,invalid", nil))
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("invalid feed IDs accepted: %d", w.Code)
+	}
+}
+
+func TestHandleArticlesAcceptsDocumentedFilters(t *testing.T) {
+	h := setupHandler(t)
+	defer h.DB.Close()
+	feedID, err := h.DB.AddFeed(&models.Feed{Title: "Feed", URL: "https://example.org/rss"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range []*models.Article{
+		{Title: "Plain", IsRead: true},
+		{Title: "Unread"},
+		{Title: "Starred", IsRead: true, IsFavorite: true},
+		{Title: "Saved", IsRead: true, IsReadLater: true},
+	} {
+		item.FeedID = feedID
+		item.URL = "https://example.org/" + item.Title
+		item.PublishedAt = time.Unix(1, 0)
+		if err := h.DB.SaveArticle(item); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for filter, want := range map[string]string{
+		"unread":     "Unread",
+		"favorite":   "Starred",
+		"favorites":  "Starred",
+		"read_later": "Saved",
+		"readLater":  "Saved",
+	} {
+		w := httptest.NewRecorder()
+		article.HandleArticles(h, w, httptest.NewRequest(http.MethodGet, "/api/articles?filter="+filter, nil))
+		var got []models.Article
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 1 || got[0].Title != want {
+			t.Errorf("filter=%s: want only %q, got %d articles", filter, want, len(got))
+		}
+	}
+}
+
+func TestArticleFilterValidation(t *testing.T) {
+	h := setupHandler(t)
+	defer h.DB.Close()
+	for filter, want := range map[string]int{"": 200, "all": 200, "imageGallery": 200, "nonsense": 400} {
+		w := httptest.NewRecorder()
+		article.HandleArticles(h, w, httptest.NewRequest(http.MethodGet, "/api/articles?filter="+filter, nil))
+		if w.Code != want {
+			t.Errorf("filter %q got %d want %d", filter, w.Code, want)
+		}
 	}
 }
 
@@ -523,6 +577,7 @@ func TestHandleCleanupArticlesPreservesProtectedArticles(t *testing.T) {
 func TestHandleExportToObsidian(t *testing.T) {
 	h := setupHandler(t)
 
+	defer h.DB.Close()
 	// Enable Obsidian integration
 	if err := h.DB.SetSetting("obsidian_enabled", "true"); err != nil {
 		t.Fatalf("SetSetting obsidian_enabled: %v", err)
@@ -574,5 +629,33 @@ func TestHandleExportToObsidian(t *testing.T) {
 
 	if response["success"] != "true" {
 		t.Fatalf("Export not successful: %v", response)
+	}
+	old := fileutil.IsServerMode()
+	fileutil.SetServerMode(true)
+	defer fileutil.SetServerMode(old)
+	export := func(want int) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		article.HandleExportToObsidian(h, w, httptest.NewRequest(http.MethodPost, "/api/articles/export/obsidian", strings.NewReader(reqBody)))
+		if w.Code != want {
+			t.Fatalf("export status %d, want %d", w.Code, want)
+		}
+	}
+	t.Setenv("MRRSS_OBSIDIAN_VAULT", "")
+	export(http.StatusForbidden)
+	t.Setenv("MRRSS_OBSIDIAN_VAULT", "relative")
+	export(http.StatusForbidden)
+	vault := t.TempDir()
+	t.Setenv("MRRSS_OBSIDIAN_VAULT", vault)
+	original := filepath.Join(vault, "Test Article.md")
+	if err := os.WriteFile(original, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	export(http.StatusOK)
+	if data, err := os.ReadFile(original); err != nil || string(data) != "original" {
+		t.Fatal("existing note changed")
+	}
+	if _, err := os.Stat(filepath.Join(vault, "Test Article (2).md")); err != nil {
+		t.Fatal(err)
 	}
 }

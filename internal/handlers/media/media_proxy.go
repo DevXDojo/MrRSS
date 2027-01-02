@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"MrRSS/internal/cache"
 	"MrRSS/internal/handlers/core"
@@ -26,6 +27,7 @@ import (
 	"MrRSS/internal/utils/textutil"
 
 	htmlparser "golang.org/x/net/html"
+	"golang.org/x/net/html/charset"
 )
 
 // validateMediaURL validates that the URL is HTTP/HTTPS and properly formatted
@@ -462,7 +464,7 @@ func HandleWebpageProxy(h *core.Handler, w http.ResponseWriter, r *http.Request)
 	// Get content type
 	contentType := resp.Header.Get("Content-Type")
 	if contentType == "" {
-		contentType = "text/html; charset=utf-8"
+		contentType = "text/html"
 	}
 
 	// Read the entire response body
@@ -479,7 +481,15 @@ func HandleWebpageProxy(h *core.Handler, w http.ResponseWriter, r *http.Request)
 
 	// If this is HTML content, rewrite all resource URLs
 	if strings.Contains(strings.ToLower(contentType), "text/html") {
-		bodyBytes = rewriteHTMLContent(bodyBytes, resp.Request.URL.String())
+		// Decode before parsing. The sandbox removes upstream meta tags, so the
+		// response must declare the encoding used by the rewritten document.
+		decoded, err := decodePreviewHTML(bodyBytes, contentType)
+		if err != nil {
+			response.Error(w, fmt.Errorf("cannot decode webpage preview"), http.StatusBadGateway)
+			return
+		}
+		bodyBytes = rewriteHTMLContent(decoded, resp.Request.URL.String())
+		contentType = "text/html; charset=utf-8"
 	}
 
 	setWebpagePreviewHeaders(w)
@@ -491,6 +501,24 @@ func HandleWebpageProxy(h *core.Handler, w http.ResponseWriter, r *http.Request)
 	if err != nil {
 		log.Printf("Failed to write response body: %v", err)
 	}
+}
+
+func decodePreviewHTML(body []byte, contentType string) ([]byte, error) {
+	encoding, name, certain := charset.DetermineEncoding(body, contentType)
+	// A long ASCII header can push the first UTF-8 text beyond the sniffing window.
+	if !certain && name == "windows-1252" && utf8.Valid(body) {
+		return body, nil
+	}
+	if name == "utf-8" && !utf8.Valid(body) {
+		// Some sites send a generic UTF-8 header but declare GBK in the HTML.
+		encoding, _, _ = charset.DetermineEncoding(body, "")
+	}
+	const limit = 16 << 20
+	decoded, err := io.ReadAll(io.LimitReader(encoding.NewDecoder().Reader(bytes.NewReader(body)), limit+1))
+	if len(decoded) > limit {
+		return nil, errors.New("decoded preview too large")
+	}
+	return decoded, err
 }
 
 func setWebpagePreviewHeaders(w http.ResponseWriter) {

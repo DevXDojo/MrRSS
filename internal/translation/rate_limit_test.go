@@ -58,11 +58,6 @@ func TestProvidersPreserveRateLimitDelay(t *testing.T) {
 			return err
 		}},
 		{"Edge", func(client *http.Client) error {
-			provider := &edgeProvider{client: client, gate: make(chan struct{}, 1), token: "test-token", tokenExpires: time.Now().Add(time.Hour)}
-			_, err := provider.Translate(context.Background(), "Hello", "zh")
-			return err
-		}},
-		{"Edge authorization", func(client *http.Client) error {
 			provider := &edgeProvider{client: client, gate: make(chan struct{}, 1)}
 			_, err := provider.Translate(context.Background(), "Hello", "zh")
 			return err

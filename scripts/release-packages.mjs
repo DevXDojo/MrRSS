@@ -35,7 +35,9 @@ export function packagePlan(inputs, version) {
     for (const [kind, suffix] of Object.entries(formats[platform])) {
       files[kind] = `MrRSS-${version}-${name}${suffix}`;
     }
-    include.push({ ...target, name, files });
+    const apple = platform === 'macos' || platform === 'ios';
+    const os = apple && inputs.intel_macos === true ? 'macos-26-intel' : target.os;
+    include.push({ ...target, os, name, files });
   }
   if (!include.length) throw new Error('Select at least one package to build');
   return { matrix: { include }, files: include.flatMap((target) => Object.values(target.files)) };

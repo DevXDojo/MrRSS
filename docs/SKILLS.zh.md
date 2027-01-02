@@ -42,8 +42,10 @@ cp -R ./mrrss-assistant ~/.codex/skills/
 
 也可以使用无界面的 server 模式：
 
+运行 Docker 前请在环境中设置独立的强密码 `MRRSS_SERVER_PASSWORD`。浏览器用户名为 `mrrss`，API 也可将该密码作为 Bearer 令牌。
+
 ```bash
-docker run -p 1234:1234 ghcr.io/devxdojo/mrrss:latest-amd64
+docker run -e MRRSS_SERVER_PASSWORD -p 127.0.0.1:1234:1234 ghcr.io/devxdojo/mrrss:latest-amd64
 ```
 
 然后在 Codex 中输入：

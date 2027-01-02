@@ -1,10 +1,12 @@
 package feed
 
 import (
-	"MrRSS/internal/database"
-	"MrRSS/internal/models"
+	"context"
 	"math"
 	"time"
+
+	"MrRSS/internal/database"
+	"MrRSS/internal/models"
 )
 
 const (
@@ -30,8 +32,11 @@ func NewIntelligentRefreshCalculator(db *database.DB) *IntelligentRefreshCalcula
 // based on its recent article publication frequency
 // Interval range: 5 minutes to 24 hours
 func (irc *IntelligentRefreshCalculator) CalculateInterval(feed models.Feed) time.Duration {
-	// Get recent articles (last 30 days) to analyze frequency
-	articles, err := irc.db.GetArticles("", feed.ID, "", false, 100, 0)
+	return irc.CalculateIntervalContext(context.Background(), feed)
+}
+
+func (irc *IntelligentRefreshCalculator) CalculateIntervalContext(ctx context.Context, feed models.Feed) time.Duration {
+	articles, err := irc.db.ListArticles(ctx, "", []int64{feed.ID}, "", false, false, false, "newest", "", 100, 0)
 	if err != nil || len(articles) == 0 {
 		return DefaultRefreshInterval
 	}

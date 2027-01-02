@@ -44,6 +44,18 @@ test('the manifest includes all desktop variants, mobile packages and Skill for 
   assert.deepEqual(files.sort(), expected.map((name) => `MrRSS-1.2.3-beta.1-${name}`).sort());
 });
 
+test('Intel runners change only Apple build hosts and preserve all package targets', () => {
+  const inputs = { macos: true, ios: true, linux: true };
+  const normal = packagePlan(inputs, '1.2.3');
+  const intel = packagePlan({ ...inputs, intel_macos: true }, '1.2.3');
+  assert.deepEqual(intel.files, normal.files);
+  for (const [i, target] of normal.matrix.include.entries()) {
+    const apple = ['macos', 'ios'].includes(target.platform);
+    if (apple) assert.equal(target.os, 'macos-latest');
+    assert.deepEqual(intel.matrix.include[i], { ...target, os: apple ? 'macos-26-intel' : target.os });
+  }
+});
+
 test('invalid versions cannot change file paths or workflow outputs', () => {
   for (const version of ['../1.2.3', '1.2.3 release', '1.2.3\nfiles=other']) {
     assert.throws(() => packagePlan({ skill: true }, version), /package version/);

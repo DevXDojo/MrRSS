@@ -307,7 +307,9 @@ The project includes automated workflows:
 
 Open **Actions → Release** or **Actions → Pre-release Check** and choose
 **Run workflow**. Both workflows start with all six packages checked.
-Select any combination of at least one package.
+Select any combination of at least one package. If Apple Silicon runners are
+busy, select **Use Intel runners** for the macOS and iOS jobs. The macOS build
+still includes both architectures and the iOS package still targets ARM64.
 
 | Selection | Targets |
 | --- | --- |

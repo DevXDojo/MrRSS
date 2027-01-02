@@ -1599,6 +1599,7 @@ const en: TranslationMessages = {
         vaultName: 'Vault Name',
         vaultNameDesc: 'Name of the Obsidian vault',
         vaultNamePlaceholder: 'My Vault',
+        serverVault: 'Set MRRSS_OBSIDIAN_VAULT to an existing directory on the server and restart MrRSS.',
         hostVaultPath: 'Vault path on the device running MrRSS',
         vaultPath: 'Vault Path',
         vaultPathDesc: 'Full path to the Obsidian vault directory',

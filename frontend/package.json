@@ -1,7 +1,7 @@
 {
   "name": "mrrss-frontend",
   "private": true,
-  "version": "1.4.7",
+  "version": "1.4.8",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -31,11 +31,11 @@
     "@phosphor-icons/vue": "^2.2.1",
     "dompurify": "3.5.2",
     "highlight.js": "^11.13.0",
-    "katex": "^0.19.1",
+    "katex": "^0.19.4",
     "pinia": "^4.1.1",
     "tailwindcss": "^4.3.5",
     "vue": "^3.5.48",
-    "vue-i18n": "^11.5.3"
+    "vue-i18n": "^11.7.2"
   },
   "devDependencies": {
     "@babel/core": "^8.1.9",
@@ -48,19 +48,19 @@
     "@vitejs/plugin-vue": "^6.1.2",
     "@vue/eslint-config-prettier": "^10.2.0",
     "@vue/test-utils": "^2.6.0",
-    "@wailsio/runtime": "3.1.0",
+    "@wailsio/runtime": "3.2.0",
     "autoprefixer": "^10.7.1",
-    "cypress": "^16.6.0",
+    "cypress": "^16.7.0",
     "eslint": "^10.17.0",
     "eslint-plugin-vue": "^10.14.0",
     "husky": "^9.1.7",
     "jsdom": "^31.3.0",
-    "knip": "^6.57.0",
+    "knip": "^6.59.0",
     "lint-staged": "^17.7.1",
     "postcss": "^8.5.35",
     "prettier": "^3.10.3",
     "typescript": "^7.1.2",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2",
     "vue-eslint-parser": "^10.5.1"
   },
@@ -75,10 +75,10 @@
   },
   "overrides": {
     "js-beautify": {
-      "glob": "14.0.6"
+      "glob": "15.0.14"
     },
     "editorconfig": {
-      "minimatch": "11.0.10"
+      "minimatch": "11.0.31"
     },
     "css-select@4.3.0": {
       "css-what": "8.1.0",

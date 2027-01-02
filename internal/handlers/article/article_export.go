@@ -13,6 +13,7 @@ import (
 	"MrRSS/internal/handlers/core"
 	"MrRSS/internal/handlers/response"
 	"MrRSS/internal/models"
+	"MrRSS/internal/utils/fileutil"
 
 	md "github.com/JohannesKaufmann/html-to-markdown"
 )
@@ -24,13 +25,14 @@ type ExportToObsidianRequest struct {
 
 // HandleExportToObsidian exports an article to Obsidian using direct file system access
 // @Summary      Export article to Obsidian
-// @Description  Export an article to Obsidian vault as a Markdown file (requires obsidian_enabled and obsidian_vault_path settings)
+// @Description  Export an article to Obsidian vault as a Markdown file (requires obsidian_enabled and a vault path, set via MRRSS_OBSIDIAN_VAULT on servers)
 // @Tags         articles
 // @Accept       json
 // @Produce      json
 // @Param        request  body      ExportToObsidianRequest  true  "Article export request"
 // @Success      200  {object}  map[string]string  "Export result (success, file_path, message)"
 // @Failure      400  {object}  map[string]string  "Bad request (Obsidian not configured or invalid article ID)"
+// @Failure      403  {object}  map[string]string  "Server vault not configured"
 // @Failure      404  {object}  map[string]string  "Article not found"
 // @Failure      500  {object}  map[string]string  "Internal server error"
 // @Router       /articles/export/obsidian [post]
@@ -65,21 +67,22 @@ func HandleExportToObsidian(h *core.Handler, w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// Get vault path (required for direct file access)
-	vaultPath, _ := h.DB.GetSetting("obsidian_vault_path")
-	if vaultPath == "" {
-		response.Error(w, nil, http.StatusBadRequest)
+	var vaultPath string
+	if fileutil.IsServerMode() {
+		vaultPath = fileutil.ServerObsidianVault()
+		if vaultPath == "" {
+			response.Error(w, fmt.Errorf("server vault is not configured"), http.StatusForbidden)
+			return
+		}
+	} else {
+		vaultPath, _ = h.DB.GetSetting("obsidian_vault_path")
+	}
+	vault, err := os.OpenRoot(vaultPath)
+	if err != nil {
+		response.Error(w, fmt.Errorf("cannot open vault directory"), http.StatusBadRequest)
 		return
 	}
-
-	// Validate vault path exists and is a directory
-	if info, err := os.Stat(vaultPath); os.IsNotExist(err) {
-		response.Error(w, nil, http.StatusBadRequest)
-		return
-	} else if !info.IsDir() {
-		response.Error(w, nil, http.StatusBadRequest)
-		return
-	}
+	defer vault.Close()
 
 	// Get article content
 	content, _, err := h.GetArticleContent(int64(req.ArticleID))
@@ -96,14 +99,20 @@ func HandleExportToObsidian(h *core.Handler, w http.ResponseWriter, r *http.Requ
 	if filename == "" {
 		filename = fmt.Sprintf("Article_%d", article.ID)
 	}
-	filename += ".md"
-
-	// Create full file path
-	filePath := filepath.Join(vaultPath, filename)
-
-	// Write file to Obsidian vault
-	if err := os.WriteFile(filePath, []byte(markdownContent), 0644); err != nil {
-		response.Error(w, err, http.StatusInternalServerError)
+	file, err := vault.OpenFile(filename+".md", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	// Keep existing notes (and symlinks) intact when titles collide.
+	for i := 2; os.IsExist(err) && i <= 100; i++ {
+		file, err = vault.OpenFile(fmt.Sprintf("%s (%d).md", filename, i), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	}
+	if err != nil {
+		response.Error(w, fmt.Errorf("cannot create vault note"), http.StatusInternalServerError)
+		return
+	}
+	filePath := filepath.Join(vaultPath, filepath.Base(file.Name()))
+	_, writeErr := file.WriteString(markdownContent)
+	closeErr := file.Close()
+	if writeErr != nil || closeErr != nil {
+		response.Error(w, fmt.Errorf("cannot write vault note"), http.StatusInternalServerError)
 		return
 	}
 
@@ -163,7 +172,7 @@ func sanitizeFilename(title string) string {
 	// Trim spaces and limit length
 	result = strings.TrimSpace(result)
 	if len(result) > 100 {
-		result = result[:100]
+		result = strings.ToValidUTF8(result[:100], "")
 	}
 
 	return result

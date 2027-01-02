@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { System } from '@wailsio/runtime';
 import { mobileControls } from '@/composables/ui/useReaderLayout';
 import { useI18n } from 'vue-i18n';
 import type { SettingsData } from '@/types/settings';
 import { NestedSettingsContainer, SubSettingItem, InputControl, SettingItem, ToggleControl } from '@/components/settings';
 
 const { t } = useI18n();
+const server = !System.IsDesktop() && !document.querySelector('meta[name="mrrss-mobile"]');
 
 interface Props {
   settings: SettingsData;
@@ -16,7 +18,7 @@ const emit = defineEmits<{
   'update:settings': [settings: SettingsData];
 }>();
 
-function updateSetting(key: keyof SettingsData, value: any) {
+function updateSetting<K extends keyof SettingsData>(key: K, value: SettingsData[K]) {
   emit('update:settings', {
     ...props.settings,
     [key]: value,
@@ -58,13 +60,16 @@ function updateSetting(key: keyof SettingsData, value: any) {
     <SubSettingItem
       data-setting-id="setting.plugins.obsidian.vaultPath"
       :title="t(mobileControls ? 'setting.plugins.obsidian.hostVaultPath' : 'setting.plugins.obsidian.vaultPath')"
+      :description="server ? t('setting.plugins.obsidian.serverVault') : ''"
+      description-display="inline"
       layout="editor"
       required
     >
       <InputControl
         :model-value="props.settings.obsidian_vault_path"
+        :disabled="server"
         class="font-mono lg:w-80"
-        :placeholder="mobileControls ? '/path/to/vault' : 'C:\\Users\\username\\Documents\\Obsidian Vault'"
+        :placeholder="server ? 'MRRSS_OBSIDIAN_VAULT' : mobileControls ? '/path/to/vault' : 'C:\\Users\\username\\Documents\\Obsidian Vault'"
         width="w-full"
         @update:model-value="updateSetting('obsidian_vault_path', $event)"
       />

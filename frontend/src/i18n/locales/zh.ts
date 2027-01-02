@@ -1552,6 +1552,7 @@ const zh: TranslationMessages = {
         vaultName: '仓库名称',
         vaultNameDesc: 'Obsidian 仓库名称',
         vaultNamePlaceholder: '我的仓库',
+        serverVault: '在服务端将 MRRSS_OBSIDIAN_VAULT 设为已有仓库的绝对路径，然后重启 MrRSS。',
         hostVaultPath: 'MrRSS 所在设备上的仓库路径',
         vaultPath: '仓库路径',
         vaultPathDesc: 'Obsidian 仓库目录的完整路径',

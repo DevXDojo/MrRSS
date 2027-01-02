@@ -4,6 +4,24 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)，版本号遵循 [语义化版本](https://semver.org/spec/v2.0.0.html)。
 
+## [1.4.8] - 2027-01-02
+
+### 安全
+
+- **Docker 或网络部署升级前**请设置强密码 `MRRSS_SERVER_PASSWORD`。浏览器使用用户名 `mrrss` 登录，API 也支持将密码作为 Bearer 令牌。服务默认仅监听本机，网络访问请使用 HTTPS。详见[部署指南](https://github.com/DevXDojo/MrRSS/blob/v1.4.8/docs/SERVER_MODE/README.md)。
+- 服务端需通过 `MRRSS_OBSIDIAN_VAULT` 指定已有仓库才能导出。导出时保留已有笔记，同名文件自动添加序号。
+- 服务端自定义翻译仅可访问公网网页服务。自定义翻译请直接填写最终地址，避免重定向。
+- 更新前端开发工具中的 `glob`、`minimatch` 和 `ws`，修复相关安全问题。
+
+### 修复
+
+- 智能模式按每个订阅源的计算间隔刷新。多个阅读窗口共用后端调度，避免重复触发，切换模式无需重启。 (#1371)
+- 内置网页预览先识别原网页编码再处理内容，修复部分中文网页乱码。 (#1368)
+- 文章 API 支持文档中的 `favorite` 和 `read_later` 筛选值，未知筛选值返回 HTTP 400。 (#1366, #1367) (@FilipNowakowicz)
+- 修复授权接口下线后 Microsoft Edge 翻译失效的问题。 (#1370) (@Claniel)
+- 从无标题文章的正文生成标题时，按 Unicode 字符截取并解码 HTML 实体。 (#1376) (@juno-kyojin)
+- 修复 Linux ARM64 AppImage 打包失败和安装 Task 时的匿名请求限流问题。Apple Silicon 构建机紧张时，可选用 Intel 构建机打包 macOS 和 iOS。 (#1365)
+
 ## [1.4.7] - 2026-12-25
 
 ### 新增

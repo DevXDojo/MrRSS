@@ -31,9 +31,19 @@ Server data defaults to `./data` relative to the working directory. Use `--data-
 
 服务端数据默认保存在启动工作目录下的 `./data`，可通过 `--data-dir 路径` 或 `MRRSS_DATA_DIR` 指定位置，详见[自定义数据目录](../DATA_DIRECTORY.md)。重启时请保持目录一致。它不会自动共享或同步桌面版数据库；原生文件对话框、窗口控制也不是浏览器功能。
 
-The example binds to loopback. Network deployment needs controlled access to the entire reader and API; this server does not provide a user login. See the [API reference](swagger.json).
+## Network access / 网络访问
 
-以上示例仅监听本机。向网络开放时应对整个阅读器和 API 配置访问控制；服务端没有用户登录功能。接口见 [API 文档](swagger.json)。
+The default listener is `127.0.0.1`. Local processes can access all settings and data. Set `MRRSS_SERVER_PASSWORD` to a strong, unique password to protect the entire reader, including the [API](swagger.json). It is required for Docker, Compose and any non-loopback listener. Set it before upgrading or the server will refuse to start. Sign in as `mrrss` in the browser. API clients can use HTTP Basic or `Authorization: Bearer <password>`. Only `GET /healthz` and `HEAD /healthz` are public when authentication is enabled. Use HTTPS through a reverse proxy for network access and preserve the original Host and Authorization headers. Set a password even for a loopback backend behind a proxy.
+
+默认监听 `127.0.0.1`，本机进程可以访问全部设置和数据。设置独立强密码 `MRRSS_SERVER_PASSWORD` 即可保护阅读器和 [API](swagger.json)。Docker、Compose 及所有非回环监听都必须在升级前设置该变量，否则服务无法启动。浏览器用户名为 `mrrss`。API 支持 HTTP Basic 或 `Authorization: Bearer <密码>`。开启认证后只有 `GET /healthz` 和 `HEAD /healthz` 免认证。网络部署请通过反向代理提供 HTTPS，保留原始 Host 和 Authorization 请求头。反代到本机时仍须设置密码。
+
+Custom translation tests and saved translators require public HTTP or HTTPS destinations on standard ports. Use the final endpoint directly. Redirects are disabled.
+
+自定义翻译测试和已保存的翻译服务仅允许使用标准端口上的公网 HTTP 或 HTTPS 地址。请直接填写最终地址，服务不会跟随重定向。
+
+For Obsidian export, set `MRRSS_OBSIDIAN_VAULT` to an existing writable vault's absolute path and restart. In Docker, mount the directory and use the path inside the container. Without this variable, export is disabled. The browser cannot change this path. Existing notes are preserved with numbered copies on export.
+
+导出至 Obsidian 前，请将 `MRRSS_OBSIDIAN_VAULT` 设为已有可写仓库的绝对路径并重启。Docker 部署请挂载仓库并使用容器内路径。未设置时禁用导出，浏览器不能修改此路径。重名导出会添加序号，保留原笔记。
 
 ## Updates / 更新
 
@@ -58,5 +68,5 @@ The Docker release workflow checks the published version's manifest using an emp
 Docker 发布流程会使用空 Docker 配置检查版本镜像的匿名访问；登录后推送成功不再代表发布检查通过。修改可见性后，用未登录的 Docker 配置确认可拉取镜像：
 
 ```sh
-docker pull ghcr.io/devxdojo/mrrss:1.4.7
+docker pull ghcr.io/devxdojo/mrrss:1.4.8
 ```

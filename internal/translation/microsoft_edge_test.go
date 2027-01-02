@@ -8,12 +8,9 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 	"unicode/utf16"
 	"unicode/utf8"
 )
-
-const testEdgeToken = "e30.e30.c2lnbmF0dXJl" // Synthetic JWT-shaped fixture, no credentials.
 
 func edgeResponse(status int, body string) *http.Response {
 	return &http.Response{StatusCode: status, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body))}
@@ -31,32 +28,25 @@ func TestEdgeTranslationWithoutAzureCredentials(t *testing.T) {
 		t.Fatalf("wrong provider: %T", provider)
 	}
 	if again, err := dynamic.getProvider(); err != nil || again != edge {
-		t.Fatal("provider must be reused for its token cache")
+		t.Fatal("provider must be reused to send one request at a time")
 	}
-	authCalls, translateCalls := 0, 0
+	calls := 0
 	edge.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
-		if req.Header.Get("Ocp-Apim-Subscription-Key") != "" {
-			t.Error("unexpected Azure key")
+		calls++
+		if req.Method != http.MethodPost || req.URL.String() != "https://edge.microsoft.com/translate/translatetext?to=zh-Hans" {
+			t.Errorf("invalid translation request: %s %v", req.Method, req.URL)
 		}
-		if req.URL.String() == edgeAuthURL {
-			authCalls++
-			if req.Method != http.MethodGet || req.Header.Get("Authorization") != "" {
-				t.Error("invalid token request")
-			}
-			return edgeResponse(200, testEdgeToken), nil
+		if req.Header.Get("Ocp-Apim-Subscription-Key") != "" || req.Header.Get("Authorization") != "" {
+			t.Error("unexpected credentials")
 		}
-		translateCalls++
-		if req.URL.Host != "api-edge.cognitive.microsofttranslator.com" || req.Method != http.MethodPost || req.URL.Query().Get("to") != "zh-Hans" {
-			t.Errorf("invalid translation destination: %v", req.URL)
+		if agent := req.Header.Get("User-Agent"); agent == "" || strings.Contains(agent, "Edg/") {
+			t.Errorf("user agent %q can be refused as an outdated Edge version", agent)
 		}
-		if req.Header.Get("Authorization") != "Bearer "+testEdgeToken {
-			t.Error("missing temporary bearer token")
-		}
-		var payload []map[string]string
-		if err := json.NewDecoder(req.Body).Decode(&payload); err != nil || len(payload) != 1 || payload[0]["Text"] != "Hello" {
+		var payload []string
+		if err := json.NewDecoder(req.Body).Decode(&payload); err != nil || len(payload) != 1 || payload[0] != "Hello" {
 			t.Errorf("wrong payload: %#v, %v", payload, err)
 		}
-		return edgeResponse(200, `[{"translations":[{"text":"你好","to":"zh-Hans"}]}]`), nil
+		return edgeResponse(200, `[{"detectedLanguage":{"language":"en","score":1.0},"translations":[{"text":"你好","to":"zh-Hans"}]}]`), nil
 	})
 	for i := 0; i < 2; i++ {
 		got, err := dynamic.TranslateContext(context.Background(), " Hello\n", "zh")
@@ -64,65 +54,45 @@ func TestEdgeTranslationWithoutAzureCredentials(t *testing.T) {
 			t.Fatalf("translation = %q, %v", got, err)
 		}
 	}
-	if authCalls != 1 || translateCalls != 2 {
-		t.Fatalf("requests = %d auth, %d translations", authCalls, translateCalls)
-	}
-	edge.tokenExpires = time.Now().Add(-time.Second)
-	if _, err := dynamic.Translate("Hello", "zh"); err != nil {
-		t.Fatal(err)
-	}
-	if authCalls != 2 {
-		t.Error("expired token was reused")
+	if calls != 2 {
+		t.Fatalf("expected one request per translation, got %d", calls)
 	}
 }
 
-func TestEdgeAuthenticationRetriesAreBounded(t *testing.T) {
-	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusTooManyRequests} {
+func TestEdgeFailuresAreNotRetried(t *testing.T) {
+	for _, status := range []int{http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusTooManyRequests} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			provider, err := newEdgeProvider(nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			authCalls, translateCalls := 0, 0
-			provider.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
-				if req.URL.String() == edgeAuthURL {
-					authCalls++
-					return edgeResponse(200, testEdgeToken), nil
-				}
-				translateCalls++
-				return edgeResponse(status, "private article text and token details"), nil
+			calls := 0
+			provider.client.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) {
+				calls++
+				return edgeResponse(status, "private article text"), nil
 			})
 			result, err := provider.Translate(context.Background(), "hello", "zh")
 			if err == nil || result != nil || strings.Contains(err.Error(), "private") {
 				t.Fatalf("unsafe failure: %v, %v", result, err)
 			}
-			want := 1
-			if status == http.StatusUnauthorized {
-				want = 2
-			}
-			if authCalls != want || translateCalls != want {
-				t.Fatalf("unexpected retry count: %d/%d", authCalls, translateCalls)
+			if calls != 1 {
+				t.Fatalf("unexpected retry count: %d", calls)
 			}
 		})
 	}
 }
 
-func TestEdgeRejectsMalformedTokenAndRedirects(t *testing.T) {
-	for _, body := range []string{"<html>private error details</html>", strings.Repeat("x", (16<<10)+1)} {
+func TestEdgeRejectsMalformedResponseAndRedirects(t *testing.T) {
+	for _, body := range []string{"<html>private error details</html>", "[]", `[{"translations":[]}]`, strings.Repeat("x", (2<<20)+1)} {
 		provider, err := newEdgeProvider(nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		calls := 0
 		provider.client.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) {
-			calls++
 			return edgeResponse(200, body), nil
 		})
-		if _, err := provider.Translate(context.Background(), "hello", "zh"); err == nil || strings.Contains(err.Error(), body) {
-			t.Fatalf("malformed token was accepted or leaked: %v", err)
-		}
-		if calls != 1 {
-			t.Error("translation requested with invalid token")
+		if _, err := provider.Translate(context.Background(), "hello", "zh"); err == nil || strings.Contains(err.Error(), "private") {
+			t.Fatalf("malformed response was accepted or leaked: %v", err)
 		}
 	}
 	provider, err := newEdgeProvider(nil)
@@ -132,10 +102,7 @@ func TestEdgeRejectsMalformedTokenAndRedirects(t *testing.T) {
 	calls := 0
 	provider.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
 		calls++
-		if req.URL.String() == edgeAuthURL {
-			return edgeResponse(200, testEdgeToken), nil
-		}
-		if req.URL.Host != "api-edge.cognitive.microsofttranslator.com" {
+		if req.URL.Host != "edge.microsoft.com" {
 			t.Error("redirect followed")
 		}
 		response := edgeResponse(http.StatusTemporaryRedirect, "")
@@ -145,7 +112,7 @@ func TestEdgeRejectsMalformedTokenAndRedirects(t *testing.T) {
 	if _, err := provider.Translate(context.Background(), "hello", "zh"); err == nil {
 		t.Error("redirect accepted")
 	}
-	if calls != 2 {
+	if calls != 1 {
 		t.Fatalf("redirect leaked a request: %d", calls)
 	}
 }

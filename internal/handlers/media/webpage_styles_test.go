@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"golang.org/x/text/encoding/simplifiedchinese"
 )
 
 func decodedWebpageResources(t *testing.T, content string) []string {
@@ -82,6 +84,36 @@ func TestStylesheetProxyUsesItsOwnBaseAndMIMEWithVersionQuery(t *testing.T) {
 		if !strings.Contains(w.Body.String(), unchanged) {
 			t.Errorf("changed local CSS reference %s", unchanged)
 		}
+	}
+}
+
+func TestWebpageProxyDecodesBeforeSanitizing(t *testing.T) {
+	const text = "农业农村部新闻"
+	gbk, err := simplifiedchinese.GBK.NewEncoder().String(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct{ name, header, prefix, body string }{
+		{"header", "text/html; charset=gb2312", "", gbk},
+		{"meta", "text/html", "<meta charset=gbk>", gbk},
+		{"conflict", "text/html; charset=UTF-8", "<meta charset=gbk>", gbk},
+		{"late utf8", "text/html", strings.Repeat(" ", 1500), text},
+		{"utf8", "text/html; charset=UTF-8", "", text},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			h := setupHandler(t)
+			defer h.DB.Close()
+			site := mockPublicSite(t, h, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", tt.header)
+				fmt.Fprint(w, tt.prefix+"<p>"+tt.body+"</p><script>bad()</script>")
+			}), "")
+			w := httptest.NewRecorder()
+			HandleWebpageProxy(h, w, httptest.NewRequest("GET", "/api/webpage/proxy?url="+url.QueryEscape(site), nil))
+			got := w.Body.String()
+			if w.Code != 200 || w.Header().Get("Content-Type") != "text/html; charset=utf-8" || !strings.Contains(got, text) || strings.Contains(got, "<script") || strings.Contains(got, "<meta") {
+				t.Fatalf("status=%d header=%s content=%q", w.Code, w.Header().Get("Content-Type"), got)
+			}
+		})
 	}
 }
 

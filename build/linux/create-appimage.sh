@@ -13,7 +13,7 @@ set -e
 
 APP_NAME="MrRSS"
 # Get version from frontend/package.json if available, otherwise use default
-VERSION=$(grep -o '"version"[[:space:]]*:[[:space:]]*"[^"]*"' frontend/package.json 2>/dev/null | head -1 | sed 's/.*"\([^"]*\)".*/\1/' || echo "1.4.7")
+VERSION=$(grep -o '"version"[[:space:]]*:[[:space:]]*"[^"]*"' frontend/package.json 2>/dev/null | head -1 | sed 's/.*"\([^"]*\)".*/\1/' || echo "1.4.8")
 # Get architecture from environment variable or default to amd64
 ARCH=${ARCH:-amd64}
 echo "Target architecture: ${ARCH}"
@@ -66,17 +66,9 @@ Keywords=RSS;Atom;Feed;News;Reader;
 X-GNOME-UsesNotifications=true
 EOF
 
-# Create AppRun script
-echo "Creating AppRun script..."
-cat > "${APPDIR}/AppRun" << 'EOF'
-#!/bin/bash
-SELF=$(readlink -f "$0")
-HERE=${SELF%/*}
-export PATH="${HERE}/usr/bin:${PATH}"
-export LD_LIBRARY_PATH="${HERE}/usr/lib:${LD_LIBRARY_PATH}"
-exec "${HERE}/usr/bin/MrRSS" "$@"
-EOF
-chmod +x "${APPDIR}/AppRun"
+# This AppDir contains one executable and no bundled libraries. Point AppRun
+# directly at it so appimagetool cannot misidentify a shell launcher as armhf.
+ln -s "usr/bin/${APP_NAME}" "${APPDIR}/AppRun"
 
 # Copy icon (if exists, otherwise create placeholder)
 # Icon handling is non-critical - continue even if it fails
@@ -165,13 +157,15 @@ rm -f "${BUILD_DIR}/${APPIMAGE_NAME}"
 
 # Verify binary architecture before creating AppImage
 echo "Verifying binary architecture..."
-BINARY_ARCH=$(file "${APPDIR}/usr/bin/${APP_NAME}" | grep -o 'aarch64\|x86-64\|ARM aarch64' || true)
-echo "Binary architecture: ${BINARY_ARCH}"
-echo "Expected AppImage architecture: ${APPIMAGE_ARCH}"
-
-# Debug: List ALL files in AppDir with their architecture
-echo "Listing all ELF files in AppDir:"
-find "${APPDIR}" -type f -exec file {} \; 2>/dev/null | grep -E 'ELF|executable|shared' || echo "No ELF files found (besides binary)"
+case "$APPIMAGE_ARCH" in
+    aarch64) expected="aarch64" ;;
+    x86_64) expected="x86-64" ;;
+    *) echo "Unsupported architecture: $ARCH" >&2; exit 1 ;;
+esac
+if ! file -Lb "$APPDIR/AppRun" | grep -q "ELF 64-bit.*$expected"; then
+    echo "AppRun must resolve to a $APPIMAGE_ARCH executable" >&2
+    exit 1
+fi
 
 if [ -n "${CI}" ] || ! [ -e /dev/fuse ]; then
     echo "FUSE not available, using --appimage-extract-and-run mode"

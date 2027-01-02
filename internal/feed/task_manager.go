@@ -312,6 +312,17 @@ func (tm *TaskManager) AddToQueueTail(ctx context.Context, feed models.Feed, rea
 // AddGlobalRefresh adds multiple feeds to the queue tail for global refresh
 // Used for: scheduled global refresh
 func (tm *TaskManager) AddGlobalRefresh(ctx context.Context, feeds []models.Feed, manual ...bool) {
+	tm.addRefreshBatch(ctx, feeds, true, len(manual) > 0 && manual[0])
+}
+
+// QueueScheduledFeeds starts one batch for the due feeds. An individual feed
+// must not advance the fixed global clock and postpone unrelated subscriptions.
+func (f *Fetcher) QueueScheduledFeeds(ctx context.Context, feeds []models.Feed, global bool) {
+	f.taskManager.SetPoolCapacity(f.getConcurrencyLimit())
+	f.taskManager.addRefreshBatch(ctx, feeds, global, false)
+}
+
+func (tm *TaskManager) addRefreshBatch(ctx context.Context, feeds []models.Feed, global, manual bool) {
 	tm.stateMutex.RLock()
 	isStopped := tm.isStopped
 	tm.stateMutex.RUnlock()
@@ -328,14 +339,14 @@ func (tm *TaskManager) AddGlobalRefresh(ctx context.Context, feeds []models.Feed
 	filteredFeeds := make([]models.Feed, 0, len(feeds))
 	skippedCount := 0
 	for _, feed := range feeds {
-		if feed.IsFreshRSSSource || (!(len(manual) > 0 && manual[0]) && tm.feedCoolingDown(feed.ID, time.Now())) {
+		if feed.IsFreshRSSSource || (!manual && tm.feedCoolingDown(feed.ID, time.Now())) {
 			skippedCount++
 		} else {
 			filteredFeeds = append(filteredFeeds, feed)
 		}
 	}
 	if skippedCount > 0 {
-		log.Printf("Filtered out %d FreshRSS feeds from global refresh (refreshed via sync only)", skippedCount)
+		log.Printf("Skipped %d reader or cooling-down feeds", skippedCount)
 	}
 	feeds = filteredFeeds
 
@@ -349,29 +360,26 @@ func (tm *TaskManager) AddGlobalRefresh(ctx context.Context, feeds []models.Feed
 		feeds[i], feeds[j] = feeds[j], feeds[i]
 	})
 
-	// Mark progress as running and clear previous errors
+	// Preserve batch errors when appending individual feeds to a running queue.
 	tm.progressMutex.Lock()
-	if !tm.progress.IsRunning {
-		tm.progress.IsRunning = true
+	if global || !tm.progress.IsRunning || tm.progress.Errors == nil {
+		tm.progress.Errors = make(map[int64]string)
 	}
-	// Clear previous errors on new global refresh
-	tm.progress.Errors = make(map[int64]string)
+	tm.progress.IsRunning = true
 	tm.progressMutex.Unlock()
 
-	// Update last global refresh time when global refresh starts
-	newUpdateTime := time.Now().Format(time.RFC3339)
-	log.Printf("Global refresh started, updating last_global_refresh to: %s", newUpdateTime)
-	if err := tm.fetcher.db.SetSetting("last_global_refresh", newUpdateTime); err != nil {
-		log.Printf("ERROR: Failed to update last_global_refresh: %v", err)
-	}
+	if global {
+		newUpdateTime := time.Now().Format(time.RFC3339)
+		log.Printf("Global refresh started, updating last_global_refresh to: %s", newUpdateTime)
+		if err := tm.fetcher.db.SetSetting("last_global_refresh", newUpdateTime); err != nil {
+			log.Printf("ERROR: Failed to update last_global_refresh: %v", err)
+		}
 
-	// Track global refresh in statistics
-	if err := tm.fetcher.db.IncrementStat("feed_refresh"); err != nil {
-		log.Printf("ERROR: Failed to track feed refresh: %v", err)
+		// Track global refresh in statistics
+		if err := tm.fetcher.db.IncrementStat("feed_refresh"); err != nil {
+			log.Printf("ERROR: Failed to track feed refresh: %v", err)
+		}
 	}
-
-	// Keep failures visible until that feed actually succeeds, including while
-	// a repeatedly failing scheduled feed is waiting for its next attempt.
 
 	// Add feeds to queue tail with deduplication
 	// Lock order: always check pool first, then queue
@@ -404,11 +412,11 @@ func (tm *TaskManager) AddGlobalRefresh(ctx context.Context, feeds []models.Feed
 
 	// Log operations after releasing locks to avoid deadlock
 	for _, feed := range addedFeeds {
-		log.Printf("Added feed %s to queue tail (global refresh)", feed.Title)
+		log.Printf("Added feed %s to refresh queue", feed.Title)
 		tm.logOperation("AR", feed.Title)
 	}
 
-	log.Printf("Added %d feeds to queue tail for global refresh", addedCount)
+	log.Printf("Added %d feeds to refresh queue", addedCount)
 
 	// Update stats
 	tm.updateStats()
