@@ -16,14 +16,19 @@ import (
 
 // normalizeArticleFilter maps the filter names documented for the API to the
 // ones the frontend and the database layer use.
-func normalizeArticleFilter(filter string) string {
+func normalizeArticleFilter(filter string) (string, bool) {
 	switch filter {
 	case "favorite":
-		return "favorites"
+		return "favorites", true
 	case "read_later":
-		return "readLater"
+		return "readLater", true
+	case "", "all", "unread", "favorites", "readLater":
+		return filter, true
+	case "imageGallery":
+		// The gallery has its own image query. Keep its background article list unfiltered.
+		return "", true
 	default:
-		return filter
+		return "", false
 	}
 }
 
@@ -38,7 +43,7 @@ func normalizeArticleFilter(filter string) string {
 // @Param        feed_ids  query     string  false  "Comma-separated feed IDs (overrides feed_id)"
 // @Param        include_original_summary query bool false "Include the description supplied by the feed"
 // @Param        id        query     int64   false  "Look up one article as a one-item list, independent of filters and pagination"
-// @Failure      400  {object} map[string]string "Invalid article ID"
+// @Failure      400  {object} map[string]string "Invalid article ID, feed IDs or filter"
 // @Failure      404  {object} map[string]string "Article not found"
 // @Param        category  query     string  false  "Filter by category name"
 // @Param        only_unread query   bool    false  "Filter for only unread articles"
@@ -72,7 +77,11 @@ func HandleArticles(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 		response.JSON(w, []models.Article{*item})
 		return
 	}
-	filter := normalizeArticleFilter(r.URL.Query().Get("filter"))
+	filter, ok := normalizeArticleFilter(r.URL.Query().Get("filter"))
+	if !ok {
+		response.Error(w, fmt.Errorf("invalid article filter"), http.StatusBadRequest)
+		return
+	}
 	feedIDStr := r.URL.Query().Get("feed_id")
 	pageStr := r.URL.Query().Get("page")
 	limitStr := r.URL.Query().Get("limit")

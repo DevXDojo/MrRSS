@@ -1296,7 +1296,7 @@
                         }
                     },
                     "400": {
-                        "description": "Invalid article ID",
+                        "description": "Invalid article ID, feed IDs or filter",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {

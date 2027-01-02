@@ -100,6 +100,18 @@ func TestHandleArticlesAcceptsDocumentedFilters(t *testing.T) {
 	}
 }
 
+func TestArticleFilterValidation(t *testing.T) {
+	h := setupHandler(t)
+	defer h.DB.Close()
+	for filter, want := range map[string]int{"": 200, "all": 200, "imageGallery": 200, "nonsense": 400} {
+		w := httptest.NewRecorder()
+		article.HandleArticles(h, w, httptest.NewRequest(http.MethodGet, "/api/articles?filter="+filter, nil))
+		if w.Code != want {
+			t.Errorf("filter %q got %d want %d", filter, w.Code, want)
+		}
+	}
+}
+
 func TestHandleArticlesLookupByID(t *testing.T) {
 	h := setupHandler(t)
 	defer h.DB.Close()
