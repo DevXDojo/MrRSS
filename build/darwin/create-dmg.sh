@@ -49,8 +49,12 @@ ln -s /Applications "${DMG_DIR}/Applications"
 echo "Creating DMG image..."
 rm -f "${BUILD_DIR}/${DMG_NAME}"
 
-# Use hdiutil to create the DMG
-if ! hdiutil create -volname "${APP_NAME}" \
+# On APFS builders hdiutil can underestimate the staging volume for a
+# universal executable. Use its apparent size plus room for HFS+ metadata.
+payload_kib=$(du -Aks "${DMG_DIR}" | awk '{print $1}')
+size_mib=$(( (payload_kib + 1023) / 1024 + 96 ))
+echo "Creating a ${size_mib} MiB staging volume for ${payload_kib} KiB of files"
+if ! hdiutil create -fs HFS+ -size "${size_mib}m" -volname "${APP_NAME}" \
     -srcfolder "${DMG_DIR}" \
     -ov -format UDZO \
     "${BUILD_DIR}/${DMG_NAME}"; then
@@ -64,6 +68,8 @@ if [ ! -f "${BUILD_DIR}/${DMG_NAME}" ]; then
     echo "Error: DMG file was not created at ${BUILD_DIR}/${DMG_NAME}"
     exit 1
 fi
+
+hdiutil verify "${BUILD_DIR}/${DMG_NAME}"
 
 # Clean up
 rm -rf "${DMG_DIR}"
