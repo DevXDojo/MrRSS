@@ -223,9 +223,11 @@ running. The listener is restricted to the local computer.
 
 For server deployments and API integration, use the headless server version:
 
+Set a strong, unique `MRRSS_SERVER_PASSWORD` in your environment before running Docker. Sign in as `mrrss` or send the password as a Bearer token.
+
 ```bash
 # Using Docker (recommended)
-docker run -p 1234:1234 mrrss-server:latest
+docker run -e MRRSS_SERVER_PASSWORD -p 127.0.0.1:1234:1234 mrrss-server:latest
 
 # Or build from source
 go build -tags server -o mrrss-server .
@@ -235,8 +237,8 @@ go build -tags server -o mrrss-server .
 Pre-built server images based on ghcr.io are also available:
 
 ```bash
-docker run -d -p 1234:1234 ghcr.io/devxdojo/mrrss:latest-amd64
-docker run -d -p 1234:1234 ghcr.io/devxdojo/mrrss:latest-arm64
+docker run -d -e MRRSS_SERVER_PASSWORD -p 127.0.0.1:1234:1234 ghcr.io/devxdojo/mrrss:latest-amd64
+docker run -d -e MRRSS_SERVER_PASSWORD -p 127.0.0.1:1234:1234 ghcr.io/devxdojo/mrrss:latest-arm64
 ```
 
 For browser access and local setup, see [Browser interface](docs/SERVER_MODE/README.md).

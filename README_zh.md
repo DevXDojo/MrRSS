@@ -223,9 +223,11 @@ make test
 
 对于服务器部署和 API 集成，请使用无界面服务器版本：
 
+运行 Docker 前请在环境中设置独立的强密码 `MRRSS_SERVER_PASSWORD`。浏览器用户名为 `mrrss`，API 也可将该密码作为 Bearer 令牌。
+
 ```bash
 # 使用 Docker（推荐）
-docker run -p 1234:1234 mrrss-server:latest
+docker run -e MRRSS_SERVER_PASSWORD -p 127.0.0.1:1234:1234 mrrss-server:latest
 
 # 或从源码构建
 go build -tags server -o mrrss-server .
@@ -235,8 +237,8 @@ go build -tags server -o mrrss-server .
 本项目也提供了基于 ghcr.io 的预构建服务器镜像：
 
 ```bash
-docker run -d -p 1234:1234 ghcr.io/devxdojo/mrrss:latest-amd64
-docker run -d -p 1234:1234 ghcr.io/devxdojo/mrrss:latest-arm64
+docker run -d -e MRRSS_SERVER_PASSWORD -p 127.0.0.1:1234:1234 ghcr.io/devxdojo/mrrss:latest-amd64
+docker run -d -e MRRSS_SERVER_PASSWORD -p 127.0.0.1:1234:1234 ghcr.io/devxdojo/mrrss:latest-arm64
 ```
 
 请参阅[服务器模式 API 文档](docs/SERVER_MODE/swagger.json)以获取完整的 API 参考。

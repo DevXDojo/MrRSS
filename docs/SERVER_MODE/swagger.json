@@ -7775,7 +7775,7 @@
     },
     "securityDefinitions": {
         "BearerAuth": {
-            "description": "Type \"Bearer\" followed by a space and JWT token.",
+            "description": "Use Bearer followed by a space and the configured server password.",
             "type": "apiKey",
             "name": "Authorization",
             "in": "header"

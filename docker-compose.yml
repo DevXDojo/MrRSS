@@ -8,10 +8,10 @@ services:
     volumes:
       - mrrss-data:/app/data
     environment:
-      - MRRSS_DEBUG=false
+      - MRRSS_SERVER_PASSWORD=${MRRSS_SERVER_PASSWORD:?Set MRRSS_SERVER_PASSWORD before starting MrRSS}
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:1234/api/version"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:1234/healthz"]
       interval: 30s
       timeout: 10s
       retries: 3

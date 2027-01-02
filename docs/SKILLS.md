@@ -43,8 +43,10 @@ the port is freed and the app is restarted.
 
 Alternatively, run MrRSS in headless server mode:
 
+Set a strong, unique `MRRSS_SERVER_PASSWORD` in your environment before running Docker. Sign in as `mrrss` or send the password as a Bearer token.
+
 ```bash
-docker run -p 1234:1234 ghcr.io/devxdojo/mrrss:latest-amd64
+docker run -e MRRSS_SERVER_PASSWORD -p 127.0.0.1:1234:1234 ghcr.io/devxdojo/mrrss:latest-amd64
 ```
 
 Then ask Codex:

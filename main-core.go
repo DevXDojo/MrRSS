@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -22,6 +23,7 @@ import (
 	"MrRSS/internal/database"
 	"MrRSS/internal/feed"
 	handlers "MrRSS/internal/handlers/core"
+	"MrRSS/internal/middleware"
 	"MrRSS/internal/network"
 	"MrRSS/internal/routes"
 	"MrRSS/internal/translation"
@@ -48,7 +50,7 @@ import (
 // @securityDefinitions.apikey BearerAuth
 // @in header
 // @name Authorization
-// @description Type "Bearer" followed by a space and JWT token.
+// @description Use Bearer followed by a space and the configured server password.
 
 var debugLogging = os.Getenv("MRRSS_DEBUG") != ""
 
@@ -74,10 +76,21 @@ func main() {
 		fileutil.SetServerMode(v)
 		return nil
 	})
-	host := flag.String("host", "0.0.0.0", "Host to listen on in server mode")
+	host := flag.String("host", "127.0.0.1", "Host to listen on in server mode")
 	port := flag.String("port", "1234", "Port to listen on in server mode")
 	dataDirOption := flag.String("data-dir", "", "Data directory (defaults to MRRSS_DATA_DIR or ./data)")
 	flag.Parse()
+	if *host == "localhost" {
+		*host = "127.0.0.1"
+	}
+	access, err := middleware.ServerAccess(*host, os.Getenv("MRRSS_SERVER_PASSWORD"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	// Keep the server credential out of child process environments.
+	if err := os.Unsetenv("MRRSS_SERVER_PASSWORD"); err != nil {
+		log.Fatal(err)
+	}
 	if err := fileutil.ConfigureDataDir(*dataDirOption); err != nil {
 		log.Fatal(err)
 	}
@@ -202,8 +215,9 @@ func main() {
 
 	// Start HTTP Server
 	srv := &http.Server{
-		Addr:    *host + ":" + *port,
-		Handler: combinedHandler,
+		Addr:              net.JoinHostPort(*host, *port),
+		Handler:           access(combinedHandler),
+		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	go func() {

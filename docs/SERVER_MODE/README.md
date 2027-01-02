@@ -31,9 +31,11 @@ Server data defaults to `./data` relative to the working directory. Use `--data-
 
 服务端数据默认保存在启动工作目录下的 `./data`，可通过 `--data-dir 路径` 或 `MRRSS_DATA_DIR` 指定位置，详见[自定义数据目录](../DATA_DIRECTORY.md)。重启时请保持目录一致。它不会自动共享或同步桌面版数据库；原生文件对话框、窗口控制也不是浏览器功能。
 
-The example binds to loopback. Network deployment needs controlled access to the entire reader and API; this server does not provide a user login. See the [API reference](swagger.json).
+## Network access / 网络访问
 
-以上示例仅监听本机。向网络开放时应对整个阅读器和 API 配置访问控制；服务端没有用户登录功能。接口见 [API 文档](swagger.json)。
+The default listener is `127.0.0.1`. Local processes can access all settings and data. Set `MRRSS_SERVER_PASSWORD` to a strong, unique password to protect the entire reader, including the [API](swagger.json). It is required for Docker, Compose and any non-loopback listener. Set it before upgrading or the server will refuse to start. Sign in as `mrrss` in the browser. API clients can use HTTP Basic or `Authorization: Bearer <password>`. Only `GET /healthz` and `HEAD /healthz` are public when authentication is enabled. Use HTTPS through a reverse proxy for network access and preserve the original Host and Authorization headers. Set a password even for a loopback backend behind a proxy.
+
+默认监听 `127.0.0.1`，本机进程可以访问全部设置和数据。设置独立强密码 `MRRSS_SERVER_PASSWORD` 即可保护阅读器和 [API](swagger.json)。Docker、Compose 及所有非回环监听都必须在升级前设置该变量，否则服务无法启动。浏览器用户名为 `mrrss`。API 支持 HTTP Basic 或 `Authorization: Bearer <密码>`。开启认证后只有 `GET /healthz` 和 `HEAD /healthz` 免认证。网络部署请通过反向代理提供 HTTPS，保留原始 Host 和 Authorization 请求头。反代到本机时仍须设置密码。
 
 ## Updates / 更新
 
