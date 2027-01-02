@@ -58,6 +58,45 @@ func TestHandleArticlesFiltersMultipleFeedsBeforePagination(t *testing.T) {
 	}
 }
 
+func TestHandleArticlesAcceptsDocumentedFilters(t *testing.T) {
+	h := setupHandler(t)
+	defer h.DB.Close()
+	feedID, err := h.DB.AddFeed(&models.Feed{Title: "Feed", URL: "https://example.org/rss"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range []*models.Article{
+		{Title: "Plain", IsRead: true},
+		{Title: "Unread"},
+		{Title: "Starred", IsRead: true, IsFavorite: true},
+		{Title: "Saved", IsRead: true, IsReadLater: true},
+	} {
+		item.FeedID = feedID
+		item.URL = "https://example.org/" + item.Title
+		item.PublishedAt = time.Unix(1, 0)
+		if err := h.DB.SaveArticle(item); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for filter, want := range map[string]string{
+		"unread":     "Unread",
+		"favorite":   "Starred",
+		"favorites":  "Starred",
+		"read_later": "Saved",
+		"readLater":  "Saved",
+	} {
+		w := httptest.NewRecorder()
+		article.HandleArticles(h, w, httptest.NewRequest(http.MethodGet, "/api/articles?filter="+filter, nil))
+		var got []models.Article
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 1 || got[0].Title != want {
+			t.Errorf("filter=%s: want only %q, got %d articles", filter, want, len(got))
+		}
+	}
+}
+
 func TestHandleArticlesLookupByID(t *testing.T) {
 	h := setupHandler(t)
 	defer h.DB.Close()
