@@ -29,22 +29,29 @@ const createStub = (name: string) => ({
 describe('App', () => {
   it('observes background progress without requesting a manual refresh on startup or a fixed timer', async () => {
     vi.useFakeTimers();
-    const pinia = createPinia();
-    const store = useAppStore(pinia);
-    const refresh = vi.spyOn(store, 'refreshFeeds').mockResolvedValue();
-    const poll = vi.spyOn(store, 'pollProgress').mockImplementation(() => {});
-    vi.spyOn(store, 'fetchFeeds').mockResolvedValue();
-    vi.spyOn(store, 'fetchArticles').mockResolvedValue();
-    vi.spyOn(store, 'startFreshRSSStatusPolling').mockResolvedValue();
-    const wrapper = shallowMount(App, {
-      global: { plugins: [pinia, createI18n({ legacy: false, locale: 'en', messages: { en } })] },
+    const request = vi.fn(async (input: RequestInfo | URL) => {
+      if (input === '/api/settings') {
+        return Response.json({ refresh_mode: 'fixed', update_interval: '30', update_check_enabled: 'false' });
+      }
+      return Response.json(input === '/api/progress' ? { is_running: false } : []);
     });
+    vi.stubGlobal('fetch', request);
     try {
-      await vi.advanceTimersByTimeAsync(31 * 60 * 1000);
-      expect(poll).toHaveBeenCalled();
-      expect(refresh).not.toHaveBeenCalled();
+      const wrapper = shallowMount(App, {
+        global: {
+          plugins: [createPinia(), createI18n({ legacy: false, locale: 'en', messages: { en } })],
+        },
+      });
+      try {
+        await vi.advanceTimersByTimeAsync(31 * 60 * 1000);
+        const urls = request.mock.calls.map(([url]) => url);
+        expect(urls).toContain('/api/progress');
+        expect(urls).not.toContain('/api/refresh');
+      } finally {
+        wrapper.unmount();
+      }
     } finally {
-      wrapper.unmount();
+      vi.unstubAllGlobals();
       vi.useRealTimers();
     }
   });
