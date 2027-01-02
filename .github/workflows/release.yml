@@ -32,6 +32,10 @@ on:
         description: 'Skill'
         type: boolean
         default: true
+      intel_macos:
+        description: 'Use Intel runners for macOS and iOS when Apple Silicon runners are busy'
+        type: boolean
+        default: false
       prerelease:
         description: 'Force pre-release (unchecked keeps automatic alpha/beta detection)'
         type: boolean
@@ -89,6 +93,7 @@ jobs:
       version: ${{ needs.prepare.outputs.version }}
       windows: ${{ inputs.windows }}
       macos: ${{ inputs.macos }}
+      intel_macos: ${{ inputs.intel_macos }}
       linux: ${{ inputs.linux }}
       android: ${{ inputs.android }}
       ios: ${{ inputs.ios }}
