@@ -253,6 +253,7 @@ function Update-VersionReferences {
     $versionPattern = [regex]::new(
         "(?<![0-9])$([regex]::Escape($OldVersion))(?![0-9])"
     )
+    $releaseYear = (Get-Date).Year
     $updatedFiles = [System.Collections.Generic.List[string]]::new()
 
     foreach ($relativePath in $matchingFiles) {
@@ -302,6 +303,11 @@ function Update-VersionReferences {
                 $file.Content,
                 { param($match) $NewVersion }
             )
+        }
+
+        # Keep the copyright year in packaged metadata in sync with the release.
+        if ($relativePath -like 'build/*') {
+            $updatedContent = $updatedContent -creplace 'Copyright © [0-9]{4}(?=["<])', "Copyright © $releaseYear"
         }
 
         if ($updatedContent -ne $file.Content) {

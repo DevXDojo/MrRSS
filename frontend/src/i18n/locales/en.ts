@@ -1045,7 +1045,7 @@ const en: TranslationMessages = {
       targetControlHint: 'To access “{setting}”, start with “{control}”.',
     },
     about: {
-      copyright: '© 2026 MrRSS. All rights reserved.',
+      copyright: '© {year} MrRSS. All rights reserved.',
       description: 'Read smarter with AI.',
       license: 'Open source under the GPL-3.0 license.',
       reportIssue: 'Report an issue',

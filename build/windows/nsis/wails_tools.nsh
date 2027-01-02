@@ -17,7 +17,7 @@
     !define INFO_PRODUCTVERSION "1.4.8"
 !endif
 !ifndef INFO_COPYRIGHT
-    !define INFO_COPYRIGHT "Copyright © 2026"
+    !define INFO_COPYRIGHT "Copyright © 2027"
 !endif
 !ifndef PRODUCT_EXECUTABLE
     !define PRODUCT_EXECUTABLE "${INFO_PROJECTNAME}.exe"

@@ -1016,7 +1016,7 @@ const zh: TranslationMessages = {
       targetControlHint: '要找到「{setting}」，请先查看「{control}」。',
     },
     about: {
-      copyright: '© 2026 MrRSS。保留所有权利。',
+      copyright: '© {year} MrRSS。保留所有权利。',
       description: 'Read smarter with AI.',
       license: '采用 GPL-3.0 许可证开源。',
       reportIssue: '反馈问题',

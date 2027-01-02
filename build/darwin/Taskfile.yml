@@ -82,7 +82,7 @@ tasks:
           <key>NSSupportsAutomaticGraphicsSwitching</key>
           <true/>
           <key>NSHumanReadableCopyright</key>
-          <string>Copyright © 2026</string>
+          <string>Copyright © 2027</string>
           <key>NSAppleEventsUsageDescription</key>
           <string>MrRSS needs permission to open articles in your default web browser and execute custom feed scripts.</string>
           <key>NSNetworkUsageDescription</key>

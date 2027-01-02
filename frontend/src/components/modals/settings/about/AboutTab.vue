@@ -213,7 +213,7 @@ function formatBytes(bytes: number): string {
     </div>
 
     <footer class="about-footer">
-      <p>{{ t('setting.about.copyright') }}</p>
+      <p>{{ t('setting.about.copyright', { year: new Date().getFullYear() }) }}</p>
       <p>{{ t('setting.about.license') }}</p>
     </footer>
   </section>
