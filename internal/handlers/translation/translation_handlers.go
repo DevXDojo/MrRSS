@@ -458,10 +458,10 @@ func HandleTestCustomTranslation(h *core.Handler, w http.ResponseWriter, r *http
 	}
 
 	// Create custom translator
-	customTranslator := translation.NewCustomTranslator(&req.Config)
+	customTranslator := translation.NewCustomTranslatorWithDB(&req.Config, h.DB)
 
 	// Test translation
-	result, err := customTranslator.Translate(req.Text, req.Target)
+	result, err := customTranslator.TranslateContext(r.Context(), req.Text, req.Target)
 
 	resp := map[string]interface{}{
 		"success": err == nil,

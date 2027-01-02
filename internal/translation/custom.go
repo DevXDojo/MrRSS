@@ -2,6 +2,7 @@ package translation
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -9,13 +10,16 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"MrRSS/internal/utils/fileutil"
+	"MrRSS/internal/utils/httputil"
 )
 
 // CustomTranslator implements a fully customizable HTTP-based translation service
 type CustomTranslator struct {
 	config         *CustomTranslatorConfig
 	client         *http.Client
-	db             DBInterface
+	clientErr      error
 	cachedMappings map[string]string // Cached language code mappings
 }
 
@@ -31,38 +35,43 @@ type CustomTranslatorConfig struct {
 	Timeout         int               // Request timeout in seconds
 }
 
-// NewCustomTranslator creates a new custom translator with the given configuration
-// db is optional - if nil, no proxy will be used
+// NewCustomTranslator creates a translator without a configured proxy.
 func NewCustomTranslator(config *CustomTranslatorConfig) *CustomTranslator {
-	client, err := CreateHTTPClientWithProxy(nil, time.Duration(config.Timeout)*time.Second)
-	if err != nil {
-		client = &http.Client{Timeout: time.Duration(config.Timeout) * time.Second}
-	}
-
-	return &CustomTranslator{
-		config: config,
-		client: client,
-		db:     nil,
-	}
+	return NewCustomTranslatorWithDB(config, nil)
 }
 
-// NewCustomTranslatorWithDB creates a new custom translator with database for proxy support
+// NewCustomTranslatorWithDB applies the same destination policy to test and saved configurations.
 func NewCustomTranslatorWithDB(config *CustomTranslatorConfig, db DBInterface) *CustomTranslator {
-	client, err := CreateHTTPClientWithProxy(db, time.Duration(config.Timeout)*time.Second)
-	if err != nil {
-		// Fallback to default client if proxy creation fails
-		client = &http.Client{Timeout: time.Duration(config.Timeout) * time.Second}
+	seconds := config.Timeout
+	if seconds <= 0 {
+		seconds = 10
+	}
+	timeout := time.Duration(min(seconds, 120)) * time.Second
+	var client *http.Client
+	var err error
+	if fileutil.IsServerMode() {
+		client, err = httputil.PublicClient(db, timeout)
+	} else {
+		client, err = CreateHTTPClientWithProxy(db, timeout)
+	}
+	if err == nil {
+		// Don't forward configured secrets or article text to another origin.
+		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	}
 	return &CustomTranslator{
-		config:         config,
-		client:         client,
-		db:             db,
-		cachedMappings: config.LangCodeMapping,
+		config: config, client: client, clientErr: err, cachedMappings: config.LangCodeMapping,
 	}
 }
 
 // Translate translates text using the configured custom API
 func (t *CustomTranslator) Translate(text, targetLang string) (string, error) {
+	return t.TranslateContext(context.Background(), text, targetLang)
+}
+
+func (t *CustomTranslator) TranslateContext(ctx context.Context, text, targetLang string) (string, error) {
+	if t.clientErr != nil {
+		return "", fmt.Errorf("failed to configure translation client: %w", t.clientErr)
+	}
 	if text == "" {
 		return "", nil
 	}
@@ -85,7 +94,7 @@ func (t *CustomTranslator) Translate(text, targetLang string) (string, error) {
 	t.setHeaders(req)
 
 	// Execute request
-	resp, err := t.client.Do(req)
+	resp, err := t.client.Do(req.WithContext(ctx))
 	if err != nil {
 		return "", fmt.Errorf("translation request failed: %w", err)
 	}
@@ -96,8 +105,7 @@ func (t *CustomTranslator) Translate(text, targetLang string) (string, error) {
 	}
 	// Check status code
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return "", fmt.Errorf("API returned status %d: %s", resp.StatusCode, string(body))
+		return "", fmt.Errorf("API returned status %d", resp.StatusCode)
 	}
 
 	// Parse response and extract translation
@@ -203,7 +211,11 @@ func (t *CustomTranslator) setHeaders(req *http.Request) {
 // extractTranslation parses the response and extracts the translated text
 func (t *CustomTranslator) extractTranslation(resp *http.Response) (string, error) {
 	// Read response body
-	body, err := io.ReadAll(resp.Body)
+	const maxResponse = 4 << 20
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponse+1))
+	if len(body) > maxResponse {
+		return "", fmt.Errorf("translation response too large")
+	}
 	if err != nil {
 		return "", err
 	}

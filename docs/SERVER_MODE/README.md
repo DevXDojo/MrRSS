@@ -37,6 +37,10 @@ The default listener is `127.0.0.1`. Local processes can access all settings and
 
 默认监听 `127.0.0.1`，本机进程可以访问全部设置和数据。设置独立强密码 `MRRSS_SERVER_PASSWORD` 即可保护阅读器和 [API](swagger.json)。Docker、Compose 及所有非回环监听都必须在升级前设置该变量，否则服务无法启动。浏览器用户名为 `mrrss`。API 支持 HTTP Basic 或 `Authorization: Bearer <密码>`。开启认证后只有 `GET /healthz` 和 `HEAD /healthz` 免认证。网络部署请通过反向代理提供 HTTPS，保留原始 Host 和 Authorization 请求头。反代到本机时仍须设置密码。
 
+Custom translation tests and saved translators require public HTTP or HTTPS destinations on standard ports. Use the final endpoint directly. Redirects are disabled.
+
+自定义翻译测试和已保存的翻译服务仅允许使用标准端口上的公网 HTTP 或 HTTPS 地址。请直接填写最终地址，服务不会跟随重定向。
+
 ## Updates / 更新
 
 Server installations must be updated through their deployment method (for example, replacing the executable or container image). Automatic update download and installation are desktop capabilities and return HTTP 403 in server mode. The desktop news ticker also requires native desktop window support.
