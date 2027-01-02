@@ -1646,7 +1646,7 @@
         },
         "/articles/export/obsidian": {
             "post": {
-                "description": "Export an article to Obsidian vault as a Markdown file (requires obsidian_enabled and obsidian_vault_path settings)",
+                "description": "Export an article to Obsidian vault as a Markdown file (requires obsidian_enabled and a vault path, set via MRRSS_OBSIDIAN_VAULT on servers)",
                 "consumes": [
                     "application/json"
                 ],
@@ -1680,6 +1680,15 @@
                     },
                     "400": {
                         "description": "Bad request (Obsidian not configured or invalid article ID)",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Server vault not configured",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {

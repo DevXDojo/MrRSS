@@ -46,15 +46,22 @@ func sanitizeValue(value string) string {
 	}, value)
 }
 
+func clientSettings(h *core.Handler) map[string]string {
+	settings := GetAllSettings(h)
+	settings["data_directory"], _ = fileutil.GetDataDir()
+	if fileutil.IsServerMode() {
+		settings["obsidian_vault_path"] = fileutil.ServerObsidianVault()
+	}
+	return settings
+}
+
 // HandleSettings handles GET and POST requests for application settings.
 // Uses the definition-driven approach from settings_base.go for cleaner code.
 func HandleSettings(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		// Get all settings using the definition-driven approach
-		settings := GetAllSettings(h)
-		settings["data_directory"], _ = fileutil.GetDataDir()
-		response.JSON(w, settings)
+		response.JSON(w, clientSettings(h))
 
 	case http.MethodPost:
 		// Parse request body as a generic map
@@ -66,6 +73,9 @@ func HandleSettings(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 
 		// Bootstrap storage is changed only by the explicit migration endpoint.
 		delete(req, "data_directory")
+		if fileutil.IsServerMode() {
+			delete(req, "obsidian_vault_path")
+		}
 		// Only the CSS upload and removal handlers own the stylesheet marker.
 		delete(req, "custom_css_file")
 		// The usage tracker owns this counter. A stale settings snapshot must not overwrite it.
@@ -158,9 +168,7 @@ func HandleSettings(h *core.Handler, w http.ResponseWriter, r *http.Request) {
 		}
 
 		// Re-fetch all settings after save to return updated values
-		settings := GetAllSettings(h)
-		settings["data_directory"], _ = fileutil.GetDataDir()
-		response.JSON(w, settings)
+		response.JSON(w, clientSettings(h))
 
 	default:
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)

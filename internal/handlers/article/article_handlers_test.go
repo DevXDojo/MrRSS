@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +17,7 @@ import (
 	"MrRSS/internal/handlers/article"
 	"MrRSS/internal/handlers/core"
 	"MrRSS/internal/models"
+	"MrRSS/internal/utils/fileutil"
 )
 
 func setupHandler(t *testing.T) *core.Handler {
@@ -562,6 +565,7 @@ func TestHandleCleanupArticlesPreservesProtectedArticles(t *testing.T) {
 func TestHandleExportToObsidian(t *testing.T) {
 	h := setupHandler(t)
 
+	defer h.DB.Close()
 	// Enable Obsidian integration
 	if err := h.DB.SetSetting("obsidian_enabled", "true"); err != nil {
 		t.Fatalf("SetSetting obsidian_enabled: %v", err)
@@ -613,5 +617,33 @@ func TestHandleExportToObsidian(t *testing.T) {
 
 	if response["success"] != "true" {
 		t.Fatalf("Export not successful: %v", response)
+	}
+	old := fileutil.IsServerMode()
+	fileutil.SetServerMode(true)
+	defer fileutil.SetServerMode(old)
+	export := func(want int) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		article.HandleExportToObsidian(h, w, httptest.NewRequest(http.MethodPost, "/api/articles/export/obsidian", strings.NewReader(reqBody)))
+		if w.Code != want {
+			t.Fatalf("export status %d, want %d", w.Code, want)
+		}
+	}
+	t.Setenv("MRRSS_OBSIDIAN_VAULT", "")
+	export(http.StatusForbidden)
+	t.Setenv("MRRSS_OBSIDIAN_VAULT", "relative")
+	export(http.StatusForbidden)
+	vault := t.TempDir()
+	t.Setenv("MRRSS_OBSIDIAN_VAULT", vault)
+	original := filepath.Join(vault, "Test Article.md")
+	if err := os.WriteFile(original, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	export(http.StatusOK)
+	if data, err := os.ReadFile(original); err != nil || string(data) != "original" {
+		t.Fatal("existing note changed")
+	}
+	if _, err := os.Stat(filepath.Join(vault, "Test Article (2).md")); err != nil {
+		t.Fatal(err)
 	}
 }

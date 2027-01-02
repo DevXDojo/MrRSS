@@ -41,6 +41,10 @@ Custom translation tests and saved translators require public HTTP or HTTPS dest
 
 自定义翻译测试和已保存的翻译服务仅允许使用标准端口上的公网 HTTP 或 HTTPS 地址。请直接填写最终地址，服务不会跟随重定向。
 
+For Obsidian export, set `MRRSS_OBSIDIAN_VAULT` to an existing writable vault's absolute path and restart. In Docker, mount the directory and use the path inside the container. Without this variable, export is disabled. The browser cannot change this path. Existing notes are preserved with numbered copies on export.
+
+导出至 Obsidian 前，请将 `MRRSS_OBSIDIAN_VAULT` 设为已有可写仓库的绝对路径并重启。Docker 部署请挂载仓库并使用容器内路径。未设置时禁用导出，浏览器不能修改此路径。重名导出会添加序号，保留原笔记。
+
 ## Updates / 更新
 
 Server installations must be updated through their deployment method (for example, replacing the executable or container image). Automatic update download and installation are desktop capabilities and return HTTP 403 in server mode. The desktop news ticker also requires native desktop window support.

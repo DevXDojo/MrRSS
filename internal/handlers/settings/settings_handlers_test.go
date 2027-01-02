@@ -11,6 +11,7 @@ import (
 
 	"MrRSS/internal/database"
 	"MrRSS/internal/handlers/core"
+	"MrRSS/internal/utils/fileutil"
 )
 
 func setupHandlerWithDB(t *testing.T) *core.Handler {
@@ -23,6 +24,30 @@ func setupHandlerWithDB(t *testing.T) *core.Handler {
 		t.Fatalf("db Init error: %v", err)
 	}
 	return core.NewHandler(db, nil, nil, nil)
+}
+
+func TestServerVaultIsOperatorControlled(t *testing.T) {
+	h := setupHandlerWithDB(t)
+	defer h.DB.Close()
+	old := fileutil.IsServerMode()
+	fileutil.SetServerMode(true)
+	defer fileutil.SetServerMode(old)
+	dir := t.TempDir()
+	t.Setenv("MRRSS_OBSIDIAN_VAULT", dir)
+	if err := h.DB.SetSetting("obsidian_vault_path", "desktop"); err != nil {
+		t.Fatal(err)
+	}
+	for _, method := range []string{"POST", "GET"} {
+		w := httptest.NewRecorder()
+		HandleSettings(h, w, httptest.NewRequest(method, "/api/settings", bytes.NewBufferString(`{"obsidian_vault_path":"other"}`)))
+		var data map[string]string
+		if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &data) != nil || data["obsidian_vault_path"] != dir {
+			t.Fatal("server did not return the configured vault")
+		}
+	}
+	if path, err := h.DB.GetSetting("obsidian_vault_path"); err != nil || path != "desktop" {
+		t.Fatal("overwrote stored vault")
+	}
 }
 
 type invalidatingTranslator struct{ invalidations int }
