@@ -7,7 +7,7 @@ on:
         description: 'Release version'
         required: true
         type: string
-        default: 'v1.4.8'
+        default: 'v1.4.9'
       windows:
         description: 'Windows'
         type: boolean
